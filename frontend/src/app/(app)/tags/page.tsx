@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { tagsApi } from "@/lib/api/tags";
 import { useAuth } from "@/lib/auth/context";
+import { useConfirm } from "@/lib/confirm/context";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { Tag } from "@/types";
 import styles from "./tags.module.css";
 export default function TagsPage() {
   const { user } = useAuth();
+  const { confirm } = useConfirm();
   const manage = ["admin", "moderator"].includes(user?.role ?? "");
   const [tags, setTags] = useState<Tag[]>([]),
     [search, setSearch] = useState(""),
@@ -164,11 +166,14 @@ export default function TagsPage() {
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      !window.confirm(
-                        "Xóa chủ đề này? Chủ đề đang được sử dụng không thể xóa.",
-                      )
+                      !(await confirm({
+                        title: "Xóa chủ đề này?",
+                        message: "Chủ đề đang được sử dụng không thể xóa.",
+                        confirmLabel: "Xóa",
+                        danger: true,
+                      }))
                     )
                       return;
                     setBusy(true);
