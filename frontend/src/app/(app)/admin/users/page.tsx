@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth/context';
+import { useConfirm } from '@/lib/confirm/context';
 import { adminApi } from '@/lib/api/admin';
 import type { Role, User } from '@/types';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +11,7 @@ const roles: Role[] = ['student', 'teacher', 'moderator', 'admin'];
 
 export default function AdminUsersPage() {
   const { user: actor } = useAuth();
+  const { prompt } = useConfirm();
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState('');
 
@@ -30,8 +32,15 @@ export default function AdminUsersPage() {
 
   async function change(user: User, role: Role) {
     if (role === user.role) return;
-    const reason = window.prompt('Lý do thay đổi quyền (bắt buộc):', '')?.trim();
-    if (!reason || reason.length < 5) return;
+    const reason = await prompt({
+      title: `Đổi quyền của ${user.fullName}?`,
+      message: `${user.role} → ${role}. Lý do sẽ được ghi vào nhật ký quản trị.`,
+      label: 'Lý do thay đổi quyền',
+      placeholder: 'Ví dụ: được phân công làm moderator của khoa',
+      minLength: 5,
+      confirmLabel: 'Đổi quyền',
+    });
+    if (!reason) return;
     try {
       await adminApi.changeRole(user.id, role, reason);
       await load();
