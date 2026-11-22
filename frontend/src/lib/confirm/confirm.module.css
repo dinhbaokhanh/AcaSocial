@@ -1,0 +1,32 @@
+.dialog {
+  border: 1px solid var(--color-outline);
+  border-radius: 22px;
+  padding: 28px;
+  width: min(480px, calc(100vw - 32px));
+  margin: auto;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  max-height: 85dvh;
+  overflow: auto;
+}
+.dialog::backdrop {
+  background: rgb(15 23 42 / 0.5);
+  backdrop-filter: blur(3px);
+}
+.dialog h2 {
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+.message {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
