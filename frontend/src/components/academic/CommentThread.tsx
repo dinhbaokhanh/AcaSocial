@@ -7,6 +7,7 @@ import { commentsApi } from "@/lib/api/comments";
 import { discussionsApi } from "@/lib/api/discussions";
 import { useAuth } from "@/lib/auth/context";
 import { useToast } from "@/lib/toast/context";
+import { useConfirm } from "@/lib/confirm/context";
 import { VotePill } from "./VotePill";
 import { AuthorChip } from "./AuthorChip";
 import { Button } from "@/components/ui/Button";
@@ -110,6 +111,7 @@ function CommentEntry({
   const [anonymous, setAnonymous] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const { confirm } = useConfirm();
   const accepted = post.acceptedCommentId === item.id;
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -213,11 +215,14 @@ function CommentEntry({
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          window.confirm(
-                            "Xóa bình luận này? Các trao đổi bên dưới được giữ lại.",
-                          )
+                          await confirm({
+                            title: "Xóa bình luận này?",
+                            message: "Các trao đổi bên dưới được giữ lại.",
+                            confirmLabel: "Xóa",
+                            danger: true,
+                          })
                         )
                           void act(() => commentsApi.remove(item.id));
                       }}

@@ -11,6 +11,7 @@ import { commentsApi } from "@/lib/api/comments";
 import { answersApi } from "@/lib/api/answers";
 import { useAuth } from "@/lib/auth/context";
 import { useToast } from "@/lib/toast/context";
+import { useConfirm } from "@/lib/confirm/context";
 import { AnswerList } from "@/components/academic/AnswerList";
 import { CommentThread } from "@/components/academic/CommentThread";
 import { AttachmentList } from "@/components/academic/Attachments";
@@ -63,6 +64,7 @@ export default function PostDetailPage() {
   const [post, setPost] = useState<Discussion | null>(null);
   const [error, setError] = useState("");
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [text, setText] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -230,8 +232,15 @@ export default function PostDetailPage() {
             <Button
               variant="ghost"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm("Xóa bài viết này?")) {
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: "Xóa bài viết này?",
+                    message: "Bài viết sẽ bị xóa khỏi thảo luận.",
+                    confirmLabel: "Xóa bài",
+                    danger: true,
+                  })
+                ) {
                   setBusy(true);
                   void discussionsApi
                     .remove(post.id)

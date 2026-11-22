@@ -1,6 +1,11 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    // Pin the root to frontend/ so the stray root lockfile isn't picked up
+    root: path.resolve(__dirname),
+  },
   images: {
     remotePatterns: [
       {
