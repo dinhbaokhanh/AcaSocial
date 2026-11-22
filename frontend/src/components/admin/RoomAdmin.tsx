@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/context";
 import { useRoom } from "@/lib/rooms/context";
+import { useConfirm } from "@/lib/confirm/context";
 import { roomsApi, type ClosureSchedule } from "@/lib/api/rooms";
 import { academicApi, type CatalogItem } from "@/lib/api/academic";
 import type { MajorCourse, Room, RoomType } from "@/types";
@@ -23,6 +24,7 @@ const statusLabels = {
 export function RoomAdmin() {
   const { user, isLoading } = useAuth();
   const { refresh } = useRoom();
+  const { confirm } = useConfirm();
   const [rooms, setRooms] = useState<Room[]>([]),
     [majors, setMajors] = useState<CatalogItem[]>([]),
     [courses, setCourses] = useState<MajorCourse[]>([]);
@@ -466,11 +468,13 @@ export function RoomAdmin() {
                       <Button
                         variant="outline"
                         disabled={busy}
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            window.confirm(
-                              "Chuyển room sang chỉ đọc ngay? Nội dung cũ vẫn được giữ.",
-                            )
+                            await confirm({
+                              title: "Chuyển room sang chỉ đọc ngay?",
+                              message: "Thành viên sẽ không thể đăng bài mới. Nội dung cũ vẫn được giữ.",
+                              confirmLabel: "Chuyển sang chỉ đọc",
+                            })
                           )
                             void changeLifecycle("read_only");
                         }}

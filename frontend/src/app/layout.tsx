@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { AuthProvider } from '@/lib/auth/context';
 import { NotificationProvider } from '@/lib/notifications/context';
 import { ToastProvider } from '@/lib/toast/context';
+import { ConfirmProvider } from '@/lib/confirm/context';
 import '@/styles/globals.css';
 import { SITE_NAME, SITE_DESCRIPTION } from '@/lib/constants';
 
@@ -31,7 +32,9 @@ export default function RootLayout({
         </a>
         <AuthProvider>
           <ToastProvider>
-            <NotificationProvider>{children}</NotificationProvider>
+            <ConfirmProvider>
+              <NotificationProvider>{children}</NotificationProvider>
+            </ConfirmProvider>
           </ToastProvider>
         </AuthProvider>
       </body>
