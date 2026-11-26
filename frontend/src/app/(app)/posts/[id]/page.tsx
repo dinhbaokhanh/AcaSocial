@@ -8,11 +8,9 @@ import remarkGfm from "remark-gfm";
 import markdownStyles from "@/components/shared/Markdown.module.css";
 import { discussionsApi } from "@/lib/api/discussions";
 import { commentsApi } from "@/lib/api/comments";
-import { answersApi } from "@/lib/api/answers";
 import { useAuth } from "@/lib/auth/context";
 import { useToast } from "@/lib/toast/context";
 import { useConfirm } from "@/lib/confirm/context";
-import { AnswerList } from "@/components/academic/AnswerList";
 import { CommentThread } from "@/components/academic/CommentThread";
 import { AttachmentList } from "@/components/academic/Attachments";
 import { TopicChip } from "@/components/academic/TopicChip";
@@ -36,19 +34,12 @@ const STATUS_META: Record<
     bannerCls: "",
     bannerText: "",
   },
-  solved: {
-    label: "Đã giải quyết",
-    icon: "✓",
-    cls: styles.statusSolved,
-    bannerCls: styles.statusBannerSolved,
-    bannerText: "Câu hỏi này đã có câu trả lời được chấp nhận.",
-  },
   closed: {
     label: "Đã đóng",
     icon: "✕",
     cls: styles.statusClosed,
     bannerCls: styles.statusBannerClosed,
-    bannerText: "Bài viết này đã đóng, không nhận thêm câu trả lời.",
+    bannerText: "Bài viết này đã đóng, không nhận thêm bình luận.",
   },
 };
 
@@ -59,8 +50,6 @@ export default function PostDetailPage() {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
 
-  const [now, setNow] = useState(0);
-  useEffect(() => { const tick = () => setNow(Date.now()); tick(); const timer = setInterval(tick, 1000); return () => clearInterval(timer); }, []);
   const [post, setPost] = useState<Discussion | null>(null);
   const [error, setError] = useState("");
   const toast = useToast();
@@ -113,8 +102,7 @@ export default function PostDetailPage() {
   if (!post)
     return <p role={error ? "alert" : "status"}>{error || "Đang tải bài viết…"}</p>;
 
-  const roomWritable = post.canInteract !== false && (!post.roomClosesAt || new Date(post.roomClosesAt).getTime() > now);
-  const isQuestion = post.postType === "question";
+  const roomWritable = post.canInteract !== false;
   const statusInfo = STATUS_META[post.status] ?? STATUS_META.open;
   const canReply = isAuthenticated && roomWritable && post.status !== "closed" && ['pending', 'approved'].includes(post.moderationStatus ?? '') && post.visibility === 'visible';
 
@@ -127,11 +115,6 @@ export default function PostDetailPage() {
         {/* ── Header ── */}
         <header className={styles.header}>
           <div className={styles.headerMeta}>
-            {/* Type badge */}
-            <span className={`${styles.typeBadge} ${isQuestion ? styles.typeQ : styles.typeD}`}>
-              {isQuestion ? "Câu hỏi" : "Thảo luận"}
-            </span>
-
             {/* Status badge */}
             <span className={`${styles.statusBadge} ${statusInfo.cls}`}>
               <span className={styles.statusDot} aria-hidden="true" />
@@ -150,7 +133,7 @@ export default function PostDetailPage() {
           )}
         </header>
 
-        {/* ── Status banner (solved / closed only) ── */}
+        {/* ── Status banner (closed only) ── */}
         {post.status !== "open" && statusInfo.bannerText && (
           <div
             className={`${styles.statusBanner} ${statusInfo.bannerCls}`}
@@ -244,7 +227,7 @@ export default function PostDetailPage() {
                   setBusy(true);
                   void discussionsApi
                     .remove(post.id)
-                    .then(() => router.push("/discussions"))
+                    .then(() => router.push("/"))
                     .catch((e) => { toast.error("Không thể xóa bài viết", e.message); setBusy(false); });
                 }
               }}
@@ -293,22 +276,15 @@ export default function PostDetailPage() {
           </form>
         )}
 
-        {/* ── Comments / Answers ── */}
+        {/* ── Comments ── */}
         <section className={styles.answersSection}>
-          <h2 className={styles.answersTitle}>
-            {isQuestion ? "Câu trả lời" : "Bình luận"}{" "}
-            ({isQuestion ? (post.answerCount ?? 0) : post.commentCount})
-          </h2>
-          {isQuestion ? (
-            <AnswerList post={{ ...post, canInteract: roomWritable }} onChange={refresh} version={version} />
-          ) : (
-            <CommentThread
-              key={`${post.id}:${user?.id ?? "guest"}`}
-              post={{ ...post, canInteract: roomWritable }}
-              onChange={refresh}
-              version={version}
-            />
-          )}
+          <h2 className={styles.answersTitle}>Bình luận ({post.commentCount})</h2>
+          <CommentThread
+            key={`${post.id}:${user?.id ?? "guest"}`}
+            post={{ ...post, canInteract: roomWritable }}
+            onChange={refresh}
+            version={version}
+          />
         </section>
 
         {/* Closed / not-logged-in prompt */}
@@ -340,9 +316,9 @@ export default function PostDetailPage() {
               type="button"
               onClick={() => setReplyOpen(true)}
               aria-expanded={replyOpen}
-              aria-label={isQuestion ? "Viết câu trả lời" : "Thêm bình luận"}
+              aria-label="Thêm bình luận"
             >
-              {isQuestion ? "Viết câu trả lời của bạn…" : "Thêm bình luận…"}
+              Thêm bình luận…
             </button>
           </div>
 
@@ -355,16 +331,15 @@ export default function PostDetailPage() {
                 void act(async () => {
                   if (!(await confirmLinks(text))) return;
                   const payload = { content: text.trim(), isAnonymous: anonymous };
-                  if (isQuestion) await answersApi.create(id, payload);
-                  else await commentsApi.create(id, payload);
+                  await commentsApi.create(id, payload);
                   setText("");
                   setReplyOpen(false);
                 });
               }}
             >
               <MarkdownEditor
-                id="answer-text"
-                label={isQuestion ? "Câu trả lời của bạn" : "Bình luận"}
+                id="comment-text"
+                label="Bình luận"
                 rows={5}
                 maxLength={20000}
                 value={text}

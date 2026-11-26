@@ -21,7 +21,8 @@ export class RulesDto implements RuleUpdate {
   @Length(5, 1000)
   reason: string;
   @IsInt() @Min(0) @Max(1000) upvotePoints: number;
-  @IsInt() @Min(0) @Max(1000) acceptedPoints: number;
+  @IsInt() @Min(0) @Max(1000) helpfulAuthorPoints: number;
+  @IsInt() @Min(0) @Max(1000) helpfulTeacherPoints: number;
   @IsInt() @Min(0) @Max(100) publicationPoints: number;
   @IsInt() @Min(0) @Max(100000) upvoteDailyCap: number;
   @IsInt() @Min(0) @Max(100) publicationDailyCap: number;

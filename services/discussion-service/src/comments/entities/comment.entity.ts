@@ -45,6 +45,10 @@ export class Comment {
   @Column({ name: 'is_anonymous', default: false })
   isAnonymous: boolean;
 
+  // Tăng mỗi lần nội dung bị sửa; bản cũ nằm trong bảng comment_revisions.
+  @Column({ name: 'content_version', type: 'int', default: 1 })
+  contentVersion: number;
+
   // Cache counters cho Vote
   @Column({ name: 'upvote_count', default: 0 })
   upvoteCount: number;

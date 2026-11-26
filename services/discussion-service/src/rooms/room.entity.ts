@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -16,15 +15,10 @@ export enum RoomType {
   EVENT = 'event',
   FORUM = 'forum',
 }
-export enum RoomVisibility {
-  PUBLIC = 'public',
-  RESTRICTED = 'restricted',
-  PRIVATE = 'private',
-}
+// Ai được đăng bài trong room: mọi người dùng, hoặc chỉ kiểm duyệt viên và quản trị viên.
 export enum PostingPolicy {
   ANYONE = 'anyone',
-  MEMBERS = 'members',
-  APPROVED = 'approved_contributors',
+  STAFF_ONLY = 'staff_only',
 }
 export enum RoomStatus {
   DRAFT = 'draft',
@@ -35,7 +29,6 @@ export enum RoomStatus {
 
 @Entity('rooms')
 export class Room {
-  @Column({ name: 'closure_at', type: 'timestamptz', nullable: true }) closureAt: Date | null;
   @Column({ name: 'metadata_version', default: 1 }) metadataVersion: number;
   @Column({
     name: 'review_policy',
@@ -44,7 +37,6 @@ export class Room {
     default: 'direct',
   })
   reviewPolicy: 'direct' | 'approval';
-  @Column({ name: 'policy_locked', default: false }) policyLocked: boolean;
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column({ length: 100, unique: true }) slug: string;
   @Column({ length: 200 }) name: string;
@@ -56,15 +48,6 @@ export class Room {
   @ManyToOne(() => Room, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'parent_room_id' })
   parent: Room | null;
-  @Column({ type: 'varchar', length: 20, default: RoomVisibility.PUBLIC })
-  visibility: RoomVisibility;
-  @Column({
-    name: 'membership_policy',
-    type: 'varchar',
-    length: 20,
-    default: 'open',
-  })
-  membershipPolicy: 'open' | 'approval' | 'invite_only';
   @Column({
     name: 'posting_policy',
     type: 'varchar',
@@ -95,31 +78,6 @@ export class RoomAcademicBinding {
     string | null;
   @Column({ name: 'major_course_id', type: 'uuid', nullable: true })
   majorCourseId: string | null;
-}
-
-@Entity('room_memberships')
-@Unique(['roomId', 'userId'])
-@Index(['userId', 'status'])
-export class RoomMembership {
-  @Column({
-    name: 'post_permission',
-    type: 'varchar',
-    length: 20,
-    default: 'inherit',
-  })
-  postPermission: 'inherit' | 'direct' | 'approval' | 'blocked';
-  @PrimaryGeneratedColumn('uuid') id: string;
-  @Column({ name: 'room_id', type: 'uuid' }) roomId: string;
-  @Column({ name: 'user_id', type: 'uuid' }) userId: string;
-  @Column({ type: 'varchar', length: 20, default: 'member' })
-  role: 'owner' | 'moderator' | 'contributor' | 'member';
-  @Column({ type: 'varchar', length: 20, default: 'active' })
-  status: 'pending' | 'active' | 'muted' | 'banned' | 'left';
-  @Column({ name: 'assigned_by', type: 'uuid', nullable: true }) assignedBy:
-    string | null;
-  @CreateDateColumn({ name: 'joined_at' }) joinedAt: Date;
-  @Column({ name: 'expires_at', type: 'timestamptz', nullable: true })
-  expiresAt: Date | null;
 }
 
 @Entity('room_rules')

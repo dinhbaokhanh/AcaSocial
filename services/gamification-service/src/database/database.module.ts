@@ -7,6 +7,7 @@ import { ReplayPreflight1792400000000 } from "./migrations/replay-preflight.migr
 import { RewardDecisionDate1792200000000 } from "./migrations/reward-decision-date.migration";
 import { GamificationSchema1792000000000 } from "./migrations/schema.migration";
 import { ScopedReplay1792500000000 } from "./migrations/scoped-replay.migration";
+import { HelpfulMarkRules1792600000000 } from "./migrations/helpful-mark-rules.migration";
 import { TransactionManager } from "./transaction-manager";
 
 @Global()
@@ -31,6 +32,7 @@ import { TransactionManager } from "./transaction-manager";
           InboxRetry1792300000000,
           ReplayPreflight1792400000000,
           ScopedReplay1792500000000,
+          HelpfulMarkRules1792600000000,
         ],
       }),
     }),
