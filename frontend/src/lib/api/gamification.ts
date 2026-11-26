@@ -31,7 +31,8 @@ export interface UserBadge {
 }
 export interface GamificationRules {
   upvotePoints: number;
-  acceptedPoints: number;
+  helpfulAuthorPoints: number;
+  helpfulTeacherPoints: number;
   publicationPoints: number;
   upvoteDailyCap: number;
   publicationDailyCap: number;

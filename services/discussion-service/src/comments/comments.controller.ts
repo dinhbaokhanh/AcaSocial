@@ -63,4 +63,24 @@ export class CommentsController {
   ) {
     return this.commentsService.remove(id, user);
   }
+
+  // ===== ĐÁNH DẤU HỮU ÍCH (tác giả bài viết hoặc giảng viên) =====
+
+  @Post('comments/:id/helpful')
+  @UseGuards(GatewayAuthGuard)
+  markHelpful(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: GatewayUser,
+  ) {
+    return this.commentsService.markHelpful(id, user);
+  }
+
+  @Delete('comments/:id/helpful')
+  @UseGuards(GatewayAuthGuard)
+  unmarkHelpful(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: GatewayUser,
+  ) {
+    return this.commentsService.unmarkHelpful(id, user);
+  }
 }

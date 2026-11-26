@@ -20,4 +20,11 @@ export const commentsApi = {
 
   remove: (commentId: string) =>
     apiDelete<{ message: string }>(`/api/comments/${commentId}`),
+
+  /** Tác giả bài viết hoặc giảng viên đánh dấu bình luận là hữu ích. */
+  markHelpful: (commentId: string) =>
+    apiPost<Comment>(`/api/comments/${commentId}/helpful`, {}, true),
+
+  unmarkHelpful: (commentId: string) =>
+    apiDelete<Comment>(`/api/comments/${commentId}/helpful`),
 };

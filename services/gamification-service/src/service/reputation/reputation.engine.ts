@@ -18,13 +18,15 @@ import {
 
 export interface Reward {
   key: string;
-  category: "upvote" | "accepted" | "publication";
+  // "accepted" chỉ còn trong sự kiện cũ (trước khi bỏ loại bài câu hỏi).
+  category: "upvote" | "accepted" | "helpful_author" | "helpful_teacher" | "publication";
   beneficiaryId: string;
   actorId: string;
   courseId: string | null;
   occurredAt: string;
   eligible: boolean;
 }
+const REWARD_CATEGORIES: Reward["category"][] = ["upvote", "accepted", "helpful_author", "helpful_teacher", "publication"];
 export interface ReputationEvent {
   eventId: string;
   eventType: string;
@@ -62,7 +64,7 @@ export function validateEvent(
       !uuid.test(r.beneficiaryId) ||
       !uuid.test(r.actorId) ||
       (r.courseId !== null && !uuid.test(r.courseId)) ||
-      !["upvote", "accepted", "publication"].includes(r.category) ||
+      !REWARD_CATEGORIES.includes(r.category) ||
       typeof r.eligible !== "boolean" ||
       !Number.isFinite(Date.parse(r.occurredAt))
     )
@@ -90,9 +92,18 @@ const rewardEligible = (reward: Reward) =>
   reward.eligible &&
   (reward.category === "publication" || reward.beneficiaryId !== reward.actorId);
 
-const pointsFor = (category: Reward["category"], rules: Rules) =>
-  category === "upvote" ? rules.upvotePoints
-    : category === "accepted" ? rules.acceptedPoints : rules.publicationPoints;
+const pointsFor = (category: Reward["category"], rules: Rules): number => {
+  switch (category) {
+    case "upvote": return rules.upvotePoints;
+    case "helpful_author": return rules.helpfulAuthorPoints ?? 0;
+    case "helpful_teacher": return rules.helpfulTeacherPoints ?? 0;
+    case "accepted": return rules.acceptedPoints ?? 0;
+    default: return rules.publicationPoints;
+  }
+};
+/** Chỉ upvote và đăng bài có hạn mức theo ngày; các loại còn lại không đi qua bước kiểm tra hạn mức khi tính lại. */
+const hasDailyQuota = (category: Reward["category"]): category is "upvote" | "publication" =>
+  category === "upvote" || category === "publication";
 
 /** Serializable effects are protected by ordered user advisory locks and aggregate checkpoints. */
 export class ReputationEngine {
@@ -264,7 +275,7 @@ export class ReputationEngine {
         if (current && current.amount !== null) continue;
         unresolved.add(reward.key);
         const points = pointsFor(reward.category, rules);
-        if (!points || reward.category === "accepted") continue;
+        if (!points || !hasDailyQuota(reward.category)) continue;
         const original = firstSeen.get(reward.key)!;
         candidates.push({
           userId: reward.beneficiaryId, actorId: current?.actor_id ?? original.actorId,

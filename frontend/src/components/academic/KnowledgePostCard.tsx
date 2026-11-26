@@ -4,12 +4,11 @@ import { ROUTES } from '@/lib/constants';
 import { VotePill } from './VotePill';
 import { TopicChip } from './TopicChip';
 import { StatusBadge } from './StatusBadge';
-import { AcceptedAnswerBadge } from './AcceptedAnswerBadge';
 import { Avatar } from '@/components/ui/Avatar';
 import { FacultyBadge } from './FacultyBadge';
 import styles from './KnowledgePostCard.module.css';
 
-export type PostCardVariant = 'default' | 'compact' | 'solved' | 'featured';
+export type PostCardVariant = 'default' | 'compact' | 'featured';
 
 interface KnowledgePostCardProps {
   discussion: Discussion;
@@ -51,15 +50,11 @@ export function KnowledgePostCard({
     id,
     title,
     content,
-    postType,
     status,
     upvoteCount,
     downvoteCount,
     commentCount,
     viewCount,
-    acceptedCommentId,
-    acceptedAnswerId,
-    answerCount,
     tags,
     createdAt,
     author,
@@ -67,8 +62,6 @@ export function KnowledgePostCard({
     myVote,
   } = discussion;
 
-  const isResolved = status === 'solved' || acceptedCommentId !== null || Boolean(acceptedAnswerId);
-  const responseCount = postType === 'question' ? (answerCount ?? commentCount) : commentCount;
   const isCompact  = variant === 'compact';
   const isFeatured = variant === 'featured';
 
@@ -76,7 +69,6 @@ export function KnowledgePostCard({
     <article
       className={[
         styles.card,
-        isResolved ? styles.solved : '',
         isFeatured ? styles.featured : '',
         isCompact  ? styles.compact  : '',
       ]
@@ -98,15 +90,14 @@ export function KnowledgePostCard({
           <div
             className={[
               styles.answerCount,
-              isResolved ? styles.answerCountResolved : '',
-              responseCount === 0 ? styles.answerCountEmpty : '',
+              commentCount === 0 ? styles.answerCountEmpty : '',
             ]
               .filter(Boolean)
               .join(' ')}
-            title={`${responseCount} câu trả lời`}
+            title={`${commentCount} bình luận`}
           >
-            <span className={styles.answerNum}>{responseCount}</span>
-            <span className={styles.answerLabel}>trả lời</span>
+            <span className={styles.answerNum}>{commentCount}</span>
+            <span className={styles.answerLabel}>bình luận</span>
           </div>
         </div>
       )}
@@ -116,30 +107,6 @@ export function KnowledgePostCard({
 
         {/* Type + status badges */}
         <div className={styles.headerRow}>
-          <span className={[
-            styles.typeBadge,
-            postType === 'question' ? styles.typeQuestion : styles.typeDiscussion,
-          ].join(' ')}>
-            {postType === 'question' ? (
-              <>
-                <svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-                  <circle cx="5" cy="5" r="4" stroke="currentColor" strokeWidth="1.5"/>
-                  <path d="M5 6.5V6c0-.5.5-1 1-1.5a1.5 1.5 0 10-2 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                  <circle cx="5" cy="8" r=".5" fill="currentColor"/>
-                </svg>
-                Câu hỏi
-              </>
-            ) : (
-              <>
-                <svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-                  <path d="M1 1.5h8a.5.5 0 01.5.5v5a.5.5 0 01-.5.5H3L1 9V2a.5.5 0 01.5-.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-                </svg>
-                Thảo luận
-              </>
-            )}
-          </span>
-
-          {isResolved && <AcceptedAnswerBadge compact />}
           <StatusBadge status={status} />
         </div>
 
@@ -196,11 +163,11 @@ export function KnowledgePostCard({
                 {viewCount >= 1000 ? `${(viewCount / 1000).toFixed(1)}k` : viewCount}
               </span>
               <span className={styles.metaDot} aria-hidden="true">·</span>
-              <span className={styles.replyCount} title={`${responseCount} câu trả lời`}>
+              <span className={styles.replyCount} title={`${commentCount} bình luận`}>
                 <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                   <path d="M1 2h10a.5.5 0 01.5.5v6a.5.5 0 01-.5.5H3.5L1 10V2.5A.5.5 0 011 2z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
                 </svg>
-                {responseCount}
+                {commentCount}
               </span>
             </>
           )}

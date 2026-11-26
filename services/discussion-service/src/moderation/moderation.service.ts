@@ -4,14 +4,12 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { DataSource, In, IsNull } from 'typeorm';
-import { AnswerAcceptance } from '../answers/answer.entity';
+import { DataSource, In } from 'typeorm';
 import { authenticated, lockPost } from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
 import { Discussion } from '../discussions/entities/discussion.entity';
 import { DiscussionMedia } from '../discussions/entities/discussion-media.entity';
 import { Tag } from '../tags/entities/tag.entity';
-import { PostStatus } from '../discussions/enums/post-status.enum';
 import { ReviewContentDto } from './moderation.dto';
 import { ModerationReview } from './moderation.entity';
 import { RoomsService } from '../rooms/rooms.service';
@@ -32,10 +30,9 @@ export class ModerationService {
 
   private async scope(user: GatewayUser) {
     authenticated(user);
-    if (['admin', 'moderator'].includes(user.role ?? '')) return null;
-    const ids = await this.rooms.managedRoomIds(user);
-    if (!ids.length) throw new ForbiddenException('Room manager role required');
-    return ids;
+    // Kiểm duyệt do kiểm duyệt viên và quản trị viên thực hiện trên mọi room.
+    if (['admin', 'moderator'].includes(user.role ?? '')) return null as string[] | null;
+    throw new ForbiddenException('Moderator or admin role required');
   }
 
   async queue(
@@ -221,20 +218,6 @@ export class ModerationService {
       } else {
         post.moderationStatus = 'hidden';
         post.visibility = 'hidden';
-      }
-      if ((dto.decision === 'allow' && draft) || post.visibility === 'hidden') {
-        await manager.update(
-          AnswerAcceptance,
-          { discussionId: id, revokedAt: IsNull() },
-          {
-            revokedAt: new Date(),
-            revokedBy: actor,
-            revokeReason: draft ? 'question_edited' : 'moderation_hidden',
-          },
-        );
-        post.acceptedAnswerId = null;
-        post.acceptedCommentId = null;
-        if (post.status === PostStatus.SOLVED) post.status = PostStatus.OPEN;
       }
       post.moderationNote = dto.note?.trim() ?? '';
       await manager.save(post);
