@@ -7,6 +7,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * - Bỏ loại bài câu hỏi: chỉ còn bài thảo luận. Câu trả lời cũ được chuyển thành bình luận cấp 1
  *   (giữ nguyên id), lời giải cũ được chuyển thành lượt "đánh dấu hữu ích" của tác giả bài viết.
  * - Thêm lịch sử chỉnh sửa bình luận và bảng đánh dấu hữu ích.
+ * - Bỏ nhật ký gợi ý tag (discussion_tag_assignments). Tag của bài vẫn nằm trong discussion_tags.
  * - Cập nhật hàm tính điểm uy tín: upvote bình luận được tính điểm, thay "accepted" bằng
  *   "helpful_author" / "helpful_teacher".
  *
@@ -120,6 +121,7 @@ export class DiscussionOnly1792200000000 implements MigrationInterface {
     // 7. Xóa các bảng của mô hình câu hỏi – câu trả lời.
     await q.query(`DROP TABLE IF EXISTS academic_disputes, answer_reviews, answer_acceptances,
       answer_revisions, answers, reputation_legacy_acceptances CASCADE`);
+    await q.query('DROP TABLE IF EXISTS discussion_tag_assignments');
 
     // 8. Phát lại ảnh chụp điểm uy tín cho các bài đã từng phát sinh điểm hoặc có lượt đánh dấu,
     //    để dịch vụ điểm uy tín nhận trạng thái mới (lời giải cũ chuyển thành lượt đánh dấu hữu ích).

@@ -1,7 +1,6 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsArray,
-  ArrayMinSize,
   ArrayMaxSize,
   ArrayUnique,
   IsString,
@@ -9,9 +8,7 @@ import {
   IsUUID,
   IsBoolean,
   ValidateIf,
-  ValidateNested,
 } from 'class-validator';
-import { AiSuggestionDto } from './tag-suggestion.dto';
 export class CreateDiscussionDto {
   @IsUUID('all')
   roomId: string;
@@ -39,8 +36,4 @@ export class CreateDiscussionDto {
   @IsUUID('all', { each: true })
   mediaIds?: string[];
   @ValidateIf((_, v) => v !== undefined) @IsBoolean() isAnonymous?: boolean;
-  @ValidateIf((_, v) => v !== undefined)
-  @ValidateNested()
-  @Type(() => AiSuggestionDto)
-  aiSuggestion?: AiSuggestionDto;
 }

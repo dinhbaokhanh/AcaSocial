@@ -31,7 +31,7 @@ import { ContentModule } from './common/content.module';
 import { CommunityFoundation1790201000000 } from './events/community-foundation.migration';
 import { Room, RoomAcademicBinding, RoomRule } from './rooms/room.entity';
 import { RoomsModule } from './rooms/rooms.module';
-import { DiscussionRevision, DiscussionTagAssignment } from './discussions/entities/discussion-revision.entity';
+import { DiscussionRevision } from './discussions/entities/discussion-revision.entity';
 import { ContentReport, ModerationAuditLog, ModerationCase, ModerationReview } from './moderation/moderation.entity';
 import { ModerationModule } from './moderation/moderation.module';
 import { TrustGovernance1790300000000 } from './events/trust-governance.migration';
@@ -62,7 +62,7 @@ import { PostPublication1791000000000 } from './events/post-publication.migratio
           Discussion, DiscussionMedia, Tag, Comment, Vote,
           CommentHelpfulMark, CommentRevision,
           Room, RoomAcademicBinding, RoomRule,
-          DiscussionRevision, DiscussionTagAssignment,
+          DiscussionRevision,
           ModerationReview,
           ContentReport, ModerationCase, ModerationAuditLog,
           AnonymousAlias,

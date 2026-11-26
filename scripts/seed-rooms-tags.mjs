@@ -121,8 +121,7 @@ const sql = ['BEGIN;'];
 // đổi sang id trong taxonomy cho những tag chưa được bài viết nào tham chiếu.
 for (const t of tags)
   sql.push(`UPDATE tags SET id = ${q(t.tag_id)} WHERE slug = ${q(t.slug)} AND id <> ${q(t.tag_id)}
-    AND NOT EXISTS (SELECT 1 FROM discussion_tags WHERE tag_id = tags.id)
-    AND NOT EXISTS (SELECT 1 FROM discussion_tag_assignments WHERE tag_id = tags.id);`);
+    AND NOT EXISTS (SELECT 1 FROM discussion_tags WHERE tag_id = tags.id);`);
 for (const t of tags)
   sql.push(`INSERT INTO tags (id, name, slug, description, usage_count, status, course_id)
     VALUES (${q(t.tag_id)}, ${q(t.name)}, ${q(t.slug)}, ${q(t.description)}, 0, 'active', ${q(courses.get(t.course_code)?.id)})

@@ -150,8 +150,6 @@ function PostComposer({
   const [aiCandidates, setAiCandidates] = useState<TagSuggestion[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMessage, setAiMessage] = useState<{ kind: "info" | "error"; text: string } | null>(null);
-  // Mọi tag AI từng gợi ý trong lúc soạn (tagId → score), gửi kèm khi đăng bài.
-  const [aiShown, setAiShown] = useState<{ model: string; scores: Record<string, number> } | null>(null);
 
   const [courses, setCourses] = useState<MajorCourse[]>([]);
 
@@ -256,16 +254,6 @@ function PostComposer({
                 : "AI không tìm thấy tag phù hợp với nội dung này. Bạn hãy chọn tag từ danh mục.",
         });
       }
-      const shown = [...res.tags, ...res.related];
-      if (!shown.length) return;
-      const model = res.model;
-      setAiShown((prev) => ({
-        model,
-        scores: {
-          ...(prev?.model === model ? prev.scores : {}),
-          ...Object.fromEntries(shown.map((s) => [s.tag.id, s.score])),
-        },
-      }));
     } catch {
       setAiTags([]);
       setAiCandidates([]);
@@ -338,14 +326,6 @@ function PostComposer({
         tagIds: selectedTags.map((t) => t.id),
         isAnonymous,
         mediaIds: files.map((file) => file.id),
-        aiSuggestion: aiShown
-          ? {
-              model: aiShown.model,
-              tags: Object.entries(aiShown.scores)
-                .slice(0, 20)
-                .map(([tagId, score]) => ({ tagId, score })),
-            }
-          : undefined,
       });
       clearDraft();
       if (created.visibility === "held")
