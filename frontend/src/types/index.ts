@@ -268,8 +268,6 @@ export interface CreateDiscussionPayload {
   tagIds?: string[];
   mediaIds?: string[];
   isAnonymous?: boolean;
-  /** Tag AI đã gợi ý lúc soạn, để backend ghi nhận tag nào được giữ / bỏ. */
-  aiSuggestion?: { model: string; tags: Array<{ tagId: string; score: number }> };
 }
 
 export interface MajorCourse {
