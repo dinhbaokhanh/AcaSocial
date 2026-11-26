@@ -27,25 +27,6 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
-    href: '/questions',
-    label: 'Câu hỏi',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-        <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M9 13v-1m0-2.5c0-1.5 2-1.5 2-3a2 2 0 00-4 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
-    href: '/discussions',
-    label: 'Thảo luận',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-        <path d="M2 3h14a1 1 0 011 1v8a1 1 0 01-1 1H5l-3 2V4a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
-  {
     href: '/tags',
     label: 'Thẻ chủ đề',
     icon: (

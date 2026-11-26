@@ -121,8 +121,7 @@ const sql = ['BEGIN;'];
 // đổi sang id trong taxonomy cho những tag chưa được bài viết nào tham chiếu.
 for (const t of tags)
   sql.push(`UPDATE tags SET id = ${q(t.tag_id)} WHERE slug = ${q(t.slug)} AND id <> ${q(t.tag_id)}
-    AND NOT EXISTS (SELECT 1 FROM discussion_tags WHERE tag_id = tags.id)
-    AND NOT EXISTS (SELECT 1 FROM discussion_tag_assignments WHERE tag_id = tags.id);`);
+    AND NOT EXISTS (SELECT 1 FROM discussion_tags WHERE tag_id = tags.id);`);
 for (const t of tags)
   sql.push(`INSERT INTO tags (id, name, slug, description, usage_count, status, course_id)
     VALUES (${q(t.tag_id)}, ${q(t.name)}, ${q(t.slug)}, ${q(t.description)}, 0, 'active', ${q(courses.get(t.course_code)?.id)})
@@ -131,16 +130,13 @@ for (const t of tags)
 
 const roomId = (slug) => `(SELECT id FROM rooms WHERE slug = ${q(slug)})`;
 function room({ slug, name, description, type, parent = null }, binding) {
-  sql.push(`INSERT INTO rooms (id, slug, name, description, room_type, parent_room_id, visibility, membership_policy, posting_policy, status, created_by)
-    VALUES (${q(id(`room:${slug}`))}, ${q(slug)}, ${q(name)}, ${q(description)}, ${q(type)}, ${parent ? roomId(parent) : 'NULL'}, 'public', 'open', 'members', 'active', ${q(adminId)})
+  sql.push(`INSERT INTO rooms (id, slug, name, description, room_type, parent_room_id, posting_policy, status, created_by)
+    VALUES (${q(id(`room:${slug}`))}, ${q(slug)}, ${q(name)}, ${q(description)}, ${q(type)}, ${parent ? roomId(parent) : 'NULL'}, 'anyone', 'active', ${q(adminId)})
     ON CONFLICT (slug) DO NOTHING;`);
   if (binding)
     sql.push(`INSERT INTO room_academic_bindings (id, room_id, major_id, course_id, major_course_id)
       VALUES (${q(id(`binding:${slug}`))}, ${roomId(slug)}, ${q(binding.majorId)}, ${q(binding.courseId)}, ${q(binding.majorCourseId)})
       ON CONFLICT (room_id) DO NOTHING;`);
-  sql.push(`INSERT INTO room_memberships (id, room_id, user_id, role, status, assigned_by)
-    VALUES (${q(id(`owner:${slug}`))}, ${roomId(slug)}, ${q(adminId)}, 'owner', 'active', ${q(adminId)})
-    ON CONFLICT (room_id, user_id) DO NOTHING;`);
   sql.push(`INSERT INTO room_rules (id, room_id, rule_code, title, description, severity, version, active)
     VALUES (${q(id(`rule:${slug}`))}, ${roomId(slug)}, 'LEARNING_CONTEXT', 'Trao đổi học tập có bối cảnh',
       'Nêu rõ bối cảnh, những gì đã thử và giới hạn của câu hỏi; tôn trọng người cùng thảo luận.', 'medium', 1, true)

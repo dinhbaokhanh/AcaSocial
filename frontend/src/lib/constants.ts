@@ -14,8 +14,6 @@ export const ROUTES = {
 
   // Main
   HOME:       '/',
-  QUESTIONS:  '/questions',
-  DISCUSSIONS:'/discussions',
   TAGS:       '/tags',
   TAG:        (slug: string) => `/tags/${slug}`,
 
@@ -46,16 +44,9 @@ export const SORT_OPTIONS = [
   { value: 'most_comments', label: 'Nhiều bình luận nhất' },
 ] as const;
 
-export const POST_TYPE_OPTIONS = [
-  { value: '',           label: 'Tất cả bài đăng' },
-  { value: 'question',   label: 'Câu hỏi' },
-  { value: 'discussion', label: 'Thảo luận' },
-] as const;
-
 export const POST_STATUS_OPTIONS = [
   { value: '',         label: 'Tất cả trạng thái' },
   { value: 'open',     label: 'Đang mở' },
-  { value: 'solved',   label: 'Đã có lời giải' },
   { value: 'closed',   label: 'Đã đóng' },
 ] as const;
 

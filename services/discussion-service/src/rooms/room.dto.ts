@@ -1,7 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsDate,
-  IsBoolean,
   IsEnum,
   IsOptional,
   IsString,
@@ -13,7 +12,7 @@ import {
   Matches,
   ValidateIf,
 } from 'class-validator';
-import { PostingPolicy, RoomType, RoomVisibility } from './room.entity';
+import { PostingPolicy, RoomType } from './room.entity';
 
 export class CreateRoomDto {
   @IsOptional() @IsEnum(['direct', 'approval']) reviewPolicy?:
@@ -40,17 +39,9 @@ export class CreateRoomDto {
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsUUID()
   majorCourseId?: string | null;
-  @IsOptional() @IsEnum(RoomVisibility) visibility?: RoomVisibility;
   @IsOptional() @IsEnum(PostingPolicy) postingPolicy?: PostingPolicy;
-  @IsOptional()
-  @IsEnum(['open', 'approval', 'invite_only'])
-  membershipPolicy?: 'open' | 'approval' | 'invite_only';
   @IsOptional() @Type(() => Date) @IsDate() startAt?: Date;
   @IsOptional() @Type(() => Date) @IsDate() endAt?: Date;
-}
-
-export class JoinRoomDto {
-  @IsOptional() @IsString() message?: string;
 }
 
 export class CreateRoomRuleDto {
@@ -66,19 +57,9 @@ export class CreateRoomRuleDto {
   @IsEnum(['low', 'medium', 'high']) severity: 'low' | 'medium' | 'high';
 }
 
-export class UpdateMembershipDto {
-  @IsOptional()
-  @IsEnum(['inherit', 'direct', 'approval', 'blocked'])
-  postPermission?: 'inherit' | 'direct' | 'approval' | 'blocked';
-  @IsEnum(['owner', 'moderator', 'contributor', 'member'])
-  role: 'owner' | 'moderator' | 'contributor' | 'member';
-  @IsEnum(['pending', 'active', 'muted', 'banned', 'left'])
-  status: 'pending' | 'active' | 'muted' | 'banned' | 'left';
-}
-
 export class UpdateRoomPolicyDto {
-  @IsEnum(['direct', 'approval']) reviewPolicy: 'direct' | 'approval';
-  @IsOptional() @IsBoolean() policyLocked?: boolean;
+  @IsOptional() @IsEnum(['direct', 'approval']) reviewPolicy?: 'direct' | 'approval';
+  @IsOptional() @IsEnum(PostingPolicy) postingPolicy?: PostingPolicy;
 }
 
 export class UpdateRoomStatusDto {
@@ -94,16 +75,4 @@ export class UpdateRoomDto {
   @ValidateIf((_, v) => v !== undefined) @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @IsString() @Length(3, 200) name?: string;
   @ValidateIf((_, v) => v !== undefined) @IsString() @Length(0, 10000) description?: string;
-}
-
-export class ClosureScheduleDto {
-  @Type(() => Date) @IsDate() closeAt: Date;
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
-  @IsString() @Length(3, 1000) reason: string;
-  @ValidateIf((_, v) => v !== undefined) @IsInt() @Min(1) expectedVersion?: number;
-}
-export class CancelClosureDto {
-  @IsInt() @Min(1) expectedVersion: number;
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
-  @IsString() @Length(3, 1000) reason: string;
 }

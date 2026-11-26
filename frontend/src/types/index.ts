@@ -9,13 +9,12 @@
 
 export type Role = "student" | "teacher" | "moderator" | "admin";
 export type Privacy = "public" | "private";
-export type PostType = "question" | "discussion";
-export type PostStatus = "open" | "solved" | "closed";
+export type PostStatus = "open" | "closed";
 export type VoteType = "upvote" | "downvote";
-export type TargetType = "discussion" | "comment" | "answer";
+export type TargetType = "discussion" | "comment";
 export type SortBy = "newest" | "oldest" | "most_votes" | "most_comments";
 export type RoomType = "major" | "course" | "event" | "forum";
-export type RoomVisibility = "public" | "restricted" | "private";
+export type PostingPolicy = "anyone" | "staff_only";
 
 // --------------------------------------------------------------------------
 // User
@@ -67,9 +66,7 @@ export interface RoomAcademicBinding {
 
 export interface Room {
   metadataVersion: number;
-  closureAt: string | null;
   reviewPolicy: 'direct' | 'approval';
-  policyLocked: boolean;
   effectivePostPermission?: 'direct' | 'approval' | 'blocked';
   canManage?: boolean;
   canConfigurePolicy?: boolean;
@@ -79,9 +76,7 @@ export interface Room {
   description: string;
   roomType: RoomType;
   parentRoomId: string | null;
-  visibility: RoomVisibility;
-  membershipPolicy: "open" | "approval" | "invite_only";
-  postingPolicy: "anyone" | "members" | "approved_contributors";
+  postingPolicy: PostingPolicy;
   status: "draft" | "active" | "read_only" | "archived";
   academicBinding: RoomAcademicBinding | null;
   /** Số bài đang hiển thị trong room. */
@@ -94,18 +89,15 @@ export interface Room {
 
 export interface Discussion {
   canInteract?: boolean;
-  roomClosesAt?: string | null;
   pendingRevision?: { title: string; content: string; isAnonymous: boolean; tagIds: string[]; mediaIds: string[] } | null;
   moderationNote?: string;
   isMine?: boolean;
   canManage?: boolean;
   canVote?: boolean;
   media?: { id: string; mediaId: string; sortOrder: number }[];
-  acceptedAnswer?: Answer | Comment | null;
   id: string;
   title: string;
   content: string;
-  postType: PostType;
   status: PostStatus;
   authorId: string | null;
   isAnonymous: boolean;
@@ -117,9 +109,6 @@ export interface Discussion {
   downvoteCount: number;
   commentCount: number;
   viewCount: number;
-  acceptedCommentId: string | null;
-  acceptedAnswerId?: string | null;
-  answerCount?: number;
   roomId?: string | null;
   contentVersion?: number;
   moderationStatus?: 'pending' | 'approved' | 'hidden';
@@ -134,35 +123,23 @@ export interface Discussion {
   myVote?: VoteType | null;
 }
 
-export interface Answer {
-  isMine?: boolean;
-  canManage?: boolean;
-  canVote?: boolean;
-  myVote?: VoteType | null;
-  canAcceptAnswer?: boolean;
-  id: string;
-  discussionId: string;
-  authorId: string | null;
-  content: string;
-  isAnonymous: boolean;
-  // Stable per (author, post) when anonymous, used to pick a nickname
-  anonymousKey?: string;
-  // Suffix 1–99, unique among the first 99 anonymous people in a post
-  anonymousNumber?: number;
-  contentVersion: number;
-  moderationStatus: 'pending' | 'approved' | 'hidden';
-  visibility: 'visible' | 'held' | 'hidden';
-  upvoteCount: number;
-  downvoteCount: number;
-  createdAt: string;
-  updatedAt: string;
-  // Joined author info (absent when anonymous)
-  author?: UserRef;
-}
+// --------------------------------------------------------------------------
+// Comment
+// --------------------------------------------------------------------------
 
-// --------------------------------------------------------------------------
-// Comment (Answer)
-// --------------------------------------------------------------------------
+/**
+ * Trạng thái "đánh dấu hữu ích" của bình luận. Đây là ý kiến của người đánh dấu,
+ * hệ thống không xác nhận nội dung đúng về mặt học thuật.
+ */
+export interface CommentHelpful {
+  /** Tác giả bài viết đã đánh dấu; outdated = đánh dấu cho phiên bản trước khi bình luận bị sửa. */
+  author: { outdated: boolean } | null;
+  /** Số giảng viên đánh dấu phiên bản hiện tại. */
+  teacherCount: number;
+  /** Số giảng viên đánh dấu phiên bản trước. */
+  outdatedTeacherCount: number;
+  markedByMe: boolean;
+}
 
 export interface Comment {
   moderationStatus?: 'pending' | 'approved' | 'hidden';
@@ -170,9 +147,13 @@ export interface Comment {
   isMine?: boolean;
   canManage?: boolean;
   canVote?: boolean;
-  canAccept?: boolean;
+  canInteract?: boolean;
+  /** Người dùng hiện tại (tác giả bài viết hoặc giảng viên) được đánh dấu bình luận này là hữu ích. */
+  canMarkHelpful?: boolean;
+  helpful?: CommentHelpful;
+  contentVersion?: number;
   replyCount?: number;
-  kind?: "answer" | "comment" | "reply";
+  kind?: "comment" | "reply";
   deletedAt?: string | null;
   id: string;
   discussionId: string;
@@ -266,7 +247,6 @@ export interface ResetPasswordRequest {
 
 export interface DiscussionFilterParams {
   roomId?: string;
-  postType?: PostType | "";
   status?: PostStatus | "";
   tag?: string;
   authorId?: string;
@@ -285,12 +265,9 @@ export interface CreateDiscussionPayload {
   majorCourseId?: string;
   title: string;
   content: string;
-  postType: PostType;
   tagIds?: string[];
   mediaIds?: string[];
   isAnonymous?: boolean;
-  /** Tag AI đã gợi ý lúc soạn, để backend ghi nhận tag nào được giữ / bỏ. */
-  aiSuggestion?: { model: string; tags: Array<{ tagId: string; score: number }> };
 }
 
 export interface MajorCourse {
