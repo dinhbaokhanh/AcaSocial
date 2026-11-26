@@ -39,10 +39,4 @@ export const discussionsApi = {
 
   remove: (id: string) =>
     apiDelete<{ message: string }>(`/api/discussions/${id}`),
-
-  acceptAnswer: (discussionId: string, commentId: string) =>
-    apiPatch<Discussion>(`/api/discussions/${discussionId}/accept`, { commentId }),
-
-  removeAcceptedAnswer: (discussionId: string) =>
-    apiDelete<Discussion>(`/api/discussions/${discussionId}/accept`),
 };

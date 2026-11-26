@@ -30,34 +30,7 @@
   flex-wrap: wrap;
 }
 
-/* ── Type badge: Câu hỏi / Thảo luận ── */
-.typeBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-5);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  padding: 3px var(--space-1-5);
-  border-radius: var(--radius-full);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.typeQ {
-  background-color: color-mix(in srgb, var(--color-primary-500) 10%, transparent);
-  color: var(--color-primary-600);
-  border: 1px solid color-mix(in srgb, var(--color-primary-500) 25%, transparent);
-}
-
-.typeD {
-  background-color: var(--color-neutral-100);
-  color: var(--color-neutral-600);
-  border: 1px solid var(--color-neutral-200);
-}
-
-/* ── Status badge: open / solved / closed ── */
+/* ── Status badge: open / closed ── */
 .statusBadge {
   display: inline-flex;
   align-items: center;
@@ -77,12 +50,6 @@
   border: 1px solid color-mix(in srgb, var(--color-primary-500) 20%, transparent);
 }
 
-.statusSolved {
-  background-color: color-mix(in srgb, var(--color-verified-500) 10%, transparent);
-  color: var(--color-verified-700);
-  border: 1px solid color-mix(in srgb, var(--color-verified-500) 30%, transparent);
-}
-
 .statusClosed {
   background-color: var(--color-neutral-100);
   color: var(--color-neutral-500);
@@ -97,10 +64,9 @@
 }
 
 .statusOpen .statusDot  { background-color: var(--color-primary-500); }
-.statusSolved .statusDot { background-color: var(--color-verified-500); }
 .statusClosed .statusDot { background-color: var(--color-neutral-400); }
 
-/* ── Status banner (dải ngang bên dưới header khi solved/closed) ── */
+/* ── Status banner (dải ngang bên dưới header khi bài đã đóng) ── */
 .statusBanner {
   display: flex;
   align-items: center;
@@ -109,12 +75,6 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   border-bottom: 1px solid;
-}
-
-.statusBannerSolved {
-  background-color: color-mix(in srgb, var(--color-verified-500) 8%, transparent);
-  color: var(--color-verified-700);
-  border-color: color-mix(in srgb, var(--color-verified-500) 25%, transparent);
 }
 
 .statusBannerClosed {

@@ -123,8 +123,7 @@ export class NotificationsService {
 
   private titleFor(type: string): string {
     const titles: Record<string, string> = {
-      "answer.created": "Có câu trả lời mới",
-      "answer.accepted": "Câu trả lời của bạn đã được chấp nhận",
+      "comment.marked_helpful": "Bình luận của bạn được đánh dấu hữu ích",
       "mention.created": "Bạn được nhắc đến",
       "badge.awarded": "Bạn nhận được badge mới",
       "user.followed": "Bạn có người theo dõi mới",
@@ -136,8 +135,7 @@ export class NotificationsService {
 
   private bodyFor(type: string): string {
     const bodies: Record<string, string> = {
-      "answer.created": "Một người dùng vừa trả lời câu hỏi của bạn.",
-      "answer.accepted": "Câu trả lời của bạn vừa được chấp nhận.",
+      "comment.marked_helpful": "Một bình luận của bạn vừa được đánh dấu hữu ích.",
       "mention.created": "Bạn vừa được nhắc đến trong một cuộc thảo luận.",
       "badge.awarded": "Bạn vừa đạt được một thành tựu mới.",
       "user.followed": "Một người dùng vừa bắt đầu theo dõi bạn.",

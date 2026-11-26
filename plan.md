@@ -2,6 +2,8 @@
 
 Ngày lập: 13/11/2026. Tài liệu ghi lại phương án triển khai đã chọn; tiến độ cài đặt được cập nhật bên dưới.
 
+> Cập nhật 26/11/2026: đã bỏ thành viên room và lịch ngừng hoạt động room (bản phát hành B). Room chỉ còn chuyển trạng thái thủ công; xem [room-administration.md](docs/room-administration.md). Phần kế hoạch bên dưới được giữ làm lịch sử.
+>
 > Cập nhật triển khai 14/11/2026: đã cài đặt API và UI thêm/sửa room/môn học, audit/version, lịch đóng room, worker, banner và delivery qua outbox. Chi tiết vận hành và kiểm thử: [room-administration.md](docs/room-administration.md). Các checklist phía dưới là danh sách nghiệm thu; không tự đánh dấu các kiểm tra staging/trình duyệt chưa thực hiện.
 
 ## 1. Phương án được chọn để triển khai
