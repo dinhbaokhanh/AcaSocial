@@ -46,7 +46,7 @@ Các unit test backend mock DB và không chứng minh migration, khóa PostgreS
 - Chưa xác nhận vận hành end-to-end, migration trên PostgreSQL thật hoặc chất lượng LLM. Chưa có provider/model/key được lựa chọn; Python hệ thống thiếu dependency AI và lần kiểm tra trước chưa kết nối được Docker Engine.
 - Chưa dựng lại prototype hoặc đo độ chính xác/F1 vì bộ `ai-lab` chưa có trong workspace; chưa có tập đánh giá kiểm duyệt được gán nhãn và phê duyệt.
 - Chưa có quản trị phiên bản nội quy theo room, giao diện cấu hình model, chủ động chạy lại job, hoặc thao tác đóng riêng một case phiên bản cũ. Case phiên bản cũ không dùng để duyệt bản mới.
-- Phản hồi tag vẫn theo cơ chế hiện tại khi tạo bài, chưa có ID phiên gợi ý được xác minh phía server; chưa có pipeline rà soát nhãn và cập nhật model.
+- Hệ thống không lưu tag nào được gợi ý và người dùng giữ hay bỏ (đã bỏ bảng `discussion_tag_assignments`), nên chưa có dữ liệu để đánh giá độ chính xác gợi ý tag từ thao tác thật của người dùng; chưa có pipeline rà soát nhãn và cập nhật model.
 - Đã ghi audit tạo report/claim và log JSON cho kết quả/lỗi worker với job ID, số lần thử, thời gian xử lý. Chưa có dashboard metrics, cảnh báo và chính sách lưu dữ liệu vận hành.
 - Tóm tắt, RAG, kiểm duyệt comment/answer và tự động ẩn bài không thuộc bản tối thiểu này. Tóm tắt/RAG vẫn là hướng phát triển theo Word (6).
 
