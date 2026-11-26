@@ -16,8 +16,7 @@ import { API_BASE_URL } from '@/lib/constants';
 import { consumeNotificationStream } from './stream';
 
 export type NotificationType =
-  | 'answer.created'
-  | 'answer.accepted'
+  | 'comment.marked_helpful'
   | 'mention.created'
   | 'badge.awarded'
   | 'user.followed'
@@ -52,17 +51,10 @@ interface NotificationContextValue {
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
 const demoTemplates: Record<NotificationType, Omit<AppNotification, 'id' | 'createdAt' | 'read'>> = {
-  'answer.created': {
-    type: 'answer.created',
-    title: 'New answer received',
-    body: 'Huy just answered your question on machine learning.',
-    actorName: 'Huy',
-  },
-  'answer.accepted': {
-    type: 'answer.accepted',
-    title: 'Your answer was accepted',
-    body: 'Your answer on reinforcement learning has been marked as the accepted solution.',
-    actorName: 'Lan',
+  'comment.marked_helpful': {
+    type: 'comment.marked_helpful',
+    title: 'Bình luận của bạn được đánh dấu hữu ích',
+    body: 'Giảng viên đã đánh dấu bình luận của bạn là hữu ích.',
   },
   'mention.created': {
     type: 'mention.created',
@@ -159,7 +151,7 @@ function SessionNotificationProvider({ children, userId }: { children: ReactNode
     notifications.filter((item) => !item.read).forEach((item) => markRead(item.id));
   }, [notifications, markRead]);
 
-  const triggerDemo = useCallback((type: NotificationType = 'answer.created') => {
+  const triggerDemo = useCallback((type: NotificationType = 'comment.created') => {
     pushNotification(demoTemplates[type]);
   }, [pushNotification]);
 

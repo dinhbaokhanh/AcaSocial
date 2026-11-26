@@ -11,15 +11,13 @@ import { KnowledgePostCard } from '@/components/academic/KnowledgePostCard'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
-import type { Discussion, PostType, SortBy } from '@/types'
+import type { Discussion, PostStatus, SortBy } from '@/types'
 import styles from './profile.module.css'
 import { ReputationSummary } from '@/components/academic/ReputationSummary'
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth()
-  const [activeTab, setActiveTab] = useState<'all' | 'question' | 'discussion'>(
-    'all'
-  )
+  const [activeTab, setActiveTab] = useState<'all' | PostStatus>('all')
   const [posts, setPosts] = useState<Discussion[]>([])
   const [loadingPosts, setLoadingPosts] = useState(false)
   const [errorPosts, setErrorPosts] = useState<string | null>(null)
@@ -33,7 +31,7 @@ export default function ProfilePage() {
     try {
       const res = await discussionsApi.list({
         authorId: user.id,
-        postType: activeTab === 'all' ? undefined : (activeTab as PostType),
+        status: activeTab === 'all' ? undefined : activeTab,
         limit: 20,
         search,
         sort,
@@ -103,15 +101,15 @@ export default function ProfilePage() {
 
   const emptyTitle = search
     ? 'Không tìm thấy bài đăng phù hợp'
-    : activeTab === 'question'
-    ? 'Chưa có câu hỏi nào'
-    : activeTab === 'discussion'
-    ? 'Chưa có thảo luận nào'
+    : activeTab === 'open'
+    ? 'Chưa có bài đang mở'
+    : activeTab === 'closed'
+    ? 'Chưa có bài đã đóng'
     : 'Chưa có bài đăng nào'
 
   const emptyDesc = search
     ? 'Thử tìm kiếm với từ khóa khác.'
-    : 'Chia sẻ câu hỏi hoặc bắt đầu một thảo luận.'
+    : 'Đặt câu hỏi hoặc bắt đầu một thảo luận.'
 
   return (
     <div className={styles.container}>
@@ -222,20 +220,20 @@ export default function ProfilePage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'question'}
-          className={`${styles.tabBtn} ${activeTab === 'question' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('question')}
+          aria-selected={activeTab === 'open'}
+          className={`${styles.tabBtn} ${activeTab === 'open' ? styles.activeTab : ''}`}
+          onClick={() => setActiveTab('open')}
         >
-          Câu hỏi
+          Đang mở
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'discussion'}
-          className={`${styles.tabBtn} ${activeTab === 'discussion' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('discussion')}
+          aria-selected={activeTab === 'closed'}
+          className={`${styles.tabBtn} ${activeTab === 'closed' ? styles.activeTab : ''}`}
+          onClick={() => setActiveTab('closed')}
         >
-          Thảo luận
+          Đã đóng
         </button>
       </div>
 

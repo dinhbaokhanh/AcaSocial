@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth/context";
 import { useRoom } from "@/lib/rooms/context";
 import { useConfirm } from "@/lib/confirm/context";
-import { roomsApi, type ClosureSchedule } from "@/lib/api/rooms";
+import { roomsApi } from "@/lib/api/rooms";
 import { academicApi, type CatalogItem } from "@/lib/api/academic";
 import type { MajorCourse, Room, RoomType } from "@/types";
 import { Button } from "@/components/ui/Button";
@@ -44,9 +44,6 @@ export function RoomAdmin() {
   const [filter, setFilter] = useState(""),
     [page, setPage] = useState(1);
   const [lifecycleRoom, setLifecycleRoom] = useState<Room | null>(null),
-    [schedule, setSchedule] = useState<ClosureSchedule | null>(null),
-    [scheduleLoading, setScheduleLoading] = useState(false);
-  const [closeAt, setCloseAt] = useState(""),
     [reason, setReason] = useState("");
   const load = useCallback(async () => {
     try {
@@ -126,78 +123,31 @@ export function RoomAdmin() {
       setBusy(false);
     }
   }
-  async function openLifecycle(room: Room) {
+  function openLifecycle(room: Room) {
     setLifecycleRoom(room);
-    setSchedule(null);
-    setScheduleLoading(true);
     setReason("");
-    setCloseAt("");
     setError("");
-    try {
-      const value = await roomsApi.schedule(room.id);
-      setSchedule(value);
-      setReason(value?.status === "pending" ? value.reason : "");
-      if (value?.status === "pending") {
-        const d = new Date(value.close_at);
-        setCloseAt(
-          new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-            .toISOString()
-            .slice(0, 16),
-        );
-      }
-    } catch (e) {
-      setLifecycleRoom(null);
-      setError(String(e));
-    } finally {
-      setScheduleLoading(false);
-    }
   }
   async function changeLifecycle(
-    action: "schedule" | "cancel" | "active" | "read_only" | "archived",
+    action: "active" | "read_only" | "archived",
   ) {
     if (!lifecycleRoom) return;
     if (reason.trim().length < 3) {
       setError("Vui lòng nhập lý do ít nhất 3 ký tự.");
       return;
     }
-    if (
-      action === "schedule" &&
-      (!closeAt || Number.isNaN(new Date(closeAt).getTime()))
-    ) {
-      setError("Vui lòng chọn thời điểm ngừng hoạt động.");
-      return;
-    }
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      if (action === "schedule")
-        await roomsApi.setSchedule(
-          lifecycleRoom.id,
-          {
-            closeAt: new Date(closeAt).toISOString(),
-            reason: reason.trim(),
-            ...(schedule?.status === "pending"
-              ? { expectedVersion: schedule.version }
-              : {}),
-          },
-          schedule?.status === "pending",
-        );
-      else if (action === "cancel" && schedule)
-        await roomsApi.cancelSchedule(
-          lifecycleRoom.id,
-          schedule.version,
-          reason.trim(),
-        );
-      else if (action !== "cancel")
-        await roomsApi.status(
+      await roomsApi.status(
           lifecycleRoom.id,
           action,
           lifecycleRoom.metadataVersion,
           reason.trim(),
         );
       setLifecycleRoom(null);
-      setNotice("Đã cập nhật vòng đời room. Nội dung cũ được giữ lại.");
+      setNotice("Đã cập nhật trạng thái room. Nội dung cũ được giữ lại.");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không cập nhật được room");
@@ -387,7 +337,7 @@ export function RoomAdmin() {
       )}
       {lifecycleRoom && (
         <section className={styles.form}>
-          <h2>Vòng đời: {lifecycleRoom.name}</h2>
+          <h2>Trạng thái: {lifecycleRoom.name}</h2>
           <p>
             Trạng thái: {statusLabels[lifecycleRoom.status]}. Dữ liệu không bị
             xóa.
@@ -400,117 +350,61 @@ export function RoomAdmin() {
               room con.
             </p>
           )}
-          {scheduleLoading ? (
-            <p>Đang tải lịch…</p>
-          ) : (
-            <>
-              {schedule && (
-                <p>
-                  Lịch gần nhất:{" "}
-                  {new Date(schedule.close_at).toLocaleString("vi-VN")} ·{" "}
-                  {schedule.status === "pending"
-                    ? "Đang chờ"
-                    : schedule.status === "completed"
-                      ? "Đã thực thi"
-                      : "Đã hủy"}
-                </p>
-              )}
-              <label>
-                Lý do
-                <input
-                  required
-                  minLength={3}
-                  maxLength={1000}
-                  value={reason}
-                  disabled={busy}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              </label>
-              {lifecycleRoom.status === "active" && (
-                <>
-                  <label>
-                    Thời điểm ngừng nhận nội dung mới (giờ địa phương)
-                    <input
-                      type="datetime-local"
-                      value={closeAt}
-                      disabled={busy}
-                      onChange={(e) => setCloseAt(e.target.value)}
-                    />
-                  </label>
-                  <p>
-                    Báo trước mặc định ít nhất 7 ngày; tới hạn room chuyển sang
-                    chỉ đọc.
-                  </p>
-                </>
-              )}
-              <div className={styles.actions}>
-                {lifecycleRoom.status === "active" && (
-                  <Button
-                    disabled={busy}
-                    onClick={() => void changeLifecycle("schedule")}
-                  >
-                    {schedule?.status === "pending"
-                      ? "Đổi lịch"
-                      : "Lập lịch ngừng hoạt động"}
-                  </Button>
-                )}
-                {schedule?.status === "pending" ? (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => void changeLifecycle("cancel")}
-                  >
-                    Hủy lịch
-                  </Button>
-                ) : (
-                  <>
-                    {lifecycleRoom.status === "active" && (
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={async () => {
-                          if (
-                            await confirm({
-                              title: "Chuyển room sang chỉ đọc ngay?",
-                              message: "Thành viên sẽ không thể đăng bài mới. Nội dung cũ vẫn được giữ.",
-                              confirmLabel: "Chuyển sang chỉ đọc",
-                            })
-                          )
-                            void changeLifecycle("read_only");
-                        }}
-                      >
-                        Chỉ đọc ngay
-                      </Button>
-                    )}
-                    {lifecycleRoom.status === "read_only" && (
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void changeLifecycle("archived")}
-                      >
-                        Lưu trữ
-                      </Button>
-                    )}
-                    {lifecycleRoom.status !== "active" && (
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void changeLifecycle("active")}
-                      >
-                        Mở hoạt động
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
-            </>
-          )}
+          <label>
+            Lý do
+            <input
+              required
+              minLength={3}
+              maxLength={1000}
+              value={reason}
+              disabled={busy}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <div className={styles.actions}>
+            {lifecycleRoom.status === "active" && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: "Chuyển room sang chỉ đọc?",
+                      message: "Người dùng sẽ không thể đăng bài mới. Nội dung cũ vẫn được giữ.",
+                      confirmLabel: "Chuyển sang chỉ đọc",
+                    })
+                  )
+                    void changeLifecycle("read_only");
+                }}
+              >
+                Chuyển sang chỉ đọc
+              </Button>
+            )}
+            {lifecycleRoom.status === "read_only" && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void changeLifecycle("archived")}
+              >
+                Lưu trữ
+              </Button>
+            )}
+            {lifecycleRoom.status !== "active" && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void changeLifecycle("active")}
+              >
+                Mở hoạt động
+              </Button>
+            )}
+          </div>
           <Button
             variant="ghost"
             disabled={busy}
             onClick={() => setLifecycleRoom(null)}
           >
-            Đóng bảng vòng đời
+            Đóng
           </Button>
         </section>
       )}
@@ -544,12 +438,6 @@ export function RoomAdmin() {
                   {typeLabels[room.roomType]} · {statusLabels[room.status]}
                 </p>
                 <small>/{room.slug}</small>
-                {room.closureAt && (
-                  <p>
-                    Ngừng hoạt động:{" "}
-                    {new Date(room.closureAt).toLocaleString("vi-VN")}
-                  </p>
-                )}
               </div>
               <div className={styles.actions}>
                 <Button
@@ -561,10 +449,10 @@ export function RoomAdmin() {
                 </Button>
                 <Button
                   variant="ghost"
-                  disabled={busy || scheduleLoading}
-                  onClick={() => void openLifecycle(room)}
+                  disabled={busy}
+                  onClick={() => openLifecycle(room)}
                 >
-                  Vòng đời
+                  Trạng thái
                 </Button>
               </div>
             </article>

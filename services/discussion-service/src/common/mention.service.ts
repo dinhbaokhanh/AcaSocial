@@ -11,7 +11,7 @@ export class MentionService {
     manager: EntityManager,
     content: string,
     actorId: string,
-    context: { entityType: 'comment' | 'answer'; entityId: string; discussionId: string; discussionTitle: string },
+    context: { entityType: 'comment'; entityId: string; discussionId: string; discussionTitle: string },
   ) {
     const usernames = [...new Set([...content.matchAll(/(?:^|\s)@([a-zA-Z0-9_]{3,20})\b/g)].map((match) => match[1]))].slice(0, 20);
     if (!usernames.length) return;
