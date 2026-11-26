@@ -9,7 +9,6 @@ import {
   JoinTable,
   OneToMany,
 } from 'typeorm';
-import { PostType } from '../enums/post-type.enum';
 import { PostStatus } from '../enums/post-status.enum';
 import { Tag } from '../../tags/entities/tag.entity';
 import { DiscussionMedia } from './discussion-media.entity';
@@ -18,7 +17,7 @@ import { Index } from 'typeorm';
 
 /**
  * Discussion là entity chính, ánh xạ tới bảng "discussions" trong PostgreSQL.
- * Mỗi bài viết có thể là Question (hỏi đáp) hoặc Discussion (thảo luận).
+ * Hệ thống chỉ có một loại bài: bài thảo luận.
  *
  * authorId tham chiếu đến Identity Service (không có FK trực tiếp vì khác database).
  * mediaIds tham chiếu đến Media Service thông qua bảng discussion_media.
@@ -50,10 +49,7 @@ export class Discussion {
   @Column('text')
   content: string;
 
-  @Column({ name: 'post_type', type: 'enum', enum: PostType })
-  postType: PostType;
-
-  @Column({ type: 'enum', enum: PostStatus, default: PostStatus.OPEN })
+  @Column({ type: 'varchar', length: 20, default: PostStatus.OPEN })
   status: PostStatus;
 
   @Column({ name: 'content_provenance', type: 'varchar', length: 20, nullable: true })
@@ -76,18 +72,8 @@ export class Discussion {
   @Column({ name: 'comment_count', default: 0 })
   commentCount: number;
 
-  @Column({ name: 'answer_count', default: 0 })
-  answerCount: number;
-
   @Column({ name: 'view_count', default: 0 })
   viewCount: number;
-
-  // ID của comment được chấp nhận là câu trả lời đúng (chỉ dùng cho Question)
-  @Column({ name: 'accepted_comment_id', type: 'uuid', nullable: true })
-  acceptedCommentId: string | null;
-
-  @Column({ name: 'accepted_answer_id', type: 'uuid', nullable: true })
-  acceptedAnswerId: string | null;
 
   @Column({ name: 'content_version', type: 'int', default: 1 })
   contentVersion: number;

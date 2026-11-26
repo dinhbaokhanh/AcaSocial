@@ -41,12 +41,12 @@ export function requireOpen(post: Discussion) {
   if (post.status === PostStatus.CLOSED)
     throw new BadRequestException('This discussion is closed');
 }
-// Lock order is room -> post -> children. Lifecycle operations only lock the room.
+// Lock order is room -> post -> children. Room status changes only lock the room.
 export async function lockRoomForWrite(manager: EntityManager, roomId: string | null, check = true) {
   if (!roomId) return;
-  const [room] = await manager.query<{ status: string; expired: boolean }[]>(`SELECT status, (closure_at IS NOT NULL AND closure_at <= clock_timestamp()) AS expired FROM rooms WHERE id=$1 FOR SHARE`, [roomId]);
+  const [room] = await manager.query<{ status: string }[]>(`SELECT status FROM rooms WHERE id=$1 FOR SHARE`, [roomId]);
   if (!room) throw new NotFoundException('Room not found');
-  if (check && (room.status !== 'active' || room.expired)) throw new ForbiddenException('Room is not accepting new posts');
+  if (check && room.status !== 'active') throw new ForbiddenException('Room is not accepting new posts');
 }
 export async function lockPost(manager: EntityManager, id: string, writable = true): Promise<Discussion> {
   const found = await manager.findOneBy(Discussion, { id });

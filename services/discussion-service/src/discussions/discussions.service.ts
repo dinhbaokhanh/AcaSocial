@@ -4,21 +4,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { Discussion } from './entities/discussion.entity';
 import { DiscussionMedia } from './entities/discussion-media.entity';
 import { Tag } from '../tags/entities/tag.entity';
-import { Comment } from '../comments/entities/comment.entity';
 import { CreateDiscussionDto } from './dto/create-discussion.dto';
 import { UpdateDiscussionDto } from './dto/update-discussion.dto';
 import { FilterDiscussionDto } from './dto/filter-discussion.dto';
-import { AcceptAnswerDto } from './dto/accept-answer.dto';
 import { PostStatus } from './enums/post-status.enum';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
 import {
   authenticated,
   requireReadable,
-  requireApproved,
   lockPost,
   lockRoomForWrite,
   requireManager,
@@ -31,13 +28,11 @@ import { OutboxService } from '../events/outbox.service';
 import { RoomsService } from '../rooms/rooms.service';
 import {
   DiscussionRevision,
-  DiscussionTagAssignment,
 } from './entities/discussion-revision.entity';
-import { Answer, AnswerAcceptance } from '../answers/answer.entity';
 import { ConflictException } from '@nestjs/common';
 import { AcademicReferenceService } from '../common/academic-reference.service';
 import { AiTaggingService } from '../common/ai-tagging.service';
-import { AiSuggestionDto, SuggestTagsDto } from './dto/tag-suggestion.dto';
+import { SuggestTagsDto } from './dto/tag-suggestion.dto';
 const guest: GatewayUser = { id: null, role: null };
 @Injectable()
 export class DiscussionsService {
@@ -127,7 +122,6 @@ export class DiscussionsService {
           visibility: roomContext.requiresApproval ? 'held' : 'visible',
           title: dto.title,
           content: dto.content,
-          postType: dto.postType,
           authorId,
           isAnonymous: dto.isAnonymous ?? false,
           tags,
@@ -144,8 +138,6 @@ export class DiscussionsService {
       );
       await this.attach(m, post.id, dto.mediaIds ?? []);
       await this.tagCounts(m, tagIds, 1);
-      if (dto.aiSuggestion)
-        await this.recordTagChoices(m, post.id, tagIds, dto.aiSuggestion);
       await m.save(
         DiscussionRevision,
         m.create(DiscussionRevision, {
@@ -171,7 +163,6 @@ export class DiscussionsService {
     const {
       page = 1,
       limit = 20,
-      postType,
       status,
       tag,
       authorId,
@@ -188,19 +179,8 @@ export class DiscussionsService {
         "((d.moderationStatus IN ('pending', 'approved') AND d.visibility = 'visible') OR d.authorId = :reviewViewer)",
         { reviewViewer: user.id },
       );
-    if (postType) qb.andWhere('d.postType = :postType', { postType });
     if (filter.roomId)
       qb.andWhere('d.roomId = :roomId', { roomId: filter.roomId });
-    if (!['admin', 'moderator'].includes(user.role ?? ''))
-      qb.andWhere(
-        `(d.roomId IS NULL OR d.authorId = :viewer OR NOT EXISTS (
-        SELECT 1 FROM rooms private_room WHERE private_room.id = d.room_id AND private_room.visibility = 'private'
-      ) OR EXISTS (
-        SELECT 1 FROM room_memberships rm
-        WHERE rm.room_id = d.room_id AND rm.user_id = :viewer AND rm.status = 'active'
-      ))`,
-        { viewer: user.id ?? null },
-      );
     if (status) qb.andWhere('d.status = :status', { status });
     if (authorId)
       qb.andWhere('d.authorId = :authorId AND d.isAnonymous = false', {
@@ -248,41 +228,14 @@ export class DiscussionsService {
       .findOne({ where: { id }, relations: ['tags', 'media'] });
     if (!post) throw new NotFoundException('Discussion not found');
     requireReadable(post, user);
-    if (post.roomId) await this.rooms.findOne(post.roomId, user);
     if (countView)
       await this.db.getRepository(Discussion).increment({ id }, 'viewCount', 1);
-    const acceptedAnswer = post.acceptedAnswerId
-      ? await this.db
-          .getRepository(Answer)
-          .findOneBy({ id: post.acceptedAnswerId })
-      : null;
-    const answer =
-      !acceptedAnswer && post.acceptedCommentId
-        ? await this.db
-            .getRepository(Comment)
-            .findOneBy({ id: post.acceptedCommentId })
-        : null;
     const [result] = await this.presenter.many(
       [post],
       user,
       TargetType.DISCUSSION,
     );
-    return {
-      ...result,
-      acceptedAnswer:
-        (acceptedAnswer
-          ? (
-              await this.presenter.many(
-                [acceptedAnswer],
-                user,
-                TargetType.ANSWER,
-              )
-            )[0]
-          : null) ??
-        (answer
-          ? (await this.presenter.many([answer], user, TargetType.COMMENT))[0]
-          : null),
-    };
+    return result;
   }
   async update(id: string, user: GatewayUser, dto: UpdateDiscussionDto) {
     authenticated(user);
@@ -402,26 +355,6 @@ export class DiscussionsService {
             editedBy: user.id!,
           }),
         );
-        {
-          // Content changes revoke acceptance so the author can reassess the answer.
-          if (post.acceptedAnswerId) {
-            await m.update(
-              AnswerAcceptance,
-              { discussionId: post.id, revokedAt: IsNull() },
-              {
-                revokedAt: new Date(),
-                revokedBy: user.id!,
-                revokeReason: 'question_edited',
-              },
-            );
-            post.acceptedAnswerId = null;
-            post.status = PostStatus.OPEN;
-          }
-          if (post.acceptedCommentId) {
-            post.acceptedCommentId = null;
-            post.status = PostStatus.OPEN;
-          }
-        }
       }
       await m.save(post);
       if (dto.mediaIds !== undefined) await this.attach(m, id, dto.mediaIds);
@@ -451,111 +384,21 @@ export class DiscussionsService {
     });
     return { message: 'Discussion deleted successfully' };
   }
-  async acceptAnswer(id: string, user: GatewayUser, dto: AcceptAnswerDto) {
-    authenticated(user);
-    await this.db.transaction(async (m) => {
-      const post = await lockPost(m, id);
-      requireApproved(post);
-      this.requireQuestionOwner(post, user);
-      requireOpen(post);
-      const answer = await m.findOneBy(Comment, { id: dto.commentId });
-      if (!answer) throw new NotFoundException('Answer not found');
-      if (answer.discussionId !== id || answer.parentCommentId)
-        throw new BadRequestException(
-          'Only a root answer in this question can be accepted',
-        );
-      if (answer.authorId === post.authorId)
-        throw new BadRequestException('You cannot accept your own answer');
-      if (post.acceptedCommentId === answer.id) return;
-      post.acceptedCommentId = answer.id;
-      post.status = PostStatus.SOLVED;
-      await m.save(post);
-      await this.outbox.event(m, 'answer.accepted', {
-        discussionId: id,
-        commentId: answer.id,
-        recipientId: answer.authorId,
-      });
-    });
-    return this.findOne(id, user, false);
-  }
-  async removeAcceptedAnswer(id: string, user: GatewayUser) {
-    authenticated(user);
-    await this.db.transaction(async (m) => {
-      const post = await lockPost(m, id);
-      this.requireQuestionOwner(post, user);
-      requireOpen(post);
-      post.acceptedCommentId = null;
-      post.status = PostStatus.OPEN;
-      await m.save(post);
-    });
-    return this.findOne(id, user, false);
-  }
   async setStatus(id: string, user: GatewayUser, status: PostStatus) {
     authenticated(user);
     if (![PostStatus.OPEN, PostStatus.CLOSED].includes(status))
-      throw new BadRequestException('Use accept answer to solve a question');
+      throw new BadRequestException('Invalid status');
     if (!['admin', 'moderator'].includes(user.role ?? ''))
       throw new ForbiddenException(
         'Only moderators can close or reopen discussions',
       );
     await this.db.transaction(async (m) => {
       const post = await lockPost(m, id);
-      post.status =
-        status === PostStatus.OPEN && post.acceptedCommentId
-          ? PostStatus.SOLVED
-          : status;
+      post.status = status;
       await m.save(post);
     });
     return this.findOne(id, user, false);
   }
-  private requireQuestionOwner(post: Discussion, user: GatewayUser) {
-    if (post.postType !== 'question')
-      throw new BadRequestException('Only questions can have accepted answers');
-    if (post.authorId !== user.id)
-      throw new ForbiddenException(
-        'Only the question author can accept answers',
-      );
-  }
-  /**
-   * Lưu tag AI đã gợi ý (accepted nếu tác giả giữ lại, rejected nếu bỏ) và tag
-   * tác giả tự thêm ngoài gợi ý. Gợi ý không trỏ tới tag có thật thì bỏ qua.
-   */
-  private async recordTagChoices(
-    m: EntityManager,
-    discussionId: string,
-    chosenTagIds: string[],
-    suggestion: AiSuggestionDto,
-  ) {
-    const suggested = new Map(suggestion.tags.map((t) => [t.tagId, t.score]));
-    const existing = suggested.size
-      ? await m.findBy(Tag, { id: In([...suggested.keys()]) })
-      : [];
-    const base = { discussionId, contentVersion: 1, topicId: null };
-    const rows = [
-      ...existing.map((tag) =>
-        m.create(DiscussionTagAssignment, {
-          ...base,
-          tagId: tag.id,
-          source: 'ai',
-          status: chosenTagIds.includes(tag.id) ? 'accepted' : 'rejected',
-          confidence: suggested.get(tag.id) ?? null,
-          modelVersion: suggestion.model,
-        }),
-      ),
-      ...chosenTagIds
-        .filter((id) => !suggested.has(id))
-        .map((tagId) =>
-          m.create(DiscussionTagAssignment, {
-            ...base,
-            tagId,
-            source: 'author',
-            status: 'accepted',
-          }),
-        ),
-    ];
-    if (rows.length) await m.save(DiscussionTagAssignment, rows);
-  }
-
   private async tags(m: EntityManager, ids: string[]) {
     const tags = await m.findBy(Tag, { id: In(ids) });
     if (

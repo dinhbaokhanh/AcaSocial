@@ -1,5 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
+// Bộ quy tắc ban đầu (lịch sử). Bộ quy tắc hiện hành được thêm ở migration HelpfulMarkRules.
 export const defaultRules = {
   upvotePoints: 10,
   acceptedPoints: 40,

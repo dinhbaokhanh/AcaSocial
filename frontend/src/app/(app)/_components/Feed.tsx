@@ -10,10 +10,9 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
-import type { Discussion, PaginatedResponse, PostType, PostStatus, SortBy } from '@/types'
+import type { Discussion, PaginatedResponse, PostStatus, SortBy } from '@/types'
 import {
   SORT_OPTIONS,
-  POST_TYPE_OPTIONS,
   POST_STATUS_OPTIONS,
   ROOM_TYPE_LABELS,
   DEFAULT_PAGE_SIZE,
@@ -24,18 +23,15 @@ import { useRoom } from '@/lib/rooms/context'
 import { RoomChooser } from '@/components/rooms/RoomChooser'
 
 interface FeedProps {
-  /** Pre-filter by post type (for /questions and /discussions routes) */
-  fixedPostType?: PostType
   /** Pre-filter by tag slug (for /tags/[slug] route) */
   fixedTag?: string
+  /** Tiêu đề trang (dùng cho metadata của trang gọi); feed hiển thị tên room đang chọn. */
   title: string
   description?: string
 }
 
 export function Feed({
-  fixedPostType,
   fixedTag,
-  title,
   description,
 }: FeedProps) {
   const searchParams = useSearchParams()
@@ -52,8 +48,6 @@ export function Feed({
   const search = searchParams.get('search') ?? ''
   const tag = fixedTag ?? searchParams.get('tag') ?? ''
   const sort = (searchParams.get('sort') ?? 'newest') as SortBy
-  const postType =
-    fixedPostType ?? ((searchParams.get('type') ?? '') as PostType | '')
   const status = (searchParams.get('status') ?? '') as PostStatus | ''
   const page = Number(searchParams.get('page') ?? '1')
 
@@ -67,7 +61,6 @@ export function Feed({
         search: search || undefined,
         tag: tag || undefined,
         sort,
-        postType: postType || undefined,
         status: status || undefined,
         page,
         limit: DEFAULT_PAGE_SIZE,
@@ -78,7 +71,7 @@ export function Feed({
     } finally {
       setLoading(false)
     }
-  }, [search, tag, sort, postType, status, page, selectedRoom])
+  }, [search, tag, sort, status, page, selectedRoom])
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -106,19 +99,13 @@ export function Feed({
     const params = new URLSearchParams(searchParams.toString())
     params.delete('search')
     params.delete('tag')
-    if (!fixedPostType) params.delete('type')
     params.delete('status')
     params.delete('page')
     router.push(`${pathname}?${params.toString()}`)
   }
 
-  const headerTitle = fixedPostType ? title : selectedRoom.name
-  const ctaLabel =
-    fixedPostType === 'question'
-      ? '+ Đặt câu hỏi'
-      : fixedPostType === 'discussion'
-        ? '+ Tạo thảo luận'
-        : '+ Tạo bài đăng'
+  const headerTitle = selectedRoom.name
+  const ctaLabel = '+ Tạo bài thảo luận'
 
   const activeChips = [
     search && {
@@ -131,12 +118,7 @@ export function Feed({
       label: `Thẻ: ${tag}`,
       onRemove: () => updateParam('tag', ''),
     },
-    (!fixedPostType && postType) && {
-      key: 'type',
-      label: postType === 'question' ? 'Câu hỏi' : 'Thảo luận',
-      onRemove: () => updateParam('type', ''),
-    },
-    (fixedPostType === 'question' && status) && {
+    status && {
       key: 'status',
       label: POST_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status,
       onRemove: () => updateParam('status', ''),
@@ -145,19 +127,11 @@ export function Feed({
 
   const emptyTitle = search
     ? `Không tìm thấy kết quả cho '${search}'`
-    : fixedPostType === 'question'
-      ? 'Chưa có câu hỏi nào trong phòng này'
-      : fixedPostType === 'discussion'
-        ? 'Chưa có thảo luận nào trong phòng này'
-        : 'Chưa có bài đăng nào trong phòng này'
+    : 'Chưa có bài thảo luận nào trong phòng này'
 
   const emptyDescription = search
     ? `Không có bài đăng phù hợp với "${search}". Hãy thử từ khóa khác.`
-    : fixedPostType === 'question'
-      ? 'Hãy là người đầu tiên đặt câu hỏi trong phòng này.'
-      : fixedPostType === 'discussion'
-        ? 'Hãy là người đầu tiên bắt đầu cuộc thảo luận trong phòng này.'
-        : 'Tạo câu hỏi hoặc bài thảo luận đầu tiên trong phòng.'
+    : 'Hãy là người đầu tiên bắt đầu thảo luận trong phòng này.'
 
   return (
     <div className={styles.wrap}>
@@ -192,28 +166,15 @@ export function Feed({
             }}
             aria-label="Phòng đang xem"
           />
-          {!fixedPostType && (
-            <Select
-              id="filter-type"
-              options={
-                POST_TYPE_OPTIONS as unknown as { value: string; label: string }[]
-              }
-              value={postType}
-              onChange={(e) => updateParam('type', e.target.value)}
-              aria-label="Loại bài đăng"
-            />
-          )}
-          {fixedPostType === 'question' && (
-            <Select
-              id="filter-status"
-              options={
-                POST_STATUS_OPTIONS as unknown as { value: string; label: string }[]
-              }
-              value={status}
-              onChange={(e) => updateParam('status', e.target.value)}
-              aria-label="Trạng thái câu hỏi"
-            />
-          )}
+          <Select
+            id="filter-status"
+            options={
+              POST_STATUS_OPTIONS as unknown as { value: string; label: string }[]
+            }
+            value={status}
+            onChange={(e) => updateParam('status', e.target.value)}
+            aria-label="Trạng thái bài viết"
+          />
           <Select
             id="filter-sort"
             options={

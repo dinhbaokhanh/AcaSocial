@@ -17,7 +17,7 @@ export default function TagDetailPage({ params }: TagDetailPageProps) {
       <Feed
         fixedTag={decodedSlug}
         title={`Posts tagged #${decodedSlug}`}
-        description={`Explore questions, answers, and discussions categorized under #${decodedSlug}.`}
+        description={`Các bài thảo luận được gắn thẻ #${decodedSlug}.`}
       />
     </Suspense>
   );
