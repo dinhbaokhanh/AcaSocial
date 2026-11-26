@@ -14,14 +14,17 @@ Gamification ghi nhận đóng góp học thuật bằng **điểm uy tín** và
 
 | Việc xảy ra | Điểm mặc định của tác giả |
 | --- | ---: |
-| Bài viết hoặc câu trả lời được người khác upvote hợp lệ | +10 |
-| Câu trả lời được chọn là câu trả lời được chấp nhận | +40 |
+| Bài viết hoặc bình luận được người khác upvote hợp lệ | +10 |
+| Bình luận được tác giả bài viết đánh dấu hữu ích | +15 |
+| Bình luận được giảng viên đánh dấu hữu ích (mỗi giảng viên) | +25 |
 | Đăng bài | 0 |
-| Nhận upvote cho bình luận hoặc nhận downvote | 0 |
+| Nhận downvote | 0 |
 
-Ví dụ, nếu câu trả lời của bạn được upvote và được chọn là câu trả lời được chấp nhận, bạn nhận **50 điểm** theo quy tắc mặc định. Nếu người đã upvote bỏ phiếu đó, hệ thống trừ **10 điểm**. Việc bỏ chọn câu trả lời, ẩn hoặc xóa nội dung cũng có thể thu hồi khoản điểm tương ứng.
+Ví dụ, nếu bình luận của bạn được upvote và được tác giả bài viết đánh dấu hữu ích, bạn nhận **25 điểm** theo quy tắc mặc định. Nếu người đã upvote bỏ phiếu đó, hệ thống trừ **10 điểm**. Gỡ đánh dấu, ẩn hoặc xóa nội dung cũng thu hồi khoản điểm tương ứng. Nếu bình luận bị sửa nội dung sau khi được đánh dấu, điểm của lượt đánh dấu đó bị thu hồi cho tới khi người đánh dấu đánh dấu lại phiên bản mới.
 
-- Hệ thống tính thưởng cho nội dung đủ điều kiện và đang hiển thị. Tự upvote và tự chọn câu trả lời của mình không được thưởng.
+"Đánh dấu hữu ích" là ý kiến của người đánh dấu; hệ thống không xác nhận nội dung bình luận đúng về mặt học thuật. Hạn mức theo ngày chỉ áp dụng cho upvote và đăng bài, không áp dụng cho lượt đánh dấu hữu ích.
+
+- Hệ thống tính thưởng cho nội dung đủ điều kiện và đang hiển thị. Tự upvote và tự đánh dấu bình luận của mình không được thưởng (hệ thống chặn việc này).
 - Hạn mức upvote mặc định là **200 điểm mỗi người nhận mỗi ngày** và **5 lượt thưởng mỗi cặp người cho và người nhận mỗi ngày**. Ngày bắt đầu lúc 0 giờ Việt Nam (`Asia/Ho_Chi_Minh`).
 - Hạn mức tính theo số điểm đã từng cấp trong ngày. Nếu một lượt +10 bị thu hồi, 10 điểm đó vẫn được tính vào hạn mức ngày đã cấp.
 - Quản trị viên có thể đổi điểm, hạn mức và ngưỡng huy hiệu. Mỗi dòng trong **sổ điểm** (`ledger`) lưu số điểm cộng hoặc trừ và phiên bản quy tắc đã dùng. [Quy tắc mặc định trong mã nguồn](../services/gamification-service/src/database/migrations/schema.migration.ts)
@@ -38,7 +41,7 @@ Nếu bạn có **30 điểm từ một môn** và **10 điểm từ nội dung 
 
 Huy hiệu mất hiệu lực khi điểm giảm dưới ngưỡng và được khôi phục khi điểm đạt lại ngưỡng. Thông báo mở khóa được gửi ở lần đạt đầu tiên.
 
-**Đang cập nhật** nghĩa là có đóng góp mới đang chờ được xử lý. Sau khi vote hoặc chọn câu trả lời, có thể mất một lúc để điểm hiển thị. API lịch sử điểm chỉ đọc dữ liệu của tài khoản đang đăng nhập, với các trường như số điểm, lý do và thời điểm. [Truy vấn lịch sử điểm](../services/gamification-service/src/repository/reputation/reputation.repository.ts)
+**Đang cập nhật** nghĩa là có đóng góp mới đang chờ được xử lý. Sau khi vote hoặc đánh dấu hữu ích, có thể mất một lúc để điểm hiển thị. API lịch sử điểm chỉ đọc dữ liệu của tài khoản đang đăng nhập, với các trường như số điểm, lý do và thời điểm. [Truy vấn lịch sử điểm](../services/gamification-service/src/repository/reputation/reputation.repository.ts)
 
 ## Dành cho quản trị viên
 

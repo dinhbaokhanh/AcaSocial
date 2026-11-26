@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { authenticated, lockPost, requireReadable } from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
-import { RoomsService } from '../rooms/rooms.service';
 import type { ReportDto } from './cases.controller';
 
 @Injectable()
@@ -11,22 +10,20 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private busy = false;
   private readonly logger = new Logger(CasesService.name);
-  constructor(private readonly db: DataSource, private readonly rooms: RoomsService, private readonly config: ConfigService) {}
+  constructor(private readonly db: DataSource, private readonly config: ConfigService) {}
   onModuleInit() { this.timer = setInterval(() => { void this.tick().catch(() => this.logger.error(JSON.stringify({ event: 'ai.worker.error', code: 'DATABASE_ERROR' }))); }, 3000); }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
   private async scope(user: GatewayUser) {
     authenticated(user);
-    if (['admin', 'moderator'].includes(user.role ?? '')) return null;
-    const ids = await this.rooms.managedRoomIds(user);
-    if (!ids.length) throw new ForbiddenException('Room manager role required');
-    return ids;
+    // Kiểm duyệt do kiểm duyệt viên và quản trị viên thực hiện trên mọi room.
+    if (['admin', 'moderator'].includes(user.role ?? '')) return null as string[] | null;
+    throw new ForbiddenException('Moderator or admin role required');
   }
   async report(user: GatewayUser, dto: ReportDto) {
     const actor = authenticated(user);
     return this.db.transaction(async m => {
       const post = await lockPost(m, dto.entityId, false);
       requireReadable(post, user);
-      if (post.roomId) await this.rooms.findOne(post.roomId, user);
       if (post.pendingRevision) throw new ConflictException('A revision is awaiting review; reload after moderation');
       if (post.contentVersion !== dto.contentVersion) throw new ConflictException('Content changed; reload before reviewing');
       // The post lock serializes case creation and counters for this target.

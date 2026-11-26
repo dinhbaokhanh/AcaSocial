@@ -13,7 +13,8 @@ import styles from "./CatalogAdmin.module.css";
 import { GamificationOperations } from "./GamificationOperations";
 const labels = {
   upvotePoints: "Điểm mỗi upvote",
-  acceptedPoints: "Điểm Accepted Answer",
+  helpfulAuthorPoints: "Điểm khi tác giả bài đánh dấu hữu ích",
+  helpfulTeacherPoints: "Điểm khi giảng viên đánh dấu hữu ích",
   publicationPoints: "Điểm bài được duyệt",
   upvoteDailyCap: "Tối đa điểm upvote/ngày",
   publicationDailyCap: "Tối đa bài nhận điểm/ngày",

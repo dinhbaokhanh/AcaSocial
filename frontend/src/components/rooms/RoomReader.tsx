@@ -15,7 +15,6 @@ export function RoomReader({ id }: { id: string }) {
 function RoomReaderSession({ id }: { id: string }) {
   const { user } = useAuth();
   const { selectRoom } = useRoom();
-  const [now, setNow] = useState(0);
   const [room, setRoom] = useState<Room | null>(null),
     [posts, setPosts] = useState<Discussion[]>([]);
   const [page, setPage] = useState(1),
@@ -34,7 +33,6 @@ function RoomReaderSession({ id }: { id: string }) {
           limit: 20,
         });
         if (active) {
-          setNow(Date.now());
           setRoom(r);
           setPosts(result.data);
           setPages(Math.max(1, result.meta.totalPages));
@@ -59,9 +57,7 @@ function RoomReaderSession({ id }: { id: string }) {
   }, [id, page, user?.id, user?.role]);
   if (error) return <p role="alert">{error}</p>;
   if (!room) return <p>Đang tải room…</p>;
-  const writable =
-    room.status === "active" &&
-    (!room.closureAt || new Date(room.closureAt).getTime() > now);
+  const writable = room.status === "active";
   return (
     <section className={styles.page}>
       <header>
@@ -70,14 +66,7 @@ function RoomReaderSession({ id }: { id: string }) {
       </header>
       {!writable && (
         <p className={styles.notice}>
-          Room đã ngừng nhận nội dung mới. Bạn vẫn có thể đọc các bài đăng cũ
-          theo quyền truy cập.
-        </p>
-      )}
-      {room.closureAt && (
-        <p>
-          Thời điểm ngừng hoạt động:{" "}
-          {new Date(room.closureAt).toLocaleString("vi-VN")}
+          Room đã ngừng nhận nội dung mới. Bạn vẫn có thể đọc các bài đăng cũ.
         </p>
       )}
       {writable && (

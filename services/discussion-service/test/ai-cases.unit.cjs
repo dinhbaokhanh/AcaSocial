@@ -7,9 +7,10 @@ const post = { id: 'post', contentVersion: 1, title: 'title', content: 'body', v
 policy.lockPost = async () => post;
 const dto = { entityId: 'post', contentVersion: 1, reasonCode: 'spam' };
 const user = { id: 'user' };
-function service(query, managed = []) {
+const moderator = { id: 'mod', role: 'moderator' };
+function service(query) {
   const db = { query, transaction: fn => fn({ query }) };
-  return new CasesService(db, { managedRoomIds: async () => managed }, { get: (_, fallback) => fallback });
+  return new CasesService(db, { get: (_, fallback) => fallback });
 }
 test('report requires authentication', async () => {
   await assert.rejects(() => service(() => {}).report({}, dto), /Authentication/);
@@ -36,10 +37,10 @@ test('new report creates case and job in transaction', async () => {
   assert.equal(sql.filter(q => q.includes('report_count=report_count+1')).length, 1);
 });
 test('ordinary user cannot read moderation cases', async () => {
-  await assert.rejects(() => service(() => {}).list(user, 'open'), /Room manager/);
+  await assert.rejects(() => service(() => {}).list(user, 'open'), /Moderator or admin/);
 });
 test('concurrent claim loser is rejected', async () => {
-  await assert.rejects(() => service(async () => [[], 0], ['room']).claim(user, 'case'), /Case unavailable/);
+  await assert.rejects(() => service(async () => [[], 0]).claim(moderator, 'case'), /Case unavailable/);
 });
 test('worker consumes UPDATE returning rows and skips obsolete content', async () => {
   const sql = [];

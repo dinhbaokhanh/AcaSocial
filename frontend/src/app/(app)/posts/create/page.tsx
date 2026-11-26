@@ -13,7 +13,7 @@ import { MarkdownEditor } from "@/components/shared/MarkdownEditor";
 import { Button } from "@/components/ui/Button";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { ApiRequestError } from "@/lib/api/client";
-import type { Tag, PostType, TagSuggestion, MajorCourse, Room } from "@/types";
+import type { Tag, TagSuggestion, MajorCourse, Room } from "@/types";
 import styles from "./create-post.module.css";
 import markdownStyles from "@/components/shared/Markdown.module.css";
 import ReactMarkdown from "react-markdown";
@@ -26,11 +26,6 @@ import { RoomPicker } from "@/components/rooms/RoomPicker";
 import { Select } from "@/components/ui/Select";
 import { useToast } from "@/lib/toast/context";
 
-const POST_TYPE_LABELS: Record<PostType, string> = {
-  question: "Câu hỏi",
-  discussion: "Thảo luận",
-};
-
 // --------------------------------------------------------------------------
 // Bản nháp: giữ nội dung đang soạn khi tải lại trang, đổi không gian hoặc lưu thất bại.
 // --------------------------------------------------------------------------
@@ -38,7 +33,6 @@ const DRAFT_KEY = "acasocial:post-draft:v1";
 
 interface Draft {
   roomId?: string;
-  postType: PostType;
   title: string;
   content: string;
   isAnonymous: boolean;
@@ -132,7 +126,6 @@ function PostComposer({
   const toast = useToast();
 
   const [draft] = useState(readDraft);
-  const [postType, setPostType] = useState<PostType>(draft.postType ?? "question");
   const [title, setTitle] = useState(draft.title ?? "");
   const [content, setContent] = useState(draft.content ?? "");
   const [isAnonymous, setIsAnonymous] = useState(draft.isAnonymous ?? false);
@@ -157,8 +150,6 @@ function PostComposer({
   const [aiCandidates, setAiCandidates] = useState<TagSuggestion[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMessage, setAiMessage] = useState<{ kind: "info" | "error"; text: string } | null>(null);
-  // Mọi tag AI từng gợi ý trong lúc soạn (tagId → score), gửi kèm khi đăng bài.
-  const [aiShown, setAiShown] = useState<{ model: string; scores: Record<string, number> } | null>(null);
 
   const [courses, setCourses] = useState<MajorCourse[]>([]);
 
@@ -174,7 +165,6 @@ function PostComposer({
   useEffect(() => {
     writeDraft({
       roomId: room.id,
-      postType,
       title,
       content,
       isAnonymous,
@@ -182,7 +172,7 @@ function PostComposer({
       files,
       majorCourseId,
     });
-  }, [room.id, postType, title, content, isAnonymous, selectedTags, files, majorCourseId]);
+  }, [room.id, title, content, isAnonymous, selectedTags, files, majorCourseId]);
 
   // Danh mục tag chuẩn; trong room môn, tag của môn đó được xếp lên đầu.
   const roomCourseId = binding?.courseId ?? null;
@@ -264,16 +254,6 @@ function PostComposer({
                 : "AI không tìm thấy tag phù hợp với nội dung này. Bạn hãy chọn tag từ danh mục.",
         });
       }
-      const shown = [...res.tags, ...res.related];
-      if (!shown.length) return;
-      const model = res.model;
-      setAiShown((prev) => ({
-        model,
-        scores: {
-          ...(prev?.model === model ? prev.scores : {}),
-          ...Object.fromEntries(shown.map((s) => [s.tag.id, s.score])),
-        },
-      }));
     } catch {
       setAiTags([]);
       setAiCandidates([]);
@@ -343,18 +323,9 @@ function PostComposer({
         majorCourseId: room.roomType === "major" && majorCourseId ? majorCourseId : undefined,
         title: title.trim(),
         content: content.trim(),
-        postType,
         tagIds: selectedTags.map((t) => t.id),
         isAnonymous,
         mediaIds: files.map((file) => file.id),
-        aiSuggestion: aiShown
-          ? {
-              model: aiShown.model,
-              tags: Object.entries(aiShown.scores)
-                .slice(0, 20)
-                .map(([tagId, score]) => ({ tagId, score })),
-            }
-          : undefined,
       });
       clearDraft();
       if (created.visibility === "held")
@@ -411,8 +382,6 @@ function PostComposer({
           <dl className={styles.review}>
             <dt>Không gian</dt>
             <dd>{room.name}</dd>
-            <dt>Loại bài</dt>
-            <dd>{POST_TYPE_LABELS[postType]}</dd>
             {contextLabel && (
               <>
                 <dt>Môn học</dt>
@@ -449,10 +418,10 @@ function PostComposer({
     <div className={styles.container}>
       <header className={styles.header}>
         <h1 className={styles.title}>
-          {postType === "question" ? "Đặt câu hỏi" : "Tạo bài thảo luận"}
+          Tạo bài thảo luận
         </h1>
         <p className={styles.subtitle}>
-          Trao đổi kiến thức, đặt câu hỏi và thảo luận cùng sinh viên, giảng viên.
+          Đặt câu hỏi, chia sẻ kiến thức và trao đổi cùng sinh viên, giảng viên.
         </p>
       </header>
 
@@ -502,39 +471,6 @@ function PostComposer({
           </div>
         )}
 
-        <div className={styles.typeSection}>
-          <label className={styles.label}>Loại bài đăng</label>
-          <div className={styles.typeGrid}>
-            <button
-              type="button"
-              className={`${styles.typeOption} ${postType === "question" ? styles.typeOptionActive : ""}`}
-              onClick={() => setPostType("question")}
-              aria-pressed={postType === "question"}
-            >
-              <div className={styles.typeTitle}>
-                <span>Hỏi đáp</span>
-              </div>
-              <p className={styles.typeDesc}>
-                Đặt câu hỏi cần lời giải về môn học hoặc nghiên cứu.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.typeOption} ${postType === "discussion" ? styles.typeOptionActive : ""}`}
-              onClick={() => setPostType("discussion")}
-              aria-pressed={postType === "discussion"}
-            >
-              <div className={styles.typeTitle}>
-                <span>Thảo luận</span>
-              </div>
-              <p className={styles.typeDesc}>
-                Trao đổi ý kiến, chia sẻ kiến thức hoặc thông tin học tập.
-              </p>
-            </button>
-          </div>
-        </div>
-
         <Input
           id="post-title"
           label="Tiêu đề"
@@ -543,11 +479,7 @@ function PostComposer({
             setTitle(e.target.value);
             setFieldErrors((f) => ({ ...f, title: undefined }));
           }}
-          placeholder={
-            postType === "question"
-              ? "Nhập câu hỏi bạn muốn trao đổi"
-              : "Nhập tiêu đề bài thảo luận"
-          }
+          placeholder="Nhập tiêu đề bài thảo luận"
           hint="Viết tiêu đề rõ ràng, thể hiện nội dung chính của bài đăng."
           error={fieldErrors.title}
           required
