@@ -98,7 +98,6 @@ Subject mẫu:
 ac.social.answer.created
 ac.social.answer.accepted
 ac.social.mention.created
-ac.social.badge.awarded
 ac.social.user.followed
 ac.social.system.security_warning
 ```
@@ -186,16 +185,16 @@ Get-Content scripts/verify-notification-redelivery.cjs -Raw | docker compose exe
 
 ## Test event
 
-Publish một JSON payload vào subject `ac.social.badge.awarded` bằng NATS CLI hoặc NATS client:
+Publish một JSON payload vào subject `ac.social.mention.created` bằng NATS CLI hoặc NATS client:
 
 ```json
 {
   "eventId": "evt-demo-001",
-  "eventType": "badge.awarded",
+  "eventType": "mention.created",
   "data": {
     "recipientId": "<user-id>",
-    "actorId": "system",
-    "badgeName": "Contributor"
+    "actorId": "<actor-user-id>",
+    "actorName": "Nam"
   }
 }
 ```
