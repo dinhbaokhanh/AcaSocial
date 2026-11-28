@@ -6,7 +6,7 @@ import { SITE_NAME } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: `Bảng tin — ${SITE_NAME}`,
-  description: 'Câu hỏi và thảo luận trong các phòng học tập.',
+  description: 'Câu hỏi và thảo luận trong các phòng thảo luận.',
 };
 
 export default function HomePage() {
@@ -14,7 +14,7 @@ export default function HomePage() {
     <Suspense fallback={<LoadingState variant="feed" count={8} />}>
       <Feed
         title="Bảng tin"
-        description="Khám phá các bài đăng mới từ cộng đồng."
+        description="Khám phá các bài viết mới từ cộng đồng."
       />
     </Suspense>
   );

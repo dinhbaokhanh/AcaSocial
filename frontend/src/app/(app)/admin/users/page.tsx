@@ -51,7 +51,7 @@ export default function AdminUsersPage() {
 
   return (
     <section>
-      <h1>Quản lý quyền người dùng</h1>
+      <h1>Phân quyền người dùng</h1>
       {error && <p role="alert">{error}</p>}
       <div style={{ display: 'grid', gap: 10 }}>
         {users.map((user) => (
