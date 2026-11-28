@@ -13,7 +13,6 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import type { Discussion, PostStatus, SortBy } from '@/types'
 import styles from './profile.module.css'
-import { ReputationSummary } from '@/components/academic/ReputationSummary'
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth()
@@ -170,10 +169,6 @@ export default function ProfilePage() {
         <div className={styles.statsRow}>
           {/* Numeric stats */}
           <div className={styles.numericStats}>
-            <div className={styles.numericStat}>
-              <span className={styles.statValue}><ReputationSummary userId={user.id} /></span>
-              <span className={styles.statLabel}>Điểm uy tín</span>
-            </div>
             <div className={styles.numericStat}>
               <span className={styles.statValue}>{posts.length}</span>
               <span className={styles.statLabel}>Tổng bài đăng</span>
