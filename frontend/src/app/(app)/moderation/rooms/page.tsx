@@ -11,21 +11,21 @@ import styles from "../moderation.module.css";
 const postingPolicies: Record<PostingPolicy, { label: string; hint: string }> = {
   anyone: {
     label: "Mọi người dùng",
-    hint: "Người dùng đã đăng nhập đều đăng bài được trong room.",
+    hint: "Mọi người dùng đã đăng nhập đều có thể tạo bài viết trong phòng.",
   },
   staff_only: {
     label: "Chỉ kiểm duyệt viên và quản trị viên",
-    hint: "Dùng cho room thông báo. Người dùng khác vẫn đọc và bình luận được.",
+    hint: "Dùng cho phòng thông báo. Người dùng khác vẫn đọc và bình luận được.",
   },
 };
 const reviewPolicies: Record<Room["reviewPolicy"], { label: string; hint: string }> = {
   direct: {
-    label: "Đăng trực tiếp",
-    hint: "Bài hiển thị ngay, kiểm duyệt viên có thể ẩn sau.",
+    label: "Đăng ngay",
+    hint: "Bài viết hiển thị ngay, kiểm duyệt viên có thể ẩn sau.",
   },
   approval: {
-    label: "Cần duyệt trước",
-    hint: "Bài chỉ xuất hiện khi được kiểm duyệt viên chấp nhận.",
+    label: "Cần duyệt",
+    hint: "Bài viết chỉ xuất hiện sau khi được kiểm duyệt viên duyệt.",
   },
 };
 
@@ -42,27 +42,27 @@ export default function RoomPoliciesPage() {
       <header className={styles.header}>
         <div>
           <span className={styles.eyebrow}>
-            <ReviewIcon /> Quyền đăng bài
+            <ReviewIcon /> Ai được tạo bài viết
           </span>
-          <h1>Cấu hình room</h1>
+          <h1>Cấu hình phòng thảo luận</h1>
           <p className={styles.muted}>
-            Chọn ai được đăng bài và bài mới có cần duyệt trước hay không.
+            Chọn ai được tạo bài viết và bài viết mới có cần duyệt hay không.
           </p>
         </div>
-        <Link href="/moderation">← Về kiểm duyệt</Link>
+        <Link href="/moderation">← Về trang duyệt bài viết</Link>
       </header>
       {loading ? (
-        <p role="status">Đang tải room…</p>
+        <p role="status">Đang tải phòng thảo luận…</p>
       ) : !selected ? (
         <div className={styles.empty}>
           <ReviewIcon />
-          <h2>Chỉ kiểm duyệt viên và quản trị viên được cấu hình room</h2>
+          <h2>Chỉ kiểm duyệt viên và quản trị viên được cấu hình phòng thảo luận</h2>
         </div>
       ) : (
         <>
           <div className={styles.filters}>
             <label>
-              Room
+              Phòng thảo luận
               <select
                 value={selected.id}
                 onChange={(e) => setId(e.target.value)}
@@ -122,7 +122,7 @@ function RoomPolicy({
     setNotice("");
     try {
       await roomsApi.policy(room.id, { reviewPolicy: review, postingPolicy: posting });
-      setNotice("Đã lưu cấu hình room.");
+      setNotice("Đã lưu cấu hình phòng thảo luận.");
       await onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không thể lưu");
@@ -153,7 +153,7 @@ function RoomPolicy({
       )}
       <section className={styles.panel}>
         <div className={styles.header}>
-          <h2>Ai được đăng bài</h2>
+          <h2>Ai được tạo bài viết</h2>
         </div>
         <div className={styles.policyOptions}>
           {(Object.keys(postingPolicies) as PostingPolicy[]).map((value) => (
@@ -175,10 +175,10 @@ function RoomPolicy({
       </section>
       <section className={styles.panel}>
         <div className={styles.header}>
-          <h2>Duyệt bài mới</h2>
+          <h2>Duyệt bài viết mới</h2>
         </div>
         <p className={styles.muted}>
-          Áp dụng cho bài mới. Bài đang chờ duyệt vẫn ở hàng chờ khi thay đổi.
+          Áp dụng cho bài viết mới. Bài viết đang chờ duyệt vẫn ở hàng chờ khi thay đổi.
         </p>
         <div className={styles.policyOptions}>
           {(Object.keys(reviewPolicies) as Room["reviewPolicy"][]).map((value) => (
@@ -225,8 +225,8 @@ function RoomPolicy({
 
 function describe(value: Record<string, unknown>) {
   const keys: Record<string, string> = {
-    reviewPolicy: "Duyệt bài",
-    postingPolicy: "Người được đăng",
+    reviewPolicy: "Duyệt bài viết",
+    postingPolicy: "Ai được tạo bài viết",
   };
   const labels: Record<string, string> = {
     direct: reviewPolicies.direct.label,

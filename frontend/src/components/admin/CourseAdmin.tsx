@@ -79,7 +79,7 @@ export function CourseAdmin() {
           description: description.trim(),
         });
       setShowForm(false);
-      setNotice("Đã lưu môn học. Tên room liên quan được giữ nguyên.");
+      setNotice("Đã lưu môn học. Tên phòng thảo luận liên quan được giữ nguyên.");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không lưu được môn học");
@@ -107,7 +107,7 @@ export function CourseAdmin() {
       });
       setLinking(null);
       setNotice(
-        "Đã gắn môn vào ngành. Có thể tạo room môn ở trang quản lý room.",
+        "Đã gắn môn vào ngành. Có thể tạo phòng môn học ở trang Quản lý phòng thảo luận.",
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không gắn được môn vào ngành");
@@ -121,14 +121,14 @@ export function CourseAdmin() {
     <section className={styles.page}>
       <header className={styles.header}>
         <div>
-          <h1>Quản lý môn học</h1>
+          <h1>Quản lý danh mục học thuật</h1>
           <p>Thêm và sửa môn học; dữ liệu cũ được giữ nguyên.</p>
         </div>
         <Button onClick={() => form(null)} disabled={busy}>
           Thêm môn học
         </Button>
       </header>
-      <Link href="/admin/rooms">Quản lý room →</Link>
+      <Link href="/admin/rooms">Quản lý phòng thảo luận →</Link>
       {error && (
         <p role="alert" className={styles.error}>
           {error}{" "}
@@ -184,7 +184,7 @@ export function CourseAdmin() {
             />
           </label>
           <p>
-            Mã môn giữ nguyên sau khi tạo. Sửa tên môn không tự đổi tên room.
+            Mã môn giữ nguyên sau khi tạo. Sửa tên môn không tự đổi tên phòng thảo luận.
           </p>
           <div className={styles.actions}>
             <Button type="submit" disabled={busy}>

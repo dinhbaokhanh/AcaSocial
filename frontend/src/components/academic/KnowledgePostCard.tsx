@@ -126,7 +126,7 @@ export function KnowledgePostCard({
 
         {/* Tags */}
         {tags.length > 0 && (
-          <div className={styles.tags} aria-label="Thẻ chủ đề">
+          <div className={styles.tags} aria-label="Tag">
             {tags.slice(0, 4).map((tag) => (
               <TopicChip key={tag.id} tag={tag} size="sm" />
             ))}

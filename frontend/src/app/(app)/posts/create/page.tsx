@@ -82,7 +82,7 @@ export default function CreatePostPage() {
         >
           <h2 className={styles.title}>Bạn cần đăng nhập</h2>
           <p className={styles.subtitle} style={{ marginBottom: "24px" }}>
-            Đăng nhập để đặt câu hỏi hoặc tạo bài thảo luận.
+            Đăng nhập để đặt câu hỏi hoặc tạo bài viết.
           </p>
           <div
             style={{ display: "flex", justifyContent: "center", gap: "12px" }}
@@ -99,7 +99,7 @@ export default function CreatePostPage() {
     );
   }
 
-  if (!selectedRoom) return <RoomChooser />;
+  if (!selectedRoom) return <RoomChooser title="Chọn phòng để tạo bài viết" />;
 
   // Đổi không gian thì dựng lại form; nội dung đang soạn được khôi phục từ bản nháp.
   return (
@@ -281,13 +281,13 @@ function PostComposer({
   // Ngoại lệ 7.1–7.2 và 3.1–3.2: đánh dấu các trường cần bổ sung.
   const validate = (): FieldErrors => {
     const errors: FieldErrors = {};
-    if (blocked) errors.room = "Bạn không có quyền đăng bài trong không gian này. Hãy chọn không gian khác.";
+    if (blocked) errors.room = "Bạn không có quyền tạo bài viết trong phòng thảo luận này. Hãy chọn phòng khác.";
     const t = title.trim();
     if (!t) errors.title = "Vui lòng nhập tiêu đề.";
     else if (t.length < 10) errors.title = "Tiêu đề phải có ít nhất 10 ký tự.";
     else if (t.length > 300) errors.title = "Tiêu đề tối đa 300 ký tự.";
     const c = content.trim();
-    if (!c) errors.content = "Vui lòng nhập nội dung bài đăng.";
+    if (!c) errors.content = "Vui lòng nhập nội dung bài viết.";
     else if (c.length < 20) errors.content = "Nội dung phải có ít nhất 20 ký tự.";
     if (tagsRequired && selectedTags.length === 0)
       errors.tags = "Chọn ít nhất một tag từ danh mục hoặc dùng AI gợi ý tag.";
@@ -304,7 +304,7 @@ function PostComposer({
     const errors = validate();
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
-      setError("Bài đăng còn thiếu thông tin. Hãy bổ sung các trường được đánh dấu.");
+      setError("Bài viết còn thiếu thông tin. Hãy bổ sung các trường được đánh dấu.");
       return;
     }
     setError("");
@@ -329,15 +329,15 @@ function PostComposer({
       });
       clearDraft();
       if (created.visibility === "held")
-        toast.info("Bài viết đã được gửi", "Bài đang chờ người quản lý không gian duyệt trước khi hiển thị.");
+        toast.info("Bài viết đã được gửi", "Bài viết đang chờ kiểm duyệt viên duyệt trước khi hiển thị.");
       else if (files.length)
-        toast.success("Đã đăng bài viết", "Bài sẽ hiển thị sau khi tệp đính kèm được kiểm tra xong.");
-      else toast.success("Đã đăng bài viết");
+        toast.success("Đã tạo bài viết", "Bài viết sẽ hiển thị sau khi tệp đính kèm được kiểm tra xong.");
+      else toast.success("Đã tạo bài viết");
       router.push(`/posts/${created.id}`);
     } catch (err) {
       setLoading(false);
       if (err instanceof ApiRequestError && err.status === 403) {
-        setFieldErrors({ room: `${err.message} Hãy chọn không gian khác.` });
+        setFieldErrors({ room: `${err.message} Hãy chọn phòng khác.` });
         setError(err.message);
         setStep("edit");
         return;
@@ -357,8 +357,8 @@ function PostComposer({
   const roomHint = blocked
     ? null
     : room.effectivePostPermission === "approval"
-      ? "Bài đăng sẽ được gửi vào hàng chờ duyệt của không gian."
-      : "Bài đăng sẽ hiển thị ngay sau khi tệp đính kèm (nếu có) được kiểm tra.";
+      ? "Bài viết sẽ được gửi vào hàng chờ duyệt của phòng."
+      : "Bài viết sẽ hiển thị ngay sau khi tệp đính kèm (nếu có) được kiểm tra.";
 
   const contextLabel = fixedCourse
     ? fixedCourse.course.name
@@ -370,7 +370,7 @@ function PostComposer({
     return (
       <div className={styles.container}>
         <header className={styles.header}>
-          <h1 className={styles.title}>Xem lại bài đăng</h1>
+          <h1 className={styles.title}>Xem lại bài viết</h1>
           <p className={styles.subtitle}>Kiểm tra thông tin trước khi gửi. Bạn có thể quay lại chỉnh sửa.</p>
         </header>
         <div className={styles.formCard}>
@@ -380,7 +380,7 @@ function PostComposer({
             </div>
           )}
           <dl className={styles.review}>
-            <dt>Không gian</dt>
+            <dt>Phòng thảo luận</dt>
             <dd>{room.name}</dd>
             {contextLabel && (
               <>
@@ -418,7 +418,7 @@ function PostComposer({
     <div className={styles.container}>
       <header className={styles.header}>
         <h1 className={styles.title}>
-          Tạo bài thảo luận
+          Tạo bài viết
         </h1>
         <p className={styles.subtitle}>
           Đặt câu hỏi, chia sẻ kiến thức và trao đổi cùng sinh viên, giảng viên.
@@ -434,7 +434,7 @@ function PostComposer({
 
         {/* Bước 3: không gian, loại bài, ngữ cảnh học thuật */}
         <div className={styles.roomSection}>
-          <label className={styles.label} htmlFor="post-room">Không gian đăng bài (bắt buộc)</label>
+          <label className={styles.label} htmlFor="post-room">Phòng thảo luận (bắt buộc)</label>
           <RoomPicker
             id="post-room"
             rooms={rooms}
@@ -444,7 +444,7 @@ function PostComposer({
           />
           {blocked ? (
             <p className={styles.warningAlert} role="alert">
-              Bạn không có quyền đăng bài trong không gian này. Hãy chọn không gian khác.
+              Bạn không có quyền tạo bài viết trong phòng thảo luận này. Hãy chọn phòng khác.
             </p>
           ) : (
             <p className={styles.roomHint}>{roomHint}</p>
@@ -453,7 +453,7 @@ function PostComposer({
 
         {fixedCourse && (
           <p className={styles.roomHint}>
-            Môn học: <strong>{fixedCourse.course.name}</strong> (theo không gian đã chọn)
+            Môn học: <strong>{fixedCourse.course.name}</strong> (theo phòng thảo luận đã chọn)
           </p>
         )}
         {room.roomType === "major" && courses.length > 0 && (
@@ -479,8 +479,8 @@ function PostComposer({
             setTitle(e.target.value);
             setFieldErrors((f) => ({ ...f, title: undefined }));
           }}
-          placeholder="Nhập tiêu đề bài thảo luận"
-          hint="Viết tiêu đề rõ ràng, thể hiện nội dung chính của bài đăng."
+          placeholder="Nhập tiêu đề bài viết"
+          hint="Viết tiêu đề rõ ràng, thể hiện nội dung chính của bài viết."
           error={fieldErrors.title}
           required
         />
@@ -503,12 +503,12 @@ function PostComposer({
         {/* Bước 5: tag (danh mục chuẩn hoặc AI gợi ý) */}
         <div className={styles.tagSection}>
           <label className={styles.label}>
-            Tag chủ đề ({tagsRequired ? "bắt buộc" : "không bắt buộc"}, tối đa 5)
+            Tag ({tagsRequired ? "bắt buộc" : "không bắt buộc"}, tối đa 5)
           </label>
           <div className={`${styles.selectedTags} ${fieldErrors.tags ? styles.fieldInvalid : ""}`}>
             {selectedTags.length === 0 ? (
               <span className={styles.emptyHint}>
-                Chọn tag để người đọc dễ tìm bài đăng.
+                Chọn tag để người đọc dễ tìm bài viết.
               </span>
             ) : (
               selectedTags.map((tag) => (
@@ -626,7 +626,7 @@ function PostComposer({
               <div className={styles.typeTitle}>
                 <span>Thông thường</span>
               </div>
-              <p className={styles.typeDesc}>Hiển thị tên của bạn cùng bài đăng.</p>
+              <p className={styles.typeDesc}>Hiển thị tên của bạn cùng bài viết.</p>
             </button>
             <button
               type="button"

@@ -129,7 +129,7 @@ export default function RegisterPage() {
     <div className={styles.card}>
       <div className={styles.cardHeader}>
         <h1 className={styles.title}>Đăng ký AcaSocial</h1>
-        <p className={styles.subtitle}>Tạo tài khoản để tham gia các phòng học tập.</p>
+        <p className={styles.subtitle}>Tạo tài khoản để tham gia các phòng thảo luận.</p>
       </div>
       <form onSubmit={handleRegister} className={styles.form} noValidate>
         <Input

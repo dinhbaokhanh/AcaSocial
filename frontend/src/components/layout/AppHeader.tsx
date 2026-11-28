@@ -36,7 +36,7 @@ export function AppHeader() {
         {/* Search — center */}
         <div className={styles.searchWrap}>
           <label htmlFor="global-search" className="sr-only">
-            Tìm bài đăng
+            Tìm bài viết
           </label>
           <div className={styles.searchBox}>
             <span className={styles.searchIcon} aria-hidden="true">
@@ -53,7 +53,7 @@ export function AppHeader() {
               id="global-search"
               type="search"
               className={styles.searchInput}
-              placeholder="Tìm bài đăng theo tiêu đề…"
+              placeholder="Tìm bài viết theo tiêu đề…"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && e.currentTarget.value.trim()) {
                   router.push(
