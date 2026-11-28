@@ -959,57 +959,6 @@
       ]
     },
     {
-      "endpoint": "/api/tags/{id}/disable",
-      "method": "PATCH",
-      "auth_required": true,
-      "required_roles": [
-        "admin",
-        "moderator"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/tags/{id}/disable"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/tags/{id}/enable",
-      "method": "PATCH",
-      "auth_required": true,
-      "required_roles": [
-        "admin",
-        "moderator"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/tags/{id}/enable"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/tags/{id}/merge",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": [
-        "admin",
-        "moderator"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/tags/{id}/merge"
-        }
-      ]
-    },
-    {
       "endpoint": "/api/majors/{id}",
       "method": "PATCH",
       "auth_required": true,
