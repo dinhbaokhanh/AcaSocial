@@ -86,7 +86,7 @@ export function VotePill({
           result.voteType,
         );
       } catch (e) {
-        toast.error("Không thể bình chọn", e instanceof Error ? e.message : undefined);
+        toast.error("Không thể ghi nhận lượt tán thành", e instanceof Error ? e.message : undefined);
         // Revert on failure
         setLocalUpvotes(upvoteCount);
         setLocalDownvotes(downvoteCount);
@@ -112,10 +112,10 @@ export function VotePill({
           .filter(Boolean)
           .join(" ")}
         onClick={() => handleVote("upvote")}
-        aria-label="Bình chọn hữu ích"
+        aria-label="Tán thành"
         aria-pressed={localVote === "upvote"}
         disabled={disabled || isPending}
-        title={disabled ? "Đăng nhập để bình chọn" : "Bình chọn hữu ích"}
+        title={disabled ? "Đăng nhập để tán thành" : "Tán thành"}
       >
         <svg
           width="16"
@@ -149,10 +149,10 @@ export function VotePill({
           .filter(Boolean)
           .join(" ")}
         onClick={() => handleVote("downvote")}
-        aria-label="Bình chọn không hữu ích"
+        aria-label="Không tán thành"
         aria-pressed={localVote === "downvote"}
         disabled={disabled || isPending}
-        title={disabled ? "Đăng nhập để bình chọn" : "Bình chọn không hữu ích"}
+        title={disabled ? "Đăng nhập để tán thành" : "Không tán thành"}
       >
         <svg
           width="16"

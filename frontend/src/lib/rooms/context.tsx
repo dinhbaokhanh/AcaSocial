@@ -46,7 +46,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setSelectedRoom(selected ?? null);
       if (selectedId && !selected) localStorage.removeItem(STORAGE_KEY);
     } catch {
-      setError('Không tải được danh sách room.');
+      setError('Không tải được danh sách phòng thảo luận.');
     } finally {
       setLoading(false);
     }

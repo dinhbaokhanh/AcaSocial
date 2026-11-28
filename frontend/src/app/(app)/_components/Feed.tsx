@@ -67,7 +67,7 @@ export function Feed({
       })
       setData(result)
     } catch {
-      setError('Không thể tải bài đăng. Vui lòng thử lại.')
+      setError('Không thể tải bài viết. Vui lòng thử lại.')
     } finally {
       setLoading(false)
     }
@@ -105,7 +105,7 @@ export function Feed({
   }
 
   const headerTitle = selectedRoom.name
-  const ctaLabel = '+ Tạo bài thảo luận'
+  const ctaLabel = '+ Tạo bài viết'
 
   const activeChips = [
     search && {
@@ -115,7 +115,7 @@ export function Feed({
     },
     tag && {
       key: 'tag',
-      label: `Thẻ: ${tag}`,
+      label: `Tag: ${tag}`,
       onRemove: () => updateParam('tag', ''),
     },
     status && {
@@ -127,10 +127,10 @@ export function Feed({
 
   const emptyTitle = search
     ? `Không tìm thấy kết quả cho '${search}'`
-    : 'Chưa có bài thảo luận nào trong phòng này'
+    : 'Chưa có bài viết nào trong phòng này'
 
   const emptyDescription = search
-    ? `Không có bài đăng phù hợp với "${search}". Hãy thử từ khóa khác.`
+    ? `Không có bài viết phù hợp với "${search}". Hãy thử từ khóa khác.`
     : 'Hãy là người đầu tiên bắt đầu thảo luận trong phòng này.'
 
   return (
@@ -149,7 +149,7 @@ export function Feed({
       </div>
 
       {/* Filter bar */}
-      <div className={styles.filters} role="search" aria-label="Lọc bài đăng">
+      <div className={styles.filters} role="search" aria-label="Lọc bài viết">
         <div className={styles.filterControls}>
           <Select
             id="active-room"
@@ -235,7 +235,7 @@ export function Feed({
 
       {!loading && !error && data && data.data.length > 0 && (
         <>
-          <div className={styles.list} role="feed" aria-label="Bài đăng">
+          <div className={styles.list} role="feed" aria-label="Bài viết">
             {data.data.map((discussion) => (
               <KnowledgePostCard
                 key={discussion.id}
@@ -257,7 +257,7 @@ export function Feed({
                 ← Trang trước
               </Button>
               <span className={styles.pageInfo}>
-                Trang {page}/{data.meta.totalPages} · {data.meta.totalItems} bài đăng
+                Trang {page}/{data.meta.totalPages} · {data.meta.totalItems} bài viết
               </span>
               <Button
                 variant="outline"

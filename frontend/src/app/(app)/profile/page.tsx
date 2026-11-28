@@ -37,7 +37,7 @@ export default function ProfilePage() {
       })
       setPosts(res.data)
     } catch {
-      setErrorPosts('Không thể tải bài đăng của bạn.')
+      setErrorPosts('Không thể tải bài viết của bạn.')
     } finally {
       setLoadingPosts(false)
     }
@@ -74,7 +74,7 @@ export default function ProfilePage() {
               margin: '12px 0 24px',
             }}
           >
-            Đăng nhập để xem bài đăng và quản lý hồ sơ của bạn.
+            Đăng nhập để xem bài viết và quản lý hồ sơ của bạn.
           </p>
           <div
             style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}
@@ -99,12 +99,12 @@ export default function ProfilePage() {
     : 'Unknown'
 
   const emptyTitle = search
-    ? 'Không tìm thấy bài đăng phù hợp'
+    ? 'Không tìm thấy bài viết phù hợp'
     : activeTab === 'open'
     ? 'Chưa có bài đang mở'
     : activeTab === 'closed'
     ? 'Chưa có bài đã đóng'
-    : 'Chưa có bài đăng nào'
+    : 'Chưa có bài viết nào'
 
   const emptyDesc = search
     ? 'Thử tìm kiếm với từ khóa khác.'
@@ -171,7 +171,7 @@ export default function ProfilePage() {
           <div className={styles.numericStats}>
             <div className={styles.numericStat}>
               <span className={styles.statValue}>{posts.length}</span>
-              <span className={styles.statLabel}>Tổng bài đăng</span>
+              <span className={styles.statLabel}>Tổng bài viết</span>
             </div>
           </div>
 
@@ -242,7 +242,7 @@ export default function ProfilePage() {
           <input
             type="search"
             className={styles.searchInput}
-            placeholder="Tìm kiếm bài đăng…"
+            placeholder="Tìm kiếm bài viết…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -251,7 +251,7 @@ export default function ProfilePage() {
           className={styles.sortSelect}
           value={sort}
           onChange={(e) => setSort(e.target.value as SortBy)}
-          aria-label="Sắp xếp bài đăng"
+          aria-label="Sắp xếp bài viết"
         >
           <option value="newest">Mới nhất</option>
           <option value="oldest">Cũ nhất</option>
@@ -260,7 +260,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Posts Section */}
-      {loadingPosts && <LoadingState label="Đang tải bài đăng…" />}
+      {loadingPosts && <LoadingState label="Đang tải bài viết…" />}
       {errorPosts && <ErrorState message={errorPosts} onRetry={fetchMyPosts} />}
 
       {!loadingPosts && !errorPosts && posts.length === 0 && (
@@ -271,7 +271,7 @@ export default function ProfilePage() {
             !search ? (
               <Link href="/posts/create">
                 <Button variant="primary" size="sm">
-                  Tạo bài đăng
+                  Tạo bài viết
                 </Button>
               </Link>
             ) : undefined
