@@ -22,14 +22,14 @@ import { AttachmentList } from "@/components/academic/Attachments";
 import styles from "./moderation.module.css";
 
 const statuses = [
-  { key: "pending", label: "Chờ kiểm duyệt", icon: "clock" },
+  { key: "pending", label: "Chờ duyệt", icon: "clock" },
   { key: "approved", label: "Đã duyệt", icon: "check" },
-  { key: "hidden", label: "Chưa chấp nhận / Ẩn", icon: "block" },
+  { key: "hidden", label: "Đã ẩn", icon: "block" },
 ] as const;
 const decisionLabels = {
   allow: "Đã duyệt",
-  hold: "Yêu cầu chỉnh sửa",
-  hide: "Từ chối / Ẩn",
+  hold: "Yêu cầu sửa",
+  hide: "Từ chối",
 };
 const date = (value: string) => new Date(value).toLocaleString("vi-VN");
 const name = (item: PendingContent) =>
@@ -116,9 +116,9 @@ export default function ModerationPage() {
     return (
       <div className={styles.empty}>
         <ReviewIcon />
-        <h1>Kiểm duyệt nội dung</h1>
+        <h1>Duyệt bài viết</h1>
         <p>
-          Bạn cần quyền quản lý room hoặc quyền kiểm duyệt để sử dụng trang này.
+          Chỉ kiểm duyệt viên và quản trị viên được duyệt bài viết.
         </p>
       </div>
     );
@@ -126,18 +126,15 @@ export default function ModerationPage() {
     <section className={styles.page}>
       <header className={styles.header}>
         <div>
-          <span className={styles.eyebrow}>
-            <ReviewIcon /> Không gian quản lý
-          </span>
-          <h1>Kiểm duyệt nội dung</h1>
+          <h1>Duyệt bài viết</h1>
           <p className={styles.muted}>
-            Xem xét post, kiểm tra tệp và giữ các cuộc trao đổi hữu ích.
+            Xem xét bài viết, kiểm tra tệp và giữ các cuộc trao đổi hữu ích.
           </p>
         </div>
         <div className={styles.actions}>
           <Link href="/moderation/cases">Hồ sơ báo cáo và phân tích AI</Link>
           <Link href="/moderation/rooms">
-            <Button variant="outline">Cấu hình room</Button>
+            <Button variant="outline">Cấu hình phòng thảo luận</Button>
           </Link>
           <Button
             variant="ghost"
@@ -175,7 +172,7 @@ export default function ModerationPage() {
       </div>
       <div className={styles.filters}>
         <label>
-          Tìm post hoặc mã tác giả
+          Tìm bài viết hoặc mã tác giả
           <input
             value={search}
             onChange={(e) => {
@@ -199,7 +196,7 @@ export default function ModerationPage() {
               setSelected(null);
             }}
           >
-            <option value="">Tất cả room được quản lý</option>
+            <option value="">Tất cả phòng thảo luận được quản lý</option>
             {rooms
               .filter((r) => r.canManage)
               .map((r) => (
@@ -231,7 +228,7 @@ export default function ModerationPage() {
         <div className={styles.queue}>
           <div className={styles.queueHead}>
             <strong>{statuses.find((s) => s.key === status)?.label}</strong>
-            <span>{queue?.meta.totalItems ?? 0} post</span>
+            <span>{queue?.meta.totalItems ?? 0} bài viết</span>
           </div>
           {loading ? (
             <div className={styles.empty} role="status">
@@ -241,7 +238,7 @@ export default function ModerationPage() {
           ) : !queue?.data.length ? (
             <div className={styles.empty}>
               <ReviewIcon kind="check" />
-              <h2>Không có post</h2>
+              <h2>Không có bài viết</h2>
               <p className={styles.muted}>
                 Không có nội dung phù hợp với bộ lọc hiện tại.
               </p>
@@ -325,9 +322,9 @@ export default function ModerationPage() {
         ) : (
           <div className={`${styles.detail} ${styles.empty}`}>
             <ReviewIcon />
-            <h2>Chọn một post để xem xét</h2>
+            <h2>Chọn một bài viết để xem xét</h2>
             <p className={styles.muted}>
-              Nội dung, liên kết, file đính kèm và lịch sử xử lý sẽ hiển thị tại
+              Nội dung, liên kết, tệp đính kèm và lịch sử xử lý sẽ hiển thị tại
               đây.
             </p>
           </div>
@@ -395,7 +392,7 @@ function ReviewDetail({
               ? "Kiểm tra bản sửa"
               : item.visibility === "held"
                 ? "Chờ xuất bản"
-                : "Kiểm duyệt post"}
+                : "Duyệt bài viết"}
           </span>
         </div>
         <Button
@@ -441,12 +438,12 @@ function ReviewDetail({
           <p className={styles.row}>
             <ReviewIcon kind="file" />{" "}
             {checking
-              ? "Đang kiểm tra kết quả quét file…"
+              ? "Đang kiểm tra kết quả quét tệp…"
               : filesSafe
                 ? item.media.length
-                  ? `${item.media.length} file: không phát hiện mối đe dọa`
-                  : "Không có file đính kèm"
-                : "Có file chưa được xác minh. Chưa thể duyệt post."}
+                  ? `${item.media.length} tệp: không phát hiện mối đe dọa`
+                  : "Không có tệp đính kèm"
+                : "Có tệp chưa được xác minh. Chưa thể duyệt bài viết."}
           </p>
           {!checking && !filesSafe && (
             <Button
@@ -499,7 +496,7 @@ function ReviewDetail({
               disabled={busy}
               onClick={() => decide("hide")}
             >
-              {item.moderationStatus === "approved" ? "Ẩn post" : "Từ chối"}
+              {item.moderationStatus === "approved" ? "Ẩn bài viết" : "Từ chối"}
             </Button>
             {item.moderationStatus === "pending" && (
               <>
@@ -514,7 +511,7 @@ function ReviewDetail({
                   disabled={busy || checking || !filesSafe}
                   onClick={() => decide("allow")}
                 >
-                  <ReviewIcon kind="check" /> Duyệt post
+                  <ReviewIcon kind="check" /> Duyệt
                 </Button>
               </>
             )}
@@ -538,7 +535,7 @@ function ReviewDetail({
             ))}
           </ol>
         ) : (
-          <p className={styles.muted}>Post chưa có quyết định kiểm duyệt.</p>
+          <p className={styles.muted}>Bài viết chưa có quyết định duyệt.</p>
         )}
       </details>
     </article>

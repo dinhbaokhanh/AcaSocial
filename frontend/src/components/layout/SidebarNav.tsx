@@ -28,7 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/tags',
-    label: 'Thẻ chủ đề',
+    label: 'Danh mục tag',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
         <path d="M2 2h7l7 7-7 7-7-7V2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -74,9 +74,9 @@ export function SidebarNav() {
         <div className={styles.section}>
           <p className={styles.sectionLabel}>Quản trị</p>
           <ul role="list" className={styles.list}>
-            <li><Link className={[styles.link, pathname.startsWith('/moderation') ? styles.active : ''].filter(Boolean).join(' ')} href="/moderation"><span className={styles.label}>Duyệt bài đăng</span></Link></li>
-            {user.role === 'admin' && <><li><Link className={styles.link} href="/admin/rooms"><span className={styles.label}>Quản lý room</span></Link></li><li><Link className={styles.link} href="/admin/courses"><span className={styles.label}>Quản lý môn học</span></Link></li></>}
-            {user?.role === 'admin' && <li><Link className={[styles.link, pathname.startsWith('/admin/users') ? styles.active : ''].filter(Boolean).join(' ')} href="/admin/users"><span className={styles.label}>Phân quyền</span></Link></li>}
+            <li><Link className={[styles.link, pathname.startsWith('/moderation') ? styles.active : ''].filter(Boolean).join(' ')} href="/moderation"><span className={styles.label}>Duyệt bài viết</span></Link></li>
+            {user.role === 'admin' && <><li><Link className={styles.link} href="/admin/rooms"><span className={styles.label}>Quản lý phòng thảo luận</span></Link></li><li><Link className={styles.link} href="/admin/courses"><span className={styles.label}>Quản lý danh mục học thuật</span></Link></li></>}
+            {user?.role === 'admin' && <li><Link className={[styles.link, pathname.startsWith('/admin/users') ? styles.active : ''].filter(Boolean).join(' ')} href="/admin/users"><span className={styles.label}>Phân quyền người dùng</span></Link></li>}
           </ul>
         </div>
       )}
@@ -85,7 +85,7 @@ export function SidebarNav() {
 
       <div className={styles.section}>
         <p className={styles.sectionLabel}>Phòng thảo luận</p>
-        <Link className={styles.link} href="/rooms">Tra cứu và room lưu trữ</Link>
+        <Link className={styles.link} href="/rooms">Danh sách phòng thảo luận</Link>
         <ul role="list" className={styles.list}>
           {rooms.filter((room) => room.status === 'active').slice(0, 8).map((room) => (
             <li key={room.id}>

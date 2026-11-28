@@ -148,7 +148,7 @@ export default function PostDetailPage() {
         )}
 
         {(post.visibility === 'held' || post.visibility === 'hidden' || (post.isMine && post.pendingRevision)) && <div className={styles.statusBanner} role="status">
-          {post.pendingRevision ? (post.moderationStatus === 'pending' ? 'Bản sửa đang chờ duyệt. Bản đã đăng vẫn hiển thị.' : 'Bản sửa chưa được chấp nhận. Bạn có thể chỉnh sửa và gửi lại.') : post.visibility === 'held' ? 'Post đang chờ duyệt. Chỉ bạn và người kiểm duyệt có thể xem.' : 'Post chưa được chấp nhận hoặc đã bị ẩn.'}
+          {post.pendingRevision ? (post.moderationStatus === 'pending' ? 'Bản sửa đang chờ duyệt. Bản đã đăng vẫn hiển thị.' : 'Bản sửa chưa được duyệt. Bạn có thể chỉnh sửa và gửi lại.') : post.visibility === 'held' ? 'Bài viết đang chờ duyệt. Chỉ bạn và kiểm duyệt viên có thể xem.' : 'Bài viết chưa được duyệt hoặc đã bị ẩn.'}
           {post.moderationNote && <p>Lý do: {post.moderationNote}</p>}
         </div>}
         {/* ── Post body ── */}
@@ -290,9 +290,9 @@ export default function PostDetailPage() {
         {/* Closed / not-logged-in prompt */}
         {!canReply && (
           <p className={styles.signInPrompt}>
-            {!roomWritable ? "Room đã ngừng nhận nội dung mới. Các bài đăng cũ vẫn được giữ lại." : post.status === "closed"
+            {!roomWritable ? "Phòng thảo luận đã ngừng nhận nội dung mới. Các bài viết cũ vẫn được giữ lại." : post.status === "closed"
               ? "Bài viết đã đóng."
-              : !isAuthenticated ? <a href="/login">Đăng nhập để tham gia trao đổi</a> : "Bạn có thể trao đổi sau khi post được duyệt."}
+              : !isAuthenticated ? <a href="/login">Đăng nhập để tham gia trao đổi</a> : "Bạn có thể bình luận sau khi bài viết được duyệt."}
           </p>
         )}
 

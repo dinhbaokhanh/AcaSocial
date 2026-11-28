@@ -28,7 +28,7 @@ export default function CasesPage() {
     try { await fn(); await load(); } catch(e) { setMessage(e instanceof Error ? e.message : 'Thao tác thất bại'); }
     finally { setBusy(false); }
   }
-  return <main><Link href="/moderation">← Kiểm duyệt bài</Link><h1>Hồ sơ báo cáo vi phạm</h1>
+  return <main><Link href="/moderation">← Duyệt bài viết</Link><h1>Hồ sơ báo cáo vi phạm</h1>
     <label>Trạng thái <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
       <option value="open">Chưa nhận</option><option value="claimed">Đã nhận</option><option value="resolved">Đã xử lý</option>
     </select></label> <button onClick={() => void load()}>Tải lại</button>
@@ -46,7 +46,7 @@ export default function CasesPage() {
       <ul>{c.reports?.map((r,i) => <li key={i}>{r.reason}: {r.details}</li>)}</ul>
       <p>Phân tích AI: {c.ai_state ?? 'Chưa có'}</p>
       {c.current_version !== c.content_version ? <p>Nội dung đã thay đổi; không dùng kết quả cũ để duyệt bản mới.</p> : c.ai_state === 'succeeded' && c.ai_result && <div>
-        <p>Gợi ý: {c.ai_result.recommendedAction} ({c.ai_result.status}). Người kiểm duyệt quyết định.</p>
+        <p>Gợi ý: {c.ai_result.recommendedAction} ({c.ai_result.status}). Kiểm duyệt viên quyết định.</p>
         <ul>{c.ai_result.categories.map((x,i) => <li key={i}>{x.code}: {x.explanation}<blockquote>{x.evidence}</blockquote></li>)}</ul>
       </div>}
       {c.status === 'open' && <button disabled={busy} onClick={() => void act(() => apiPost(`/api/moderation/cases/${c.id}/claim`, {}, true))}>Nhận xử lý</button>}
@@ -56,7 +56,7 @@ export default function CasesPage() {
           if (!note?.trim()) return;
           void act(() => apiPatch(`/api/moderation/discussion/${c.entity_id}`, { decision, expectedVersion: c.current_version,
             expectedModerationStatus: c.moderation_status, expectedContent: c.pending_revision?.content ?? c.content, note }));
-        }}>{decision === 'allow' ? 'Duyệt bài' : 'Ẩn / từ chối'}</button>)}
+        }}>{decision === 'allow' ? 'Duyệt' : 'Ẩn bài viết'}</button>)}
       </div>}
     </article>)}
   </main>;

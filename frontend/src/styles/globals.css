@@ -1,16 +1,10 @@
-/* ==========================================================================
-   AcaSocial Global Styles
-   ========================================================================== */
-
 /* Google Fonts — Plus Jakarta Sans, Inter, JetBrains Mono */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap');
 
 /* Design tokens */
 @import './tokens.css';
 
-/* -------------------------------------------------------------------------
-   Modern CSS Reset
-   ------------------------------------------------------------------------- */
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -34,9 +28,7 @@ body {
   min-height: 100dvh;
 }
 
-/* -------------------------------------------------------------------------
-   Typography Defaults
-   ------------------------------------------------------------------------- */
+
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   font-weight: var(--weight-bold);
@@ -127,9 +119,7 @@ ol[role='list'] {
   list-style: none;
 }
 
-/* -------------------------------------------------------------------------
-   Focus Styles — always visible, keyboard-accessible
-   ------------------------------------------------------------------------- */
+/* Focus Styles — always visible, keyboard-accessible */
 :focus-visible {
   outline: 2px solid var(--color-outline-focus);
   outline-offset: 2px;
@@ -138,16 +128,11 @@ ol[role='list'] {
   outline: none;
 }
 
-/* -------------------------------------------------------------------------
-   Tabular Figures — for votes, counts, metrics
-   ------------------------------------------------------------------------- */
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
-/* -------------------------------------------------------------------------
-   Utility — Screen-reader only
-   ------------------------------------------------------------------------- */
+/* Utility — Screen-reader only */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -160,9 +145,7 @@ ol[role='list'] {
   border: 0;
 }
 
-/* -------------------------------------------------------------------------
-   Utility — Truncate text
-   ------------------------------------------------------------------------- */
+
 .truncate {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -183,9 +166,7 @@ ol[role='list'] {
   overflow: hidden;
 }
 
-/* -------------------------------------------------------------------------
-   Scrollbar — subtle, consistent
-   ------------------------------------------------------------------------- */
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
