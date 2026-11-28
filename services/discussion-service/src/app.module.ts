@@ -1,6 +1,6 @@
 import { ReputationJournal1792100000000 } from './events/reputation-journal.migration';
 import { DiscussionOnly1792200000000 } from './events/discussion-only.migration';
-import { ReputationSnapshotsController } from './events/reputation-snapshots.controller';
+import { RemoveReputation1792300000000 } from './events/remove-reputation.migration';
 import { ReputationEvents1792000000000 } from './events/reputation-events.migration';
 import { RoomLifecycle1791700000000 } from './room-lifecycle.migration';
 import { AiCases1791800000000 } from './moderation/ai-cases.migration';
@@ -42,7 +42,6 @@ import { SeedProvenance1790910000000 } from './events/seed-provenance.migration'
 import { PostPublication1791000000000 } from './events/post-publication.migration';
 
 @Module({
-  controllers: [ReputationSnapshotsController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
 
@@ -88,6 +87,7 @@ import { PostPublication1791000000000 } from './events/post-publication.migratio
           ReputationEvents1792000000000,
           ReputationJournal1792100000000,
           DiscussionOnly1792200000000,
+          RemoveReputation1792300000000,
         ],
         migrationsRun: true,
         logging: false,
