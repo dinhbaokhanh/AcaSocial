@@ -125,7 +125,6 @@ export class NotificationsService {
     const titles: Record<string, string> = {
       "comment.marked_helpful": "Bình luận của bạn được đánh dấu hữu ích",
       "mention.created": "Bạn được nhắc đến",
-      "badge.awarded": "Bạn nhận được badge mới",
       "user.followed": "Bạn có người theo dõi mới",
       "discussion.created": "Bài viết mới được tạo",
       "comment.created": "Có bình luận mới trên bài viết của bạn",
@@ -137,7 +136,6 @@ export class NotificationsService {
     const bodies: Record<string, string> = {
       "comment.marked_helpful": "Một bình luận của bạn vừa được đánh dấu hữu ích.",
       "mention.created": "Bạn vừa được nhắc đến trong một cuộc thảo luận.",
-      "badge.awarded": "Bạn vừa đạt được một thành tựu mới.",
       "user.followed": "Một người dùng vừa bắt đầu theo dõi bạn.",
       "discussion.created": "Bạn vừa tạo một bài viết mới thành công.",
       "comment.created": "Có người vừa bình luận vào bài viết của bạn.",
