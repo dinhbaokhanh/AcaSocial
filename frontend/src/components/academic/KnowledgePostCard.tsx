@@ -108,6 +108,8 @@ export function KnowledgePostCard({
         {/* Type + status badges */}
         <div className={styles.headerRow}>
           <StatusBadge status={status} />
+          {discussion.visibility === 'hidden' && <span className={styles.visibility}>Đã ẩn</span>}
+          {discussion.visibility === 'held' && <span className={styles.visibility}>Chờ duyệt</span>}
         </div>
 
         {/* Title */}
@@ -138,9 +140,9 @@ export function KnowledgePostCard({
           {!isAnonymous && author ? (
             <div className={styles.author}>
               <Avatar src={author.avatarUrl} alt={author.fullName} size="xs" />
-              <Link href={ROUTES.USER_PROFILE(author.username)} className={styles.authorName}>
+              <span className={styles.authorName}>
                 {author.fullName}
-              </Link>
+              </span>
               <FacultyBadge role={author.role} size="sm" />
             </div>
           ) : (
