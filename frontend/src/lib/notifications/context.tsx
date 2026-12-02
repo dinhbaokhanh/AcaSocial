@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -22,6 +23,7 @@ export type NotificationType =
   | 'badge.awarded'
   | 'user.followed'
   | 'system.security_warning'
+  | 'content.reported'
   | 'discussion.created'
   | 'comment.created';
 
@@ -38,7 +40,10 @@ export interface AppNotification {
 
 interface NotificationContextValue {
   notifications: AppNotification[];
-  unreadCount: number;
+  unreadCount: number | null;
+  summaryUnavailable: boolean;
+  readAllPending: boolean;
+  readError: string;
   isOpen: boolean;
   togglePanel: () => void;
   openPanel: () => void;
@@ -93,6 +98,11 @@ const demoTemplates: Record<NotificationType, Omit<AppNotification, 'id' | 'crea
     title: 'Bài viết mới được tạo',
     body: 'Bạn vừa tạo một bài viết mới thành công.',
   },
+  'content.reported': {
+    type: 'content.reported',
+    title: 'Bài viết có báo cáo vi phạm',
+    body: 'Mở hồ sơ kiểm duyệt để xem lý do và xử lý báo cáo.',
+  },
   'comment.created': {
     type: 'comment.created',
     title: 'Có bình luận mới trên bài viết của bạn',
@@ -113,6 +123,15 @@ interface ApiNotification {
 }
 
 function mapApiNotification(n: ApiNotification): AppNotification {
+  const { caseId, discussionId, roomId } = n.data ?? {};
+  let href: string | undefined;
+  if (n.type === 'content.reported') {
+    if (typeof caseId === 'string') href = `/moderation/cases?${new URLSearchParams({ case: caseId })}`;
+  } else if (typeof discussionId === 'string') {
+    href = `/posts/${encodeURIComponent(discussionId)}`;
+  } else if (typeof roomId === 'string') {
+    href = `/rooms/${encodeURIComponent(roomId)}`;
+  }
   return {
     id: n.id,
     type: (n.type as NotificationType) ?? 'system.security_warning',
@@ -121,9 +140,13 @@ function mapApiNotification(n: ApiNotification): AppNotification {
     createdAt: n.createdAt,
     read: n.readAt !== null,
     actorName: typeof n.data?.actorName === 'string' ? n.data.actorName : undefined,
+<<<<<<< HEAD
     href: n.type === 'reputation.changed' || n.type === 'badge.awarded' || n.type === 'badge.revoked' ? '/reputation' : typeof n.data?.discussionId === 'string'
       ? `/posts/${encodeURIComponent(n.data.discussionId)}`
       : typeof n.data?.roomId === 'string' ? `/rooms/${encodeURIComponent(n.data.roomId)}` : undefined,
+=======
+    href,
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
   };
 }
 
@@ -135,6 +158,40 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 function SessionNotificationProvider({ children, userId }: { children: ReactNode; userId?: string }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [summaryUnavailable, setSummaryUnavailable] = useState(false);
+  const [readAllPending, setReadAllPending] = useState(false);
+  const [readError, setReadError] = useState('');
+  const summaryRequest = useRef(0);
+
+  const merge = useCallback((entries: ApiNotification[]) => {
+    setNotifications((current) => {
+      const byId = new Map(current.map((item) => [item.id, item]));
+      for (const entry of entries) {
+        const mapped = mapApiNotification(entry);
+        byId.set(entry.id, { ...mapped, read: mapped.read || byId.get(entry.id)?.read || false });
+      }
+      return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
+    });
+  }, []);
+
+  const loadRecent = useCallback(async (signal?: AbortSignal) => {
+    const entries = await apiGet<ApiNotification[]>('/api/notifications?limit=30', true, signal);
+    if (!signal?.aborted) merge(entries);
+  }, [merge]);
+
+  const loadSummary = useCallback(async (signal?: AbortSignal) => {
+    const request = ++summaryRequest.current;
+    try {
+      const result = await apiGet<{ unreadCount: number }>('/api/notifications/unread-summary', true, signal);
+      if (!signal?.aborted && request === summaryRequest.current) {
+        setUnreadCount(result.unreadCount);
+        setSummaryUnavailable(false);
+      }
+    } catch {
+      if (!signal?.aborted && request === summaryRequest.current) setSummaryUnavailable(true);
+    }
+  }, []);
 
   const pushNotification = useCallback((input: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) => {
     const entry: AppNotification = {
@@ -150,14 +207,24 @@ function SessionNotificationProvider({ children, userId }: { children: ReactNode
 
   const markRead = useCallback((id: string) => {
     if (!userId) return;
+    setReadError('');
     void apiPatch<ApiNotification>(`/api/notifications/${id}/read`, {}).then((saved) => {
-      setNotifications((current) => current.map((item) => item.id === id ? mapApiNotification(saved) : item));
-    }).catch((error) => console.error('Could not mark notification read', error));
-  }, [userId]);
+      merge([saved]);
+      void loadSummary();
+    }).catch(() => setReadError('Không thể đánh dấu thông báo đã đọc.'));
+  }, [loadSummary, merge, userId]);
 
   const markAllRead = useCallback(() => {
-    notifications.filter((item) => !item.read).forEach((item) => markRead(item.id));
-  }, [notifications, markRead]);
+    if (!userId || readAllPending) return;
+    setReadAllPending(true);
+    setReadError('');
+    void apiPatch<void>('/api/notifications/read-all', {}).then(async () => {
+      const [recent] = await Promise.allSettled([loadRecent(), loadSummary()]);
+      if (recent.status === 'rejected') setReadError('Đã đánh dấu tất cả đã đọc. Chưa tải lại được danh sách thông báo.');
+    }, () => {
+      setReadError('Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại.');
+    }).finally(() => setReadAllPending(false));
+  }, [loadRecent, loadSummary, readAllPending, userId]);
 
   const triggerDemo = useCallback((type: NotificationType = 'answer.created') => {
     pushNotification(demoTemplates[type]);
@@ -165,69 +232,89 @@ function SessionNotificationProvider({ children, userId }: { children: ReactNode
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let sync: ReturnType<typeof setTimeout> | undefined;
+    let reloadRecent = false;
     if (!userId) return () => controller.abort();
 
-    const merge = (entries: ApiNotification[]) => {
-      if (controller.signal.aborted) return;
-      setNotifications((current) => {
-        const byId = new Map(current.map((item) => [item.id, item]));
-        for (const entry of entries) {
-          const mapped = mapApiNotification(entry);
-          byId.set(entry.id, { ...mapped, read: mapped.read || byId.get(entry.id)?.read || false });
+    function scheduleSync(includeRecent: boolean) {
+      reloadRecent ||= includeRecent;
+      if (sync !== undefined) return;
+      sync = setTimeout(() => {
+        sync = undefined;
+        if (reloadRecent) {
+          reloadRecent = false;
+          void loadRecent(signal).catch((error) => {
+            if (!signal.aborted) console.error('Could not reload notifications', error);
+          });
         }
-        return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
-      });
-    };
-    const load = async () => {
-      const entries = await apiGet<ApiNotification[]>('/api/notifications?limit=30', true);
-      merge(entries);
-    };
+        void loadSummary(signal);
+      }, 150);
+    }
+
     const connect = async () => {
+      void loadSummary(signal);
       try {
         // Refresh an expired session through the standard API client before connecting.
-        await load();
-        if (controller.signal.aborted) return;
+        await loadRecent(signal);
+        if (signal.aborted) return;
         const response = await fetch(
           process.env.NEXT_PUBLIC_NOTIFICATION_STREAM_URL ?? `${API_BASE_URL}/api/notifications/stream`,
-          { headers: { Authorization: `Bearer ${getAccessToken()}`, Accept: 'text/event-stream' }, signal: controller.signal },
+          { headers: { Authorization: `Bearer ${getAccessToken()}`, Accept: 'text/event-stream' }, signal },
         );
         if (!response.ok || !response.body) throw new Error(`Notification stream: ${response.status}`);
         // Catch notifications created between the initial request and stream subscription.
-        void load().catch((error) => console.error('Could not reload notifications', error));
+        scheduleSync(true);
         await consumeNotificationStream(response.body, (data) => {
+          if (signal.aborted) return;
           try {
-            const entry = JSON.parse(data) as ApiNotification;
-            if (entry.id && entry.createdAt) merge([entry]);
+            const entry = JSON.parse(data) as ApiNotification | { type: 'notifications.read_all' };
+            if (entry.type === 'notifications.read_all') {
+              scheduleSync(true);
+            } else if ('id' in entry && entry.id && entry.createdAt) {
+              merge([entry]);
+              scheduleSync(false);
+            }
           } catch { /* Ignore malformed frames and heartbeat messages. */ }
         });
       } catch (error) {
-        if (!controller.signal.aborted) console.error('Notification connection failed', error);
+        if (!signal.aborted) console.error('Notification connection failed', error);
       } finally {
-        if (!controller.signal.aborted) retry = setTimeout(() => void connect(), 3000);
+        if (!signal.aborted) retry = setTimeout(() => void connect(), 3000);
       }
     };
     void connect();
     return () => {
       controller.abort();
       clearTimeout(retry);
+      clearTimeout(sync);
     };
-  }, [userId]);
+  }, [loadRecent, loadSummary, merge, userId]);
 
   const value = useMemo<NotificationContextValue>(
     () => ({
       notifications,
-      unreadCount: notifications.filter((item) => !item.read).length,
+      unreadCount,
+      summaryUnavailable,
+      readAllPending,
+      readError,
       isOpen,
-      togglePanel: () => setIsOpen((current) => !current),
-      openPanel: () => setIsOpen(true),
+      togglePanel: () => {
+        if (!isOpen && userId) void loadSummary();
+        setIsOpen(!isOpen);
+      },
+      openPanel: () => {
+        if (userId) void loadSummary();
+        setIsOpen(true);
+      },
       closePanel: () => setIsOpen(false),
       pushNotification,
       markRead,
       markAllRead,
       triggerDemo,
     }),
-    [notifications, isOpen, pushNotification, markRead, markAllRead, triggerDemo],
+    [notifications, unreadCount, summaryUnavailable, readAllPending, readError, isOpen, loadSummary, userId, pushNotification, markRead, markAllRead, triggerDemo],
   );
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;

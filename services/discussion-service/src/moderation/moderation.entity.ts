@@ -57,7 +57,7 @@ export class ModerationReview {
   @Column({ name: 'entity_type', type: 'varchar', length: 20 }) entityType: 'discussion' | 'answer' | 'comment';
   @Column({ name: 'entity_id', type: 'uuid' }) entityId: string;
   @Column({ name: 'content_version', type: 'int' }) contentVersion: number;
-  @Column({ type: 'varchar', length: 20 }) decision: 'allow' | 'hold' | 'hide';
+  @Column({ type: 'varchar', length: 20 }) decision: 'allow' | 'hold' | 'hide' | 'delete';
   @Column({ name: 'reason_codes', type: 'jsonb', default: [] }) reasonCodes: string[];
   @Column({ type: 'text', default: '' }) note: string;
   @Column({ name: 'reviewer_id', type: 'uuid' }) reviewerId: string;

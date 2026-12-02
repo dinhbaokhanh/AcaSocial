@@ -117,8 +117,10 @@ Thiết kế domain, ERD và sequence diagram: [Academic community foundation](d
 
 ```bash
 curl http://localhost:8080/health
-# Kết quả mong đợi: {"redis":"ok","status":"ok"}
+# HTTP 200 khi Redis và các dịch vụ báo sẵn sàng.
 ```
+
+`dependencies` hiển thị kết quả kiểm tra PostgreSQL, NATS, AI và ClamAV ở dịch vụ sử dụng chúng. HTTP `503` cho biết ít nhất một dịch vụ chưa xác nhận sẵn sàng. Trạng thái SMTP `configured` xác nhận cấu hình gửi OTP đã có. Kiểm tra gửi và nhận OTP là bước riêng.
 
 Đối chiếu phạm vi hiện thực với backlog sản phẩm: [Feature coverage](docs/feature-coverage.md).
 
@@ -298,6 +300,30 @@ trùng.
 
 Gateway xác thực JWT và forward `X-User-ID`; notification-service dùng header
 này để xác định user. Frontend không cần gọi trực tiếp service nội bộ.
+
+### Kiểm tra bài viết với mô hình Bước 7 trên Windows
+
+1. Giữ dịch vụ Bước 7 chạy trên máy Windows và kiểm tra
+   `Invoke-RestMethod http://127.0.0.1:8000/api/v1/health`. Dùng dữ liệu thử nghiệm khi chạy local.
+2. Thêm `STEP7_MODERATION_URL=http://host.docker.internal:8000` vào `.env` ở thư mục gốc
+   AcaSocial, rồi chạy lệnh sau trong PowerShell.
+
+   ```powershell
+   docker compose up -d --build discussion-service
+   docker compose exec discussion-service node -e "fetch(process.env.STEP7_MODERATION_URL + '/api/v1/health', {signal: AbortSignal.timeout(5000)}).then(r => { if (!r.ok) throw Error(r.status); return r.text(); }).then(console.log).catch(e => { console.error(e.message); process.exitCode = 1; })"
+   ```
+
+   Khi chạy `discussion-service` trực tiếp trên Windows, dùng `STEP7_MODERATION_URL=http://127.0.0.1:8000`.
+   Worker kiểm duyệt gọi Bước 7 qua URL này. Gợi ý tag khi soạn bài tiếp tục gọi
+   `/internal/ai/tag` qua `AI_SERVICE_URL` và dùng mô hình embedding của `ai-service`.
+3. Mở frontend AcaSocial và đăng một bài trong room thử nghiệm. Đăng nhập với vai trò
+   kiểm duyệt viên và mở `/moderation`. Cột danh sách tự cập nhật khi bài đang được
+   phân tích. Khi hoàn tất, cột hiển thị nhãn `CLEAN`, `OFFENSIVE`, `HATE` hoặc `SPAM`.
+   Chọn bài để xem điểm rủi ro và đề xuất xử lý.
+
+Hệ thống tự đưa bài mới và phiên bản sửa vào hàng chờ. Bước 7 phân tích tiêu đề và phần đầu
+nội dung trong giới hạn ngữ cảnh của mô hình. Room quyết định cách hiển thị bài trong khi
+chờ duyệt. Kiểm duyệt viên quyết định duyệt hoặc ẩn bài.
 
 ### Test frontend và SSE
 

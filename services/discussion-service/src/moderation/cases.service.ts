@@ -1,17 +1,29 @@
 import { ConflictException, ForbiddenException, Injectable, OnModuleDestroy, OnModuleInit, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isUUID } from 'class-validator';
 import { DataSource } from 'typeorm';
 import { authenticated, lockPost, requireReadable } from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
 import { RoomsService } from '../rooms/rooms.service';
 import type { ReportDto } from './cases.controller';
+import { enqueueDiscussionAnalysis } from './enqueue-analysis';
+import { analyzeWithStep7 } from './step7-client';
+import { OutboxService } from '../events/outbox.service';
 
 @Injectable()
 export class CasesService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private busy = false;
   private readonly logger = new Logger(CasesService.name);
+<<<<<<< HEAD
   constructor(private readonly db: DataSource, private readonly rooms: RoomsService, private readonly config: ConfigService) {}
+=======
+  constructor(
+    private readonly db: DataSource,
+    private readonly config: ConfigService,
+    private readonly outbox: OutboxService,
+  ) {}
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
   onModuleInit() { this.timer = setInterval(() => { void this.tick().catch(() => this.logger.error(JSON.stringify({ event: 'ai.worker.error', code: 'DATABASE_ERROR' }))); }, 3000); }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
   private async scope(user: GatewayUser) {
@@ -36,31 +48,43 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
       if (Number(count) >= 30) throw new BadRequestException('Report limit reached');
       let [item] = await m.query("SELECT id FROM moderation_cases WHERE entity_type='discussion' AND entity_id=$1 AND content_version=$2 AND status IN ('open','claimed') FOR UPDATE", [post.id, dto.contentVersion]);
       if (!item) {
-        [item] = await m.query("INSERT INTO moderation_cases(entity_type,entity_id,content_version,report_count) VALUES ('discussion',$1,$2,0) RETURNING id", [post.id, dto.contentVersion]);
-        await m.query('INSERT INTO ai_moderation_jobs(case_id,content_version,title,content) VALUES ($1,$2,$3,$4)', [item.id, post.contentVersion, post.title, post.content]);
+        item = await enqueueDiscussionAnalysis(m, post);
       }
       await m.query("INSERT INTO content_reports(entity_type,entity_id,reporter_id,content_version,reason_code,details,case_id) VALUES ('discussion',$1,$2,$3,$4,$5,$6)", [post.id, actor, dto.contentVersion, dto.reasonCode, dto.details ?? '', item.id]);
       await m.query('UPDATE moderation_cases SET report_count=report_count+1 WHERE id=$1', [item.id]);
       await m.query(`INSERT INTO moderation_audit_logs(case_id,entity_type,entity_id,actor_id,action,metadata)
         VALUES ($1,'discussion',$2,$3,'report.created','{}')`, [item.id, post.id, actor]);
+      await this.outbox.event(m, 'content.reported', { caseId: item.id });
       return { accepted: true };
     });
   }
-  async list(user: GatewayUser, status: string, page = 1, roomId?: string, reason?: string) {
+  async list(user: GatewayUser, status: string, page = 1, roomId?: string, reason?: string, caseId?: string) {
     const scope = await this.scope(user);
     if (!['open', 'claimed', 'resolved'].includes(status)) throw new BadRequestException('Invalid status');
     if (!Number.isInteger(page) || page < 1 || page > 100000) throw new BadRequestException('Invalid page');
     if (roomId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId)) throw new BadRequestException('Invalid room');
     if (reason && !['spam','harassment','hate','threat','privacy','other'].includes(reason)) throw new BadRequestException('Invalid reason');
-    return this.db.query(`SELECT c.*, p.title, p.content, p.moderation_status, p.pending_revision, p.content_version AS current_version,
+    if (caseId !== undefined && !isUUID(caseId)) throw new BadRequestException('Invalid moderation case');
+    return this.db.query(`SELECT c.*, p.title, p.content, p.moderation_status, p.pending_revision,
+      p.content_version AS current_version, (p.deleted_at IS NOT NULL) AS post_deleted,
       j.state AS ai_state, j.result AS ai_result, j.error_code AS ai_error,
       j.title AS analyzed_title, j.content AS analyzed_content,
-      (SELECT jsonb_agg(jsonb_build_object('reason',r.reason_code,'details',r.details)) FROM content_reports r WHERE r.case_id=c.id) AS reports
+      (SELECT jsonb_agg(jsonb_build_object('reason',r.reason_code,'details',r.details) ORDER BY r.created_at DESC, r.id DESC) FROM content_reports r WHERE r.case_id=c.id) AS reports
       FROM moderation_cases c JOIN discussions p ON p.id=c.entity_id
       LEFT JOIN ai_moderation_jobs j ON j.case_id=c.id
-      WHERE c.status=$1 AND p.deleted_at IS NULL AND ($2::uuid[] IS NULL OR p.room_id=ANY($2::uuid[]))
-      AND ($3::uuid IS NULL OR p.room_id=$3) AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM content_reports r WHERE r.case_id=c.id AND r.reason_code=$4))
-      ORDER BY c.created_at,c.id LIMIT 30 OFFSET $5`, [status, scope, roomId ?? null, reason ?? null, (page - 1) * 30]);
+      WHERE (p.deleted_at IS NULL OR (c.status='resolved' AND EXISTS (
+        SELECT 1 FROM moderation_reviews r
+        WHERE r.entity_type='discussion' AND r.entity_id=c.entity_id AND r.decision='delete'
+      )))
+      AND ($2::uuid[] IS NULL OR p.room_id=ANY($2::uuid[]))
+      AND (
+        ($6::uuid IS NOT NULL AND c.id=$6)
+        OR ($6::uuid IS NULL AND c.status=$1
+          AND (c.report_count > 0 OR c.status='resolved' OR c.content_version=p.content_version)
+          AND ($3::uuid IS NULL OR p.room_id=$3)
+          AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM content_reports r WHERE r.case_id=c.id AND r.reason_code=$4)))
+      )
+      ORDER BY c.created_at,c.id LIMIT 30 OFFSET $5`, [status, scope, roomId ?? null, reason ?? null, caseId ? 0 : (page - 1) * 30, caseId ?? null]);
   }
   async claim(user: GatewayUser, id: string) {
     const scope = await this.scope(user);
@@ -74,6 +98,23 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
     return { claimed: true };
     });
   }
+  private async analyze(job: { title: string; content: string; policy_version: string }) {
+    const step7Url = this.config.get<string>('STEP7_MODERATION_URL', '').trim();
+    if (step7Url) {
+      const content = job.content.length > 20_000
+        ? Array.from(job.content).slice(0, 20_000).join('')
+        : job.content;
+      return analyzeWithStep7(step7Url, job.title, content, job.policy_version);
+    }
+
+    const response = await fetch(`${this.config.get('AI_SERVICE_URL', 'http://localhost:8087')}/internal/ai/moderate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': this.config.get('INTERNAL_SERVICE_TOKEN', '') },
+      body: JSON.stringify({ title: job.title, content: job.content, policyVersion: job.policy_version }), signal: AbortSignal.timeout(45000),
+    });
+    if (!response.ok) throw new Error('AI_UNAVAILABLE');
+    return response.json();
+  }
+
   private async tick() {
     if (this.busy) return;
     this.busy = true;
@@ -94,12 +135,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
           await this.db.query("UPDATE ai_moderation_jobs SET state='stale',lease_until=NULL WHERE id=$1 AND attempts=$2", [job.id, job.attempts]);
           return;
         }
-        const response = await fetch(`${this.config.get('AI_SERVICE_URL', 'http://localhost:8087')}/internal/ai/moderate`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': this.config.get('INTERNAL_SERVICE_TOKEN', '') },
-          body: JSON.stringify({ title: job.title, content: job.content, policyVersion: job.policy_version }), signal: AbortSignal.timeout(45000),
-        });
-        if (!response.ok) throw new Error('AI_UNAVAILABLE');
-        const result = await response.json();
+        const result = await this.analyze(job);
         if (!['completed','uncertain'].includes(result.status) || !['allow','review','hide'].includes(result.recommendedAction) || !Array.isArray(result.categories)) throw new Error('INVALID_RESULT');
         await this.db.transaction(async m => {
         const updated = await m.query(`UPDATE ai_moderation_jobs j SET state=CASE WHEN EXISTS (

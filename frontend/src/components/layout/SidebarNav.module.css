@@ -94,6 +94,12 @@
   text-align: left;
 }
 
+.roomButton.roomSelected {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold);
+}
+
 .roomGlyph {
   display: inline-flex;
   width: 20px;

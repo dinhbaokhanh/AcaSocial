@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+<<<<<<< HEAD
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+=======
+import { ConfigService } from '@nestjs/config';
+import { DataSource, EntityManager, In } from 'typeorm';
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
 import { Discussion } from './entities/discussion.entity';
 import { DiscussionMedia } from './entities/discussion-media.entity';
 import { Tag } from '../tags/entities/tag.entity';
@@ -37,7 +42,12 @@ import { Answer, AnswerAcceptance } from '../answers/answer.entity';
 import { ConflictException } from '@nestjs/common';
 import { AcademicReferenceService } from '../common/academic-reference.service';
 import { AiTaggingService } from '../common/ai-tagging.service';
+<<<<<<< HEAD
 import { AiSuggestionDto, SuggestTagsDto } from './dto/tag-suggestion.dto';
+=======
+import { SuggestTagsDto } from './dto/tag-suggestion.dto';
+import { enqueueDiscussionAnalysis } from '../moderation/enqueue-analysis';
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
 const guest: GatewayUser = { id: null, role: null };
 @Injectable()
 export class DiscussionsService {
@@ -49,6 +59,7 @@ export class DiscussionsService {
     private readonly rooms: RoomsService,
     private readonly academic: AcademicReferenceService,
     private readonly ai: AiTaggingService,
+    private readonly config: ConfigService,
   ) {}
 
   /**
@@ -78,6 +89,10 @@ export class DiscussionsService {
       // Vài tag sát nút tag chính; rỗng khi không có gợi ý chính.
       related: resolve(result.related),
     };
+  }
+
+  private get queuesStep7Analysis(): boolean {
+    return Boolean(this.config.get<string>('STEP7_MODERATION_URL', '').trim());
   }
 
   async create(user: GatewayUser, dto: CreateDiscussionDto) {
@@ -158,6 +173,8 @@ export class DiscussionsService {
         }),
       );
 
+      if (this.queuesStep7Analysis) await enqueueDiscussionAnalysis(m, post);
+
       await this.outbox.event(m, 'discussion.created', {
         discussionId: post.id,
         title: post.title,
@@ -202,10 +219,10 @@ export class DiscussionsService {
         { viewer: user.id ?? null },
       );
     if (status) qb.andWhere('d.status = :status', { status });
-    if (authorId)
-      qb.andWhere('d.authorId = :authorId AND d.isAnonymous = false', {
-        authorId,
-      });
+    if (authorId) {
+      qb.andWhere('d.authorId = :authorId', { authorId });
+      if (authorId !== user.id) qb.andWhere('d.isAnonymous = false');
+    }
     if (search) qb.andWhere('d.title ILIKE :search', { search: `%${search}%` });
     if (tag) {
       const slugs = tag
@@ -352,6 +369,14 @@ export class DiscussionsService {
             editedBy: user.id!,
           }),
         );
+        if (this.queuesStep7Analysis) {
+          await enqueueDiscussionAnalysis(m, {
+            id,
+            contentVersion: post.contentVersion,
+            title: post.pendingRevision.title,
+            content: post.pendingRevision.content,
+          });
+        }
         return;
       }
       if (tagIds !== undefined) {
@@ -424,6 +449,9 @@ export class DiscussionsService {
         }
       }
       await m.save(post);
+      if (contentChanged && this.queuesStep7Analysis) {
+        await enqueueDiscussionAnalysis(m, post);
+      }
       if (dto.mediaIds !== undefined) await this.attach(m, id, dto.mediaIds);
     });
     return this.findOne(id, user, false);
@@ -433,24 +461,11 @@ export class DiscussionsService {
     await this.db.transaction(async (m) => {
       const post = await lockPost(m, id);
       requireManager(post.authorId, user);
-      const full = await m.findOneOrFail(Discussion, {
-        where: { id },
-        relations: ['tags'],
-      });
-      await m.softDelete(Discussion, { id });
-      await this.outbox.event(m, 'content.deleted', {
-        entityType: 'discussion',
-        entityId: id,
-        roomId: post.roomId,
-      });
-      await this.tagCounts(
-        m,
-        full.tags.map((t) => t.id),
-        -1,
-      );
+      await this.deleteLockedPost(m, post);
     });
     return { message: 'Discussion deleted successfully' };
   }
+<<<<<<< HEAD
   async acceptAnswer(id: string, user: GatewayUser, dto: AcceptAnswerDto) {
     authenticated(user);
     await this.db.transaction(async (m) => {
@@ -490,6 +505,23 @@ export class DiscussionsService {
     });
     return this.findOne(id, user, false);
   }
+=======
+
+  async deleteLockedPost(manager: EntityManager, post: Discussion) {
+    const full = await manager.findOneOrFail(Discussion, {
+      where: { id: post.id },
+      relations: ['tags'],
+    });
+    await manager.softDelete(Discussion, { id: post.id });
+    await this.outbox.event(manager, 'content.deleted', {
+      entityType: 'discussion',
+      entityId: post.id,
+      roomId: post.roomId,
+    });
+    await this.tagCounts(manager, full.tags.map((tag) => tag.id), -1);
+  }
+
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
   async setStatus(id: string, user: GatewayUser, status: PostStatus) {
     authenticated(user);
     if (![PostStatus.OPEN, PostStatus.CLOSED].includes(status))

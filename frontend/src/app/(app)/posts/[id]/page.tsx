@@ -17,10 +17,10 @@ import { AttachmentList } from "@/components/academic/Attachments";
 import { TopicChip } from "@/components/academic/TopicChip";
 import { VotePill } from "@/components/academic/VotePill";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { MarkdownEditor } from "@/components/shared/MarkdownEditor";
 import { AuthorChip } from "@/components/academic/AuthorChip";
 import type { Discussion } from "@/types";
+import { EditPostForm } from "./EditPostForm";
 import styles from "./post-detail.module.css";
 
 /* ── Status helpers ─────────────────────────────────────── */
@@ -68,8 +68,6 @@ export default function PostDetailPage() {
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
   // reply bar state
   const [replyOpen, setReplyOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -111,8 +109,13 @@ export default function PostDetailPage() {
   if (!post)
     return <p role={error ? "alert" : "status"}>{error || "Đang tải bài viết…"}</p>;
 
+<<<<<<< HEAD
   const roomWritable = post.canInteract !== false && (!post.roomClosesAt || new Date(post.roomClosesAt).getTime() > now);
   const isQuestion = post.postType === "question";
+=======
+  const roomWritable = post.canInteract !== false;
+  const canChangeStatus = roomWritable && (user?.role === "admin" || user?.role === "moderator");
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
   const statusInfo = STATUS_META[post.status] ?? STATUS_META.open;
   const canReply = isAuthenticated && roomWritable && post.status !== "closed" && ['pending', 'approved'].includes(post.moderationStatus ?? '') && post.visibility === 'visible';
 
@@ -121,7 +124,6 @@ export default function PostDetailPage() {
 
       {post.moderationStatus === 'hidden' && <p role="status">Bài viết đã bị ẩn sau khi kiểm duyệt. Bạn có thể sửa và gửi lại.</p>}
       <article className={styles.wrap}>
-        {isAuthenticated && <ReportPost id={post.id} version={post.contentVersion ?? 1} />}
         {/* ── Header ── */}
         <header className={styles.header}>
           <div className={styles.headerMeta}>
@@ -135,6 +137,7 @@ export default function PostDetailPage() {
               <span className={styles.statusDot} aria-hidden="true" />
               {statusInfo.label}
             </span>
+            {isAuthenticated && <ReportPost key={post.id} id={post.id} version={post.contentVersion ?? 1} />}
           </div>
 
           <h1 className={styles.title}>{post.title}</h1>
@@ -214,16 +217,13 @@ export default function PostDetailPage() {
         </div>
 
         {/* ── Owner actions ── */}
-        {roomWritable && post.canManage && (
+        {roomWritable && (post.canManage || canChangeStatus) && (
           <div className={styles.formActions}>
+            {post.canManage && <>
             <Button
               variant="ghost"
               disabled={busy || post.status === "closed"}
-              onClick={() => {
-                setEditing(true);
-                setTitle(post.pendingRevision?.title ?? post.title);
-                setContent(post.pendingRevision?.content ?? post.content);
-              }}
+              onClick={() => setEditing(true)}
             >
               Sửa bài
             </Button>
@@ -242,46 +242,38 @@ export default function PostDetailPage() {
             >
               Xóa bài
             </Button>
+            </>}
+            {canChangeStatus && (
+              <Button variant="outline" disabled={busy || editing} onClick={async () => {
+                const closing = post.status !== "closed";
+                const label = closing ? "Đóng thảo luận" : "Mở lại thảo luận";
+                if (await confirm({
+                  title: label,
+                  message: closing ? "Bài viết vẫn xem được. Người dùng sẽ dừng gửi bình luận mới." : "Người dùng có thể tiếp tục bình luận khi bài viết và phòng cho phép.",
+                  confirmLabel: label,
+                })) void act(() => discussionsApi.setStatus(post.id, closing ? "closed" : "open"));
+              }}>
+                {post.status === "closed" ? "Mở lại thảo luận" : "Đóng thảo luận"}
+              </Button>
+            )}
           </div>
         )}
 
         {/* ── Edit form ── */}
         {editing && (
-          <form
-            className={styles.editForm}
-            onSubmit={(e) => {
-              e.preventDefault();
+          <EditPostForm
+            key={`${post.id}:${post.contentVersion}`}
+            post={post}
+            busy={busy}
+            onCancel={() => setEditing(false)}
+            onSave={(payload) => {
               void act(async () => {
-                if (!(await confirmLinks(title + '\n' + content))) return;
-                await discussionsApi.update(id, { title, content, expectedVersion: post.contentVersion });
+                if (!(await confirmLinks(`${payload.title}\n${payload.content}`))) return;
+                await discussionsApi.update(id, payload);
                 setEditing(false);
               });
             }}
-          >
-            <Input
-              id="edit-title"
-              label="Tiêu đề"
-              value={title}
-              minLength={10}
-              maxLength={300}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-            <MarkdownEditor
-              id="edit-content"
-              label="Nội dung"
-              value={content}
-              minLength={20}
-              maxLength={100000}
-              rows={8}
-              onChange={setContent}
-              required
-            />
-            <div className={styles.formActions} style={{ borderTop: "none", background: "none", padding: 0, justifyContent: "flex-start" }}>
-              <Button type="submit" disabled={busy}>Lưu thay đổi</Button>
-              <Button variant="ghost" type="button" onClick={() => setEditing(false)}>Hủy</Button>
-            </div>
-          </form>
+          />
         )}
 
         {/* ── Comments / Answers ── */}
@@ -307,7 +299,11 @@ export default function PostDetailPage() {
           <p className={styles.signInPrompt}>
             {!roomWritable ? "Room đã ngừng nhận nội dung mới. Các bài đăng cũ vẫn được giữ lại." : post.status === "closed"
               ? "Bài viết đã đóng."
+<<<<<<< HEAD
               : !isAuthenticated ? <a href="/login">Đăng nhập để tham gia trao đổi</a> : "Bạn có thể trao đổi sau khi post được duyệt."}
+=======
+              : !isAuthenticated ? <a href={`/login?next=${encodeURIComponent(`/posts/${encodeURIComponent(id)}`)}`}>Đăng nhập để tham gia trao đổi</a> : "Bạn có thể bình luận sau khi bài viết được duyệt."}
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
           </p>
         )}
 

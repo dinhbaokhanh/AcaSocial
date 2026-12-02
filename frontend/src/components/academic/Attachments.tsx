@@ -84,21 +84,21 @@ export function AttachmentPicker({
           <li className={styles.file} key={file.id}>
             <ReviewIcon kind="file" />
             <div>
-              <a
+              {file.scanStatus === 'clean' && /^https?:\/\//.test(file.secureUrl) ? <a
                 href={file.secureUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {file.originalName ?? file.mimeType}
-              </a>
-              <small className={styles.clean}>
-                ✓ Không phát hiện mối đe dọa
+              </a> : <span>{file.originalName ?? 'Tệp đính kèm'}</span>}
+              <small className={file.scanStatus === 'clean' ? styles.clean : styles.error}>
+                {file.scanStatus === 'clean' ? '✓ Không phát hiện mối đe dọa' : 'Chưa xác minh được tệp'}
               </small>
             </div>
             <button
               type="button"
               onClick={() => onChange(files.filter((f) => f.id !== file.id))}
-              aria-label={`Gỡ ${file.originalName}`}
+              aria-label={`Gỡ ${file.originalName ?? 'tệp đính kèm'}`}
             >
               Gỡ
             </button>

@@ -576,6 +576,32 @@
       ]
     },
     {
+      "endpoint": "/api/notifications/unread-summary",
+      "method": "GET",
+      "auth_required": true,
+      "backend": [
+        {
+          "host": [
+            "${NOTIFICATION_SERVICE_URL}"
+          ],
+          "url_pattern": "/notifications/unread-summary"
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/notifications/read-all",
+      "method": "PATCH",
+      "auth_required": true,
+      "backend": [
+        {
+          "host": [
+            "${NOTIFICATION_SERVICE_URL}"
+          ],
+          "url_pattern": "/notifications/read-all"
+        }
+      ]
+    },
+    {
       "endpoint": "/api/notifications/{id}/read",
       "method": "PATCH",
       "auth_required": true,

@@ -57,15 +57,32 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export function SidebarNav() {
+const ADMIN_LINKS = [
+  { href: '/admin/rooms', label: 'Quản lý phòng thảo luận' },
+  { href: '/admin/courses', label: 'Quản lý danh mục học thuật' },
+  { href: '/admin/users', label: 'Phân quyền người dùng' },
+] as const;
+
+export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { rooms, selectedRoom, selectRoom } = useRoom();
   const { user } = useAuth();
+  const onFeed = pathname === '/';
+  const showAdminSection = !!user && (['admin', 'moderator'].includes(user.role) || rooms.some(room => room.canManage));
 
   function isActive(item: NavItem): boolean {
     if (item.exact) return pathname === item.href;
     return pathname.startsWith(item.href);
+  }
+
+  function sectionLink(href: string) {
+    const currentPage = pathname === href;
+    const withinSection = pathname.startsWith(`${href}/`);
+    return {
+      className: currentPage || withinSection ? `${styles.link} ${styles.active}` : styles.link,
+      'aria-current': currentPage ? 'page' as const : withinSection ? 'location' as const : undefined,
+    };
   }
 
   return (
@@ -75,6 +92,7 @@ export function SidebarNav() {
           <li key={item.href}>
             <Link
               href={item.href}
+              onNavigate={onNavigate}
               className={[styles.link, isActive(item) ? styles.active : '']
                 .filter(Boolean)
                 .join(' ')}
@@ -91,6 +109,7 @@ export function SidebarNav() {
       {user && <Link className={styles.link} href="/reputation">Điểm uy tín và huy hiệu</Link>}
       {user?.role === 'admin' && <Link className={styles.link} href="/admin/gamification">Cấu hình Gamification</Link>}
 
+<<<<<<< HEAD
       {user && (['admin', 'moderator'].includes(user.role) || rooms.some(room => room.canManage)) && (
         <div className={styles.section}>
           <p className={styles.sectionLabel}>Quản trị</p>
@@ -100,13 +119,40 @@ export function SidebarNav() {
             {user?.role === 'admin' && <li><Link className={[styles.link, pathname.startsWith('/admin/users') ? styles.active : ''].filter(Boolean).join(' ')} href="/admin/users"><span className={styles.label}>Phân quyền</span></Link></li>}
           </ul>
         </div>
+=======
+      {showAdminSection && (
+        <>
+          <div className={styles.section}>
+            <p className={styles.sectionLabel}>Quản trị</p>
+            <ul role="list" className={styles.list}>
+              <li>
+                <Link href="/moderation" onNavigate={onNavigate} {...sectionLink('/moderation')}>
+                  <span className={styles.label}>Duyệt bài viết</span>
+                </Link>
+              </li>
+              {user?.role === 'admin' && ADMIN_LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <Link href={href} onNavigate={onNavigate} {...sectionLink(href)}>
+                    <span className={styles.label}>{label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className={styles.divider} />
+        </>
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
       )}
-
-      {user && (['admin', 'moderator'].includes(user.role) || rooms.some(room => room.canManage)) && <div className={styles.divider} />}
 
       <div className={styles.section}>
         <p className={styles.sectionLabel}>Phòng thảo luận</p>
+<<<<<<< HEAD
         <Link className={styles.link} href="/rooms">Tra cứu và room lưu trữ</Link>
+=======
+        <Link href="/rooms" onNavigate={onNavigate} {...sectionLink('/rooms')}>
+          Danh sách phòng thảo luận
+        </Link>
+>>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         <ul role="list" className={styles.list}>
           {rooms.filter((room) => room.status === 'active').slice(0, 8).map((room) => (
             <li key={room.id}>
@@ -115,10 +161,12 @@ export function SidebarNav() {
                 className={[
                   styles.link,
                   styles.roomButton,
-                  selectedRoom?.id === room.id ? styles.active : '',
+                  onFeed && selectedRoom?.id === room.id && styles.roomSelected,
                 ].filter(Boolean).join(' ')}
+                aria-pressed={onFeed ? selectedRoom?.id === room.id : undefined}
                 onClick={() => {
                   selectRoom(room);
+                  onNavigate?.();
                   router.push('/');
                 }}
               >
@@ -160,6 +208,7 @@ export function SidebarNav() {
           <li>
             <Link
               href="/profile"
+              onNavigate={onNavigate}
               className={[styles.link, pathname.startsWith('/profile') ? styles.active : '']
                 .filter(Boolean)
                 .join(' ')}
