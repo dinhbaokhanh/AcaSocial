@@ -17,7 +17,7 @@ export function NotificationBell() {
       title="Thông báo"
     >
       <span>Thông báo</span>
-      {unreadCount > 0 && <span className={styles.badge} aria-label={`${unreadCount} thông báo chưa đọc`}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
+      {unreadCount !== null && unreadCount > 0 && <span className={styles.badge} aria-label={`${unreadCount} thông báo chưa đọc`}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
     </button>
   );
 }

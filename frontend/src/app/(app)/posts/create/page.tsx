@@ -29,7 +29,7 @@ import { useToast } from "@/lib/toast/context";
 // --------------------------------------------------------------------------
 // Bản nháp: giữ nội dung đang soạn khi tải lại trang, đổi không gian hoặc lưu thất bại.
 // --------------------------------------------------------------------------
-const DRAFT_KEY = "acasocial:post-draft:v1";
+const DRAFT_KEY = "acasocial:post-draft:v2";
 
 interface Draft {
   roomId?: string;
@@ -41,39 +41,39 @@ interface Draft {
   majorCourseId: string;
 }
 
-function readDraft(): Partial<Draft> {
+function readDraft(key: string): Partial<Draft> {
   try {
-    return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "{}");
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? {};
   } catch {
     return {};
   }
 }
 
-function writeDraft(draft: Draft) {
+function writeDraft(key: string, draft: Draft) {
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    localStorage.setItem(key, JSON.stringify(draft));
   } catch {
     // Trình duyệt chặn storage: bỏ qua, nội dung vẫn còn trong trang.
   }
 }
 
-function clearDraft() {
+function clearDraft(key: string) {
   try {
-    localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(key);
   } catch {}
 }
 
 type FieldErrors = Partial<Record<"room" | "title" | "content" | "tags", string>>;
 
 export default function CreatePostPage() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const { rooms, selectedRoom, loading: roomsLoading, selectRoom } = useRoom();
 
   if (authLoading || roomsLoading) {
     return <LoadingState label="Đang kiểm tra đăng nhập…" />;
   }
 
-  if (!isAuthenticated) {
+  if (!user) {
     return (
       <div className={styles.container}>
         <div
@@ -104,7 +104,8 @@ export default function CreatePostPage() {
   // Đổi không gian thì dựng lại form; nội dung đang soạn được khôi phục từ bản nháp.
   return (
     <PostComposer
-      key={selectedRoom.id}
+      key={`${user.id}:${selectedRoom.id}`}
+      draftKey={`${DRAFT_KEY}:${user.id}`}
       room={selectedRoom}
       rooms={rooms}
       onSelectRoom={selectRoom}
@@ -113,10 +114,12 @@ export default function CreatePostPage() {
 }
 
 function PostComposer({
+  draftKey,
   room,
   rooms,
   onSelectRoom,
 }: {
+  draftKey: string;
   room: Room;
   rooms: Room[];
   onSelectRoom: (room: Room) => void;
@@ -125,7 +128,7 @@ function PostComposer({
   const router = useRouter();
   const toast = useToast();
 
-  const [draft] = useState(readDraft);
+  const [draft] = useState(() => readDraft(draftKey));
   const [title, setTitle] = useState(draft.title ?? "");
   const [content, setContent] = useState(draft.content ?? "");
   const [isAnonymous, setIsAnonymous] = useState(draft.isAnonymous ?? false);
@@ -163,7 +166,7 @@ function PostComposer({
 
   // Bước 4: ghi nhận dữ liệu đang soạn.
   useEffect(() => {
-    writeDraft({
+    writeDraft(draftKey, {
       roomId: room.id,
       title,
       content,
@@ -172,7 +175,7 @@ function PostComposer({
       files,
       majorCourseId,
     });
-  }, [room.id, title, content, isAnonymous, selectedTags, files, majorCourseId]);
+  }, [draftKey, room.id, title, content, isAnonymous, selectedTags, files, majorCourseId]);
 
   // Danh mục tag chuẩn; trong room môn, tag của môn đó được xếp lên đầu.
   const roomCourseId = binding?.courseId ?? null;
@@ -327,7 +330,7 @@ function PostComposer({
         isAnonymous,
         mediaIds: files.map((file) => file.id),
       });
-      clearDraft();
+      clearDraft(draftKey);
       if (created.visibility === "held")
         toast.info("Bài viết đã được gửi", "Bài viết đang chờ kiểm duyệt viên duyệt trước khi hiển thị.");
       else if (files.length)
@@ -426,6 +429,7 @@ function PostComposer({
       </header>
 
       <form className={styles.formCard} onSubmit={handleReview} noValidate>
+        {blocked && <p className={styles.errorAlert} role="status">Phòng này không cho phép bạn đăng bài. Hãy chọn phòng thảo luận khác.</p>}
         {error && (
           <div className={styles.errorAlert} role="alert">
             {error}
@@ -650,7 +654,7 @@ function PostComposer({
           >
             Hủy
           </Button>
-          <Button type="submit" variant="primary" disabled={uploading}>
+          <Button type="submit" variant="primary" disabled={uploading || blocked}>
             Xem lại bài
           </Button>
         </div>

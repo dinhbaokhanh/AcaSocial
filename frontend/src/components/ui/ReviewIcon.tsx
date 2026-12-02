@@ -1,7 +1,7 @@
 export function ReviewIcon({
   kind = "shield",
 }: {
-  kind?: "shield" | "clock" | "check" | "block" | "file" | "link" | "refresh";
+  kind?: "shield" | "clock" | "check" | "block" | "file" | "link" | "refresh" | "flag";
 }) {
   const paths = {
     shield: (
@@ -44,6 +44,7 @@ export function ReviewIcon({
         <path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5" />
       </>
     ),
+    flag: <path d="M5 21V4m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0" />,
   };
   return (
     <svg

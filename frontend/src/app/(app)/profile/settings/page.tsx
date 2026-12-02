@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
 import { Avatar } from '@/components/ui/Avatar'
 import { LoadingState } from '@/components/shared/LoadingState'
-import { ApiRequestError } from '@/lib/api/client'
+import { ApiRequestError, expireSession } from '@/lib/api/client'
+import { useRouter } from 'next/navigation'
 import type { Privacy } from '@/types'
 import styles from './settings.module.css'
 import { useToast } from '@/lib/toast/context'
@@ -22,6 +23,7 @@ export default function ProfileSettingsPage() {
     refreshUser,
   } = useAuth()
   const toast = useToast()
+  const router = useRouter()
 
   // Profile form state
   const [fullName, setFullName] = useState('')
@@ -141,6 +143,8 @@ export default function ProfileSettingsPage() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
+      expireSession()
+      router.replace('/login')
     } catch (err) {
       setPasswordError(
         err instanceof ApiRequestError

@@ -21,6 +21,12 @@
   gap: var(--space-2);
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Logo */
 .logo {
   display: inline-flex;
@@ -104,18 +110,6 @@
   pointer-events: none;
 }
 
-.searchKbd {
-  position: absolute;
-  right: 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: rgb(255 255 255 / 0.6);
-  background: rgb(255 255 255 / 0.15);
-  border-radius: var(--radius-sm);
-  padding: 1px 5px;
-  pointer-events: none;
-}
-
 /* Right actions */
 .actions {
   display: flex;
@@ -132,7 +126,8 @@
 }
 .avatarLink:hover { opacity: 0.85; }
 
-.logoutBtn {
+.logoutBtn,
+.menuButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -145,10 +140,46 @@
   cursor: pointer;
   transition: background-color var(--transition-base), color var(--transition-base);
 }
-.logoutBtn:hover {
+.logoutBtn:hover,
+.menuButton:hover {
   background-color: rgb(255 255 255 / 0.22);
   color: #fff;
 }
+
+.menuButton { display: none; }
+
+.menuDialog {
+  width: min(360px, 100%);
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: var(--space-4);
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.menuDialog::backdrop { background: rgb(0 0 0 / 0.45); }
+
+.menuHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menuHeading h2 { font-size: var(--text-base); }
+
+.mobileSearch { margin-block: var(--space-3); }
+.mobileSearch .searchBox { gap: var(--space-2); }
+.mobileSearch .searchInput {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  border-color: var(--color-outline);
+}
+.mobileSearch .searchInput:focus { border-color: var(--color-text-secondary); }
+.mobileSearch .searchInput::placeholder,
+.mobileSearch .searchIcon { color: var(--color-text-secondary); }
 
 /* Responsive */
 @media (max-width: 768px) {
@@ -158,11 +189,11 @@
     gap: var(--space-1);
   }
   .logoText { display: none; }
-  .searchKbd { display: none; }
 }
 
 @media (max-width: 640px) {
   .searchWrap { display: none; }
+  .menuButton { display: inline-flex; }
   .inner { grid-template-columns: auto auto; justify-content: space-between; }
 }
 

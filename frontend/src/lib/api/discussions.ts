@@ -6,6 +6,7 @@ import type {
   CreateDiscussionPayload,
   UpdateDiscussionPayload,
   TagSuggestionResponse,
+  PostStatus,
 } from '@/types';
 
 function buildQuery(params: DiscussionFilterParams): string {
@@ -20,9 +21,11 @@ function buildQuery(params: DiscussionFilterParams): string {
 }
 
 export const discussionsApi = {
-  list: (params: DiscussionFilterParams = {}) =>
+  list: (params: DiscussionFilterParams = {}, signal?: AbortSignal) =>
     apiGet<PaginatedResponse<Discussion>>(
       `/api/discussions${buildQuery(params)}`,
+      false,
+      signal,
     ),
 
   get: (id: string) =>
@@ -36,6 +39,9 @@ export const discussionsApi = {
 
   update: (id: string, data: UpdateDiscussionPayload) =>
     apiPatch<Discussion>(`/api/discussions/${id}`, data),
+
+  setStatus: (id: string, status: PostStatus) =>
+    apiPatch<Discussion>(`/api/discussions/${id}/status`, { status }),
 
   remove: (id: string) =>
     apiDelete<{ message: string }>(`/api/discussions/${id}`),

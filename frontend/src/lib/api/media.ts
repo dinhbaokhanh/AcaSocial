@@ -1,6 +1,4 @@
 import { apiFetch, apiGet } from "./client";
-import { API_BASE_URL } from "@/lib/constants";
-import { getAccessToken } from "./client";
 
 export interface MediaUploadResponse {
   scanStatus: 'clean' | 'unverified';
@@ -30,21 +28,12 @@ export const mediaApi = {
           : "code",
     );
 
-    const token = getAccessToken();
-    const headers: HeadersInit = {};
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    const res = await fetch(`${API_BASE_URL}/api/media/upload`, {
+    const asset = await apiFetch<MediaUploadResponse>('/api/media/upload', {
       method: "POST",
-      headers,
+      auth: true,
       body: formData,
     });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ message: "Upload failed" }));
-      throw new Error(err.message ?? "Upload failed");
-    }
-    return { ...(await res.json()), originalName: file.name };
+    return { ...asset, originalName: file.name };
   },
 
   delete: (id: string) =>
