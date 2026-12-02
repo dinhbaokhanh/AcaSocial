@@ -5,16 +5,19 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { authApi } from '@/lib/api/auth'
 import { usersApi } from '@/lib/api/users'
 import {
-  setAccessToken,
-  setRefreshToken,
+  ApiRequestError,
+  setSessionTokens,
   clearTokens,
   getAccessToken,
+  getRefreshToken,
+  onSessionExpired,
 } from '@/lib/api/client'
 import type { User, LoginRequest, RegisterRequest } from '@/types'
 
@@ -39,35 +42,47 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const operation = useRef(0)
+
+  useEffect(() => onSessionExpired(() => {
+    operation.current++
+    setUser(null)
+    setIsLoading(false)
+  }), [])
 
   // On mount, restore session from localStorage
   useEffect(() => {
+    let active = true
+    const current = operation.current
     const restoreSession = async () => {
-      const token = getAccessToken()
-      if (!token) {
-        setIsLoading(false)
-        return
-      }
-
       try {
-        setUser(await usersApi.getMe())
-      } catch {
-        clearTokens()
-        setUser(null)
+        if (!getAccessToken() && !getRefreshToken()) return
+        const me = await usersApi.getMe()
+        if (active && operation.current === current) setUser(me)
+      } catch (error) {
+        if (active && operation.current === current && error instanceof ApiRequestError && error.status === 401) {
+          clearTokens()
+        }
       } finally {
-        setIsLoading(false)
+        if (active && operation.current === current) setIsLoading(false)
       }
     }
 
     void restoreSession()
+    return () => { active = false }
   }, [])
 
   const login = useCallback(async (data: LoginRequest) => {
-    const tokens = await authApi.login(data)
-    setAccessToken(tokens.accessToken)
-    setRefreshToken(tokens.refreshToken)
-    const me = await usersApi.getMe()
-    setUser(me)
+    const current = ++operation.current
+    try {
+      const tokens = await authApi.login(data)
+      if (operation.current !== current) return
+      setSessionTokens(tokens)
+      const me = await usersApi.getMe()
+      if (operation.current === current) setUser(me)
+    } finally {
+      if (operation.current === current) setIsLoading(false)
+    }
   }, [])
 
   const register = useCallback(async (data: RegisterRequest) => {
@@ -76,18 +91,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
+    const current = ++operation.current
     try {
       await authApi.logout()
     } catch {
       // Best-effort — clear tokens regardless
+    } finally {
+      if (operation.current === current) {
+        clearTokens()
+        setUser(null)
+        setIsLoading(false)
+      }
     }
-    clearTokens()
-    setUser(null)
   }, [])
 
   const refreshUser = useCallback(async () => {
+    const current = operation.current
     const me = await usersApi.getMe()
-    setUser(me)
+    if (operation.current === current) setUser(me)
   }, [])
 
   return (

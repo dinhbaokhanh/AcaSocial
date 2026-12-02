@@ -17,6 +17,16 @@ export class ReportDto {
 export class CasesController {
   constructor(private readonly cases: CasesService) {}
   @Post('content-reports') report(@CurrentUser() user: GatewayUser, @Body() dto: ReportDto) { return this.cases.report(user, dto); }
-  @Get('moderation/cases') list(@CurrentUser() user: GatewayUser, @Query('status') status = 'open', @Query('page') page = '1', @Query('roomId') roomId?: string, @Query('reason') reason?: string) { return this.cases.list(user, status, Number(page), roomId, reason); }
+  @Get('moderation/cases')
+  list(
+    @CurrentUser() user: GatewayUser,
+    @Query('status') status = 'open',
+    @Query('page') page = '1',
+    @Query('roomId') roomId?: string,
+    @Query('reason') reason?: string,
+    @Query('caseId') caseId?: string,
+  ) {
+    return this.cases.list(user, status, Number(page), roomId, reason, caseId);
+  }
   @Post('moderation/cases/:id/claim') claim(@CurrentUser() user: GatewayUser, @Param('id', ParseUUIDPipe) id: string) { return this.cases.claim(user, id); }
 }

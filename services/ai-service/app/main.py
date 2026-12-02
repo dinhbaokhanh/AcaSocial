@@ -12,7 +12,7 @@ from sentence_transformers import SentenceTransformer
 
 from app.config import INTERNAL_SERVICE_TOKEN, MODEL_NAME
 from app.tagger import PrototypeTagger
-from app.moderation import ModerationRequest, ModerationResult, moderate
+from app.moderation import ModerationRequest, ModerationResult, Step7ModerationResult, moderate
 
 state: dict = {}
 
@@ -32,7 +32,11 @@ def require_internal_token(x_internal_token: str = Header(default="")):
         raise HTTPException(status_code=403, detail="Invalid internal service token")
 
 
-@app.post("/internal/ai/moderate", response_model=ModerationResult, dependencies=[Depends(require_internal_token)])
+@app.post(
+    "/internal/ai/moderate",
+    response_model=Step7ModerationResult | ModerationResult,
+    dependencies=[Depends(require_internal_token)],
+)
 def moderate_post(req: ModerationRequest):
     try:
         return moderate(req)

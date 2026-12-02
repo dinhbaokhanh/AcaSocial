@@ -205,15 +205,12 @@
 
 .authorName {
   color: var(--color-text-secondary);
-  text-decoration: none;
   font-weight: var(--weight-medium);
-  transition: color var(--transition-base);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 120px;
 }
-.authorName:hover { color: var(--color-primary-700); }
 
 .anonymous {
   color: var(--color-text-muted);
@@ -291,4 +288,11 @@
   .content {
     order: 0;
   }
+}
+.visibility {
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  background: var(--color-neutral-100);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
 }

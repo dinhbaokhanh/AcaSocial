@@ -1,8 +1,9 @@
-"""Provider adapter for a configured chat-completions compatible endpoint."""
+"""Moderation adapters for the configured provider."""
 import json
 import os
+import time
 import urllib.request
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -30,7 +31,78 @@ class ModerationResult(BaseModel):
     promptVersion: str = POLICY_VERSION
 
 
+Probability = Annotated[float, Field(ge=0, le=1)]
+
+
+class Step7Scores(BaseModel):
+    CLEAN: Probability
+    OFFENSIVE: Probability
+    HATE: Probability
+    SPAM: Probability
+
+
+class Step7Result(BaseModel):
+    label: Literal["CLEAN", "OFFENSIVE", "HATE", "SPAM"]
+    label_source: Literal["direct_insult_rule", "repetition_rule"] | None = None
+    model_label: Literal["CLEAN", "OFFENSIVE", "HATE", "SPAM"] | None = None
+    scores: Step7Scores
+    violation_score: Probability
+    route: Literal["low_risk", "review", "review_high"]
+    inference_ms: float = Field(ge=0, allow_inf_nan=False)
+
+
+class Step7Job(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    status: Literal["queued", "running", "done", "failed"]
+    result: Step7Result | None = None
+
+
+class Step7ModerationResult(ModerationResult):
+    step7: Step7Result
+
+
+def moderate_with_step7(req: ModerationRequest, base_url: str) -> Step7ModerationResult:
+    endpoint = base_url.rstrip("/") + "/api/v1/moderate"
+    deadline = time.monotonic() + 35
+
+    def request_job(request: urllib.request.Request) -> Step7Job:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("STEP7_TIMEOUT")
+        with urllib.request.urlopen(request, timeout=min(5, remaining)) as response:
+            return Step7Job.model_validate_json(response.read(64_000))
+
+    payload = json.dumps({"text": req.title + "\n" + req.content}).encode("utf-8")
+    submitted = request_job(urllib.request.Request(
+        endpoint, data=payload, headers={"Content-Type": "application/json"},
+    ))
+    if submitted.status != "queued":
+        raise RuntimeError("STEP7_INVALID_SUBMISSION")
+
+    poll = urllib.request.Request(f"{endpoint}/{submitted.id}")
+    while True:
+        job = request_job(poll)
+        if job.id != submitted.id or job.status == "failed":
+            raise RuntimeError("STEP7_JOB_FAILED")
+        if job.status == "done":
+            if job.result is None:
+                raise RuntimeError("STEP7_MISSING_RESULT")
+            needs_review = job.result.route != "low_risk"
+            return Step7ModerationResult(
+                status="uncertain" if needs_review else "completed",
+                recommendedAction="review" if needs_review else "allow",
+                categories=[],
+                modelVersion="step7-llama-sft",
+                step7=job.result,
+            )
+        time.sleep(0.2)
+
+
 def moderate(req: ModerationRequest) -> ModerationResult:
+    step7_url = os.getenv("STEP7_MODERATION_URL", "").strip()
+    if step7_url:
+        return moderate_with_step7(req, step7_url)
+
     endpoint = os.getenv("LLM_CHAT_URL", "")
     model = os.getenv("LLM_MODEL", "")
     if not endpoint or not model:

@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -24,6 +25,17 @@ export class NotificationsController {
   @Get()
   list(@CurrentUserId() userId: string, @Query() query: ListNotificationsDto) {
     return this.service.listForUser(userId, query.limit);
+  }
+
+  @Get("unread-summary")
+  unreadSummary(@CurrentUserId() userId: string) {
+    return this.service.unreadSummary(userId);
+  }
+
+  @Patch("read-all")
+  @HttpCode(204)
+  markAllRead(@CurrentUserId() userId: string) {
+    return this.service.markAllRead(userId);
   }
 
   @Patch(":id/read")

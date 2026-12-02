@@ -25,7 +25,11 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login({ identifier, password });
-      router.push(ROUTES.HOME);
+      const requested = new URLSearchParams(window.location.search).get('next');
+      const destination = requested?.startsWith('/') ? URL.parse(requested, window.location.origin) : null;
+      router.replace(destination?.origin === window.location.origin && !destination.pathname.startsWith('//')
+        ? destination.pathname + destination.search + destination.hash
+        : ROUTES.HOME);
     } catch (err) {
       if (err instanceof ApiRequestError) {
         setError(err.message);
