@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '@/lib/constants';
-import type { ApiError } from '@/types';
+import type { ApiError, AuthTokens } from '@/types';
 
 const ERROR_MESSAGES: Record<string, string> = {
   'Content changed; reload before editing': 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trước khi sửa.',
@@ -61,8 +61,24 @@ export class ApiRequestError extends Error {
 // Token management (in-memory + localStorage mirror for client components)
 // --------------------------------------------------------------------------
 let _accessToken: string | null = null;
+let sessionVersion = 0;
+const sessionExpiredListeners = new Set<() => void>();
 
-export function setAccessToken(token: string | null): void {
+export function getSessionVersion(): number {
+  return sessionVersion;
+}
+
+export function onSessionExpired(listener: () => void): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => { sessionExpiredListeners.delete(listener); };
+}
+
+export function expireSession() {
+  clearTokens();
+  sessionExpiredListeners.forEach((listener) => listener());
+}
+
+function setAccessToken(token: string | null): void {
   _accessToken = token;
   if (typeof window !== 'undefined') {
     if (token) localStorage.setItem('sn_access_token', token);
@@ -78,7 +94,7 @@ export function getAccessToken(): string | null {
   return _accessToken;
 }
 
-export function setRefreshToken(token: string | null): void {
+function setRefreshToken(token: string | null): void {
   if (typeof window !== 'undefined') {
     if (token) localStorage.setItem('sn_refresh_token', token);
     else localStorage.removeItem('sn_refresh_token');
@@ -93,35 +109,66 @@ export function getRefreshToken(): string | null {
 }
 
 export function clearTokens(): void {
+  sessionVersion++;
   setAccessToken(null);
   setRefreshToken(null);
+}
+
+export function setSessionTokens(tokens: AuthTokens): void {
+  sessionVersion++;
+  setAccessToken(tokens.accessToken);
+  setRefreshToken(tokens.refreshToken);
 }
 
 // --------------------------------------------------------------------------
 // Refresh token flow — called automatically on 401
 // --------------------------------------------------------------------------
-let _isRefreshing = false;
-let _pendingQueue: Array<(token: string | null) => void> = [];
+let refresh: { version: number; promise: Promise<string | null> } | undefined;
 
-async function refreshAccessToken(): Promise<string | null> {
+async function requestRefresh(version: number): Promise<string | null> {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken) {
+    expireSession();
+    return null;
+  }
 
   const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
+    signal: AbortSignal.timeout(10000),
   });
 
-  if (!res.ok) {
-    clearTokens();
+  if (version !== sessionVersion || getRefreshToken() !== refreshToken) return null;
+  if (res.status === 401 || res.status === 403) {
+    expireSession();
     return null;
   }
+  if (!res.ok) throw await responseError(res);
 
-  const data = (await res.json()) as { accessToken: string; refreshToken: string };
+  const data = (await res.json()) as AuthTokens;
+  if (version !== sessionVersion || getRefreshToken() !== refreshToken) return null;
   setAccessToken(data.accessToken);
   setRefreshToken(data.refreshToken);
   return data.accessToken;
+}
+
+function refreshAccessToken(version: number): Promise<string | null> {
+  if (refresh?.version === version) return refresh.promise;
+  const promise = requestRefresh(version).finally(() => {
+    if (refresh?.promise === promise) refresh = undefined;
+  });
+  refresh = { version, promise };
+  return promise;
+}
+
+async function responseError(response: Response): Promise<ApiRequestError> {
+  const body = await response.json().catch(() => null) as Partial<ApiError> | null;
+  return new ApiRequestError(response.status, {
+    ...body,
+    statusCode: body?.statusCode ?? response.status,
+    message: body?.message ?? (response.statusText || `HTTP ${response.status}`),
+  });
 }
 
 // --------------------------------------------------------------------------
@@ -129,62 +176,32 @@ async function refreshAccessToken(): Promise<string | null> {
 // --------------------------------------------------------------------------
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { auth?: boolean; isRetry?: boolean } = {},
+  options: RequestInit & { auth?: boolean; session?: boolean } = {},
 ): Promise<T> {
-  const { auth = false, isRetry = false, ...fetchOptions } = options;
+  const { auth = false, session = true, ...fetchOptions } = options;
+  const version = sessionVersion;
+  const token = session ? getAccessToken() : null;
 
   const headers = new Headers(fetchOptions.headers as HeadersInit);
-  headers.set('Content-Type', 'application/json');
-
-  if (auth || getAccessToken()) {
-    const token = getAccessToken();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (!headers.has('Content-Type') && !(fetchOptions.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
   }
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const send = () => fetch(`${API_BASE_URL}${path}`, { ...fetchOptions, headers });
+  let response = await send();
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...fetchOptions,
-    headers,
-  });
-
-  // Auto-refresh on 401
-  if (response.status === 401 && !isRetry) {
-    if (_isRefreshing) {
-      // Queue concurrent requests
-      return new Promise<T>((resolve, reject) => {
-        _pendingQueue.push((newToken) => {
-          if (!newToken) {
-            reject(new ApiRequestError(401, { statusCode: 401, message: 'Vui lòng đăng nhập để tiếp tục.' }));
-          } else {
-            apiFetch<T>(path, { ...options, isRetry: true }).then(resolve).catch(reject);
-          }
-        });
-      });
-    }
-
-    _isRefreshing = true;
-    const newToken = await refreshAccessToken();
-    _isRefreshing = false;
-
-    const queue = _pendingQueue;
-    _pendingQueue = [];
-    queue.forEach((cb) => cb(newToken));
-
-    if (!newToken) {
+  if (response.status === 401 && session && version === sessionVersion && (token || (auth && getRefreshToken()))) {
+    fetchOptions.signal?.throwIfAborted();
+    const currentToken = getAccessToken();
+    const newToken = currentToken && currentToken !== token ? currentToken : await refreshAccessToken(version);
+    if (!newToken || version !== sessionVersion) {
       throw new ApiRequestError(401, { statusCode: 401, message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' });
     }
-
-    return apiFetch<T>(path, { ...options, isRetry: true });
+    headers.set('Authorization', `Bearer ${newToken}`);
+    response = await send();
   }
 
-  if (!response.ok) {
-    let body: ApiError;
-    try {
-      body = await response.json();
-    } catch {
-      body = { statusCode: response.status, message: response.statusText };
-    }
-    throw new ApiRequestError(response.status, body);
-  }
+  if (!response.ok) throw await responseError(response);
 
   // Handle 204 No Content
   if (response.status === 204) return undefined as T;
@@ -197,8 +214,8 @@ export async function apiFetch<T>(
 // --------------------------------------------------------------------------
 // Convenience helpers
 // --------------------------------------------------------------------------
-export const apiGet = <T>(path: string, auth = false) =>
-  apiFetch<T>(path, { method: 'GET', auth });
+export const apiGet = <T>(path: string, auth = false, signal?: AbortSignal) =>
+  apiFetch<T>(path, { method: 'GET', auth, signal });
 
 export const apiPost = <T>(path: string, body: unknown, auth = false) =>
   apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body), auth });

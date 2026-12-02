@@ -62,6 +62,11 @@ export class NatsPublisher implements OnModuleInit, OnModuleDestroy {
     await this.connection?.drain();
   }
 
+  async checkConnection() {
+    if (!this.connection || this.connection.isClosed() || this.connection.isDraining()) throw new Error('NATS is unavailable');
+    await this.connection.flush();
+  }
+
   /**
    * Publish một domain event lên NATS JetStream.
    * Chờ JetStream ACK; lỗi được trả về để outbox lên lịch gửi lại.

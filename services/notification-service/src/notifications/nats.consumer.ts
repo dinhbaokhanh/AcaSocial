@@ -16,6 +16,7 @@ const MAX_DELIVERIES = 10
 export class NatsConsumer implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(NatsConsumer.name)
   private connection?: Awaited<ReturnType<typeof connect>>
+  private consuming = false
 
   constructor(
     private readonly config: ConfigService,
@@ -57,8 +58,16 @@ export class NatsConsumer implements OnModuleInit, OnModuleDestroy {
     const subscription = await this.connection
       .jetstream()
       .subscribe(subject, options)
-    void this.consume(subscription)
+    this.consuming = true
+    void this.consume(subscription).catch((error: unknown) => {
+      this.logger.error(`NATS subscription stopped: ${String(error)}`)
+    }).finally(() => { this.consuming = false })
     this.logger.log(`Consuming ${stream} events from ${url} on ${subject}`)
+  }
+
+  async checkConnection() {
+    if (!this.consuming || !this.connection || this.connection.isClosed() || this.connection.isDraining()) throw new Error('NATS consumer is unavailable')
+    await this.connection.flush()
   }
 
   private async consume(subscription: AsyncIterable<JsMsg>) {
@@ -75,8 +84,8 @@ export class NatsConsumer implements OnModuleInit, OnModuleDestroy {
         if (message.subject !== `ac.social.${event.eventType}`) {
           throw new InvalidDomainEventError('Event type does not match subject')
         }
-        const notification = await this.service.processEvent(event)
-        if (notification) this.service.publish(notification)
+        const notifications = await this.service.processEvent(event)
+        for (const notification of notifications) this.service.publish(notification)
         message.ack()
       } catch (error) {
         const deliveries = message.info.deliveryCount

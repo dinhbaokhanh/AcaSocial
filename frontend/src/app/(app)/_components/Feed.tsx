@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { discussionsApi } from '@/lib/api/discussions'
 import { useAuth } from '@/lib/auth/context'
@@ -34,52 +34,49 @@ export function Feed({ fixedTag, description }: FeedProps) {
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
   const { rooms, selectedRoom, loading: roomsLoading, selectRoom } = useRoom()
 
-  const [data, setData] = useState<PaginatedResponse<Discussion> | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState<{
+    key: string
+    data?: PaginatedResponse<Discussion>
+    error?: string
+  } | null>(null)
 
   // Read filter state from URL
   const search = searchParams.get('search') ?? ''
   const tag = fixedTag ?? searchParams.get('tag') ?? ''
   const sort = (searchParams.get('sort') ?? 'newest') as SortBy
   const status = (searchParams.get('status') ?? '') as PostStatus | ''
-  const page = Number(searchParams.get('page') ?? '1')
+  const requestedPage = Number(searchParams.get('page') ?? '1')
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
+  const roomId = selectedRoom?.id
+  const requestKey = JSON.stringify([roomId, user?.id, search, tag, sort, status, page, retry])
+  const current = result?.key === requestKey ? result : null
+  const data = current?.data
+  const error = current?.error
+  const loading = !current
 
-  const fetchData = useCallback(async () => {
-    if (!selectedRoom) return
-    setLoading(true)
-    setError(null)
-    try {
-      const result = await discussionsApi.list({
-        roomId: selectedRoom.id,
-        search: search || undefined,
-        tag: tag || undefined,
-        sort,
-        status: status || undefined,
-        page,
-        limit: DEFAULT_PAGE_SIZE,
-      })
-      setData(result)
-    } catch {
-      setError('Không thể tải bài viết. Vui lòng thử lại.')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, tag, sort, status, page, selectedRoom])
-
-  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    if (!selectedRoom) {
-      setData(null)
-      setLoading(false)
-      return
-    }
-    void fetchData()
-  }, [fetchData, selectedRoom])
-  /* eslint-enable react-hooks/set-state-in-effect */
+    if (!roomId) return
+    const controller = new AbortController()
+    const { signal } = controller
+    void discussionsApi.list({
+      roomId,
+      search: search || undefined,
+      tag: tag || undefined,
+      sort,
+      status: status || undefined,
+      page,
+      limit: DEFAULT_PAGE_SIZE,
+    }, signal).then((data) => {
+      if (!signal.aborted) setResult({ key: requestKey, data })
+    }).catch(() => {
+      if (!signal.aborted) setResult({ key: requestKey, error: 'Không thể tải bài viết. Vui lòng thử lại.' })
+    })
+    return () => controller.abort()
+  }, [page, requestKey, roomId, search, sort, status, tag])
 
   if (roomsLoading) return <LoadingState variant="feed" count={6} />
   if (!selectedRoom) return <RoomChooser />
@@ -88,7 +85,7 @@ export function Feed({ fixedTag, description }: FeedProps) {
     const params = new URLSearchParams(searchParams.toString())
     if (value) params.set(key, value)
     else params.delete(key)
-    params.delete('page') // Reset to page 1 on filter change
+    if (key !== 'page') params.delete('page')
     router.push(`${pathname}?${params.toString()}`)
   }
 
@@ -139,10 +136,13 @@ export function Feed({ fixedTag, description }: FeedProps) {
           <h1 className={styles.pageTitle}>{headerTitle}</h1>
           {description && <p className={styles.pageDesc}>{description}</p>}
         </div>
-        {isAuthenticated && (
+        {isAuthenticated && selectedRoom.effectivePostPermission !== 'blocked' && (
           <Button size="sm" onClick={() => router.push(ROUTES.POST_CREATE)}>
             {ctaLabel}
           </Button>
+        )}
+        {isAuthenticated && selectedRoom.effectivePostPermission === 'blocked' && (
+          <p className={styles.pageDesc}>Bạn có thể đọc bài trong phòng này. Hãy chọn phòng khác để đăng bài.</p>
         )}
       </div>
 
@@ -160,7 +160,10 @@ export function Feed({ fixedTag, description }: FeedProps) {
             value={selectedRoom.id}
             onChange={(event) => {
               const room = rooms.find((item) => item.id === event.target.value)
-              if (room) selectRoom(room)
+              if (room && room.id !== selectedRoom.id) {
+                selectRoom(room)
+                if (page !== 1) updateParam('page', '')
+              }
             }}
             aria-label="Phòng đang xem"
           />
@@ -218,7 +221,7 @@ export function Feed({ fixedTag, description }: FeedProps) {
       {/* Content */}
       {loading && <LoadingState variant="feed" count={8} />}
 
-      {!loading && error && <ErrorState message={error} onRetry={fetchData} />}
+      {!loading && error && <ErrorState message={error} onRetry={() => setRetry((value) => value + 1)} />}
 
       {!loading && !error && data && data.data.length === 0 && (
         <EmptyState

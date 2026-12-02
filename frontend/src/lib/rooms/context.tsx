@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -27,17 +28,20 @@ interface RoomContextValue {
 const RoomContext = createContext<RoomContextValue | null>(null);
 
 export function RoomProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const latestRequest = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const loadRooms = useCallback(async (signal?: AbortSignal) => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
       const result = await roomsApi.list();
+      if (signal?.aborted || request !== latestRequest.current) return;
       setRooms(result);
       const selectedId = localStorage.getItem(STORAGE_KEY);
       const selected = result.find(
@@ -46,13 +50,22 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setSelectedRoom(selected ?? null);
       if (selectedId && !selected) localStorage.removeItem(STORAGE_KEY);
     } catch {
-      setError('Không tải được danh sách phòng thảo luận.');
+      if (!signal?.aborted && request === latestRequest.current) setError('Không tải được danh sách phòng thảo luận.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted && request === latestRequest.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh, user?.id, user?.role]);
+  useEffect(() => {
+    if (authLoading) return;
+    const controller = new AbortController();
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) void loadRooms(controller.signal);
+    });
+    return () => controller.abort();
+  }, [authLoading, loadRooms, user?.id, user?.role]);
+
+  const refresh = useCallback(() => loadRooms(), [loadRooms]);
 
   const selectRoom = useCallback((room: Room) => {
     localStorage.setItem(STORAGE_KEY, room.id);
