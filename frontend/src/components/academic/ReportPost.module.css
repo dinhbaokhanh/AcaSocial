@@ -1,0 +1,67 @@
+.report {
+  margin-inline-start: auto;
+}
+
+.trigger {
+  min-height: 36px;
+}
+
+.trigger:hover {
+  border-color: var(--color-destructive-200);
+  background: var(--color-destructive-50);
+  color: var(--color-destructive-800);
+}
+
+.trigger svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dialog {
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: var(--space-3);
+  overflow-y: auto;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background: rgb(26 25 23 / 0.44);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--text-xl);
+}
+
+.error {
+  color: var(--color-destructive-800);
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+@media (max-width: 640px) {
+  .trigger {
+    min-height: 44px;
+  }
+
+  .dialog {
+    padding: var(--space-2);
+  }
+}
