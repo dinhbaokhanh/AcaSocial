@@ -25,17 +25,6 @@ import { ReviewIcon } from "@/components/ui/ReviewIcon";
 import { AttachmentList } from "@/components/academic/Attachments";
 import styles from "./moderation.module.css";
 
-<<<<<<< HEAD
-const statuses = [
-  { key: "pending", label: "Chờ kiểm duyệt", icon: "clock" },
-  { key: "approved", label: "Đã duyệt", icon: "check" },
-  { key: "hidden", label: "Chưa chấp nhận / Ẩn", icon: "block" },
-] as const;
-const decisionLabels = {
-  allow: "Đã duyệt",
-  hold: "Yêu cầu chỉnh sửa",
-  hide: "Từ chối / Ẩn",
-=======
 const statuses = {
   pending: { label: "Chờ duyệt", icon: "clock" },
   approved: { label: "Đã duyệt", icon: "check" },
@@ -71,7 +60,6 @@ const aiLabels = {
 const aiRuleReasons = {
   direct_insult_rule: "Phát hiện cụm từ xúc phạm trực tiếp.",
   repetition_rule: "Một cụm từ lặp lại gần như toàn bộ nội dung.",
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
 };
 const date = (value: string) => new Date(value).toLocaleString("vi-VN");
 const queueDate = new Intl.DateTimeFormat("vi-VN", {
@@ -334,9 +322,9 @@ function ModerationWorkspace() {
     return (
       <div className={styles.empty}>
         <ReviewIcon />
-        <h1>Kiểm duyệt nội dung</h1>
+        <h1>Duyệt bài viết</h1>
         <p>
-          Bạn cần quyền quản lý room hoặc quyền kiểm duyệt để sử dụng trang này.
+          Chỉ kiểm duyệt viên và quản trị viên được duyệt bài viết.
         </p>
       </div>
     );
@@ -344,23 +332,13 @@ function ModerationWorkspace() {
     <section className={[styles.page, selected && styles.detailPage].filter(Boolean).join(" ")}>
       <header className={styles.header}>
         <div>
-          <span className={styles.eyebrow}>
-            <ReviewIcon /> Không gian quản lý
-          </span>
-          <h1>Kiểm duyệt nội dung</h1>
+          <h1>Duyệt bài viết</h1>
           <p className={styles.muted}>
-            Xem xét post, kiểm tra tệp và giữ các cuộc trao đổi hữu ích.
+            Xem xét bài viết, kiểm tra tệp và giữ các cuộc trao đổi hữu ích.
           </p>
         </div>
         <div className={styles.actions}>
-<<<<<<< HEAD
-          <Link href="/moderation/cases">Hồ sơ báo cáo và phân tích AI</Link>
-          <Link href="/moderation/rooms">
-            <Button variant="outline">Cấu hình room</Button>
-          </Link>
-=======
           <Link href="/moderation/rooms" className={styles.headerLink}>Cấu hình phòng thảo luận</Link>
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
           <Button
             variant="ghost"
             disabled={busy || loading}
@@ -392,7 +370,7 @@ function ModerationWorkspace() {
       </div>
       <div className={styles.filters}>
         <label>
-          Tìm post hoặc mã tác giả
+          Tìm bài viết hoặc mã tác giả
           <input
             type="search"
             value={search}
@@ -408,7 +386,7 @@ function ModerationWorkspace() {
             disabled={busy}
             onChange={(e) => updateQueueUrl({ roomId: e.target.value, page: null, post: null })}
           >
-            <option value="">Tất cả room được quản lý</option>
+            <option value="">Tất cả phòng thảo luận được quản lý</option>
             {rooms
               .filter((r) => r.canManage)
               .map((r) => (
@@ -424,98 +402,6 @@ function ModerationWorkspace() {
           {notice}
         </div>
       )}
-<<<<<<< HEAD
-      <div
-        className={styles.workspace}
-        data-selected={!!item}
-        aria-busy={loading}
-      >
-        <div className={styles.queue}>
-          <div className={styles.queueHead}>
-            <strong>{statuses.find((s) => s.key === status)?.label}</strong>
-            <span>{queue?.meta.totalItems ?? 0} post</span>
-          </div>
-          {loading ? (
-            <div className={styles.empty} role="status">
-              <ReviewIcon kind="clock" />
-              <p>Đang tải hàng chờ…</p>
-            </div>
-          ) : !queue?.data.length ? (
-            <div className={styles.empty}>
-              <ReviewIcon kind="check" />
-              <h2>Không có post</h2>
-              <p className={styles.muted}>
-                Không có nội dung phù hợp với bộ lọc hiện tại.
-              </p>
-            </div>
-          ) : (
-            <div className={styles.cards}>
-              {queue.data.map((post) => (
-                <button
-                  key={post.id}
-                  disabled={busy}
-                  className={styles.card}
-                  aria-pressed={selected === post.id}
-                  onClick={() => setSelected(post.id)}
-                >
-                  <div className={styles.row}>
-                    <Avatar
-                      alt={name(post)}
-                      src={post.author?.avatarUrl}
-                      size="sm"
-                    />
-                    <div>
-                      <strong>{name(post)}</strong>
-                      <small>{date(post.createdAt)}</small>
-                    </div>
-                  </div>
-                  <h3>{post.title}</h3>
-                  <p className={styles.excerpt}>{post.content}</p>
-                  <div className={styles.tags}>
-                    <span className={styles.badge}>{post.roomName}</span>
-                    {post.media.length > 0 && (
-                      <span className={styles.badge}>
-                        <ReviewIcon kind="file" /> {post.media.length}
-                      </span>
-                    )}
-                    <span
-                      className={`${styles.badge} ${post.visibility === "held" ? styles.warning : ""}`}
-                    >
-                      {post.isRevision
-                        ? "Bản sửa"
-                        : post.visibility === "held"
-                          ? "Chờ xuất bản"
-                          : post.visibility === "visible"
-                            ? "Đang hiển thị"
-                            : "Đã ẩn"}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-          <div className={styles.pagination}>
-            <Button
-              variant="ghost"
-              disabled={page <= 1 || loading || busy}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              ← Trước
-            </Button>
-            <span>
-              {page} / {Math.max(1, queue?.meta.totalPages ?? 1)}
-            </span>
-            <Button
-              variant="ghost"
-              disabled={
-                page >= (queue?.meta.totalPages ?? 1) || loading || busy
-              }
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Sau →
-            </Button>
-          </div>
-=======
       {deleteFailures.length > 0 && (
         <div className={styles.alert} role="alert">
           <strong>Chưa xóa được {deleteFailures.length} bài viết</strong>
@@ -524,7 +410,6 @@ function ModerationWorkspace() {
               <li key={id}><strong>{title}</strong> · {message}</li>
             ))}
           </ul>
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         </div>
       )}
       <div className={styles.workspace} aria-busy={loading}>
@@ -563,16 +448,6 @@ function ModerationWorkspace() {
             <Button type="button" variant="outline" onClick={backToQueue}>Quay lại danh sách duyệt</Button>
           </section>
         ) : (
-<<<<<<< HEAD
-          <div className={`${styles.detail} ${styles.empty}`}>
-            <ReviewIcon />
-            <h2>Chọn một post để xem xét</h2>
-            <p className={styles.muted}>
-              Nội dung, liên kết, file đính kèm và lịch sử xử lý sẽ hiển thị tại
-              đây.
-            </p>
-          </div>
-=======
           <section
             id="moderation-list"
             tabIndex={-1}
@@ -670,7 +545,6 @@ function ModerationWorkspace() {
               </Button>
             </div>
           </section>
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         )}
       </div>
     </section>
@@ -829,17 +703,8 @@ function ReviewDetail({
         </div>
         <div className={styles.tags}>
           <span className={styles.badge}>{item.roomName}</span>
-<<<<<<< HEAD
-          <span className={`${styles.badge} ${styles.warning}`}>
-            {item.isRevision
-              ? "Kiểm tra bản sửa"
-              : item.visibility === "held"
-                ? "Chờ xuất bản"
-                : "Kiểm duyệt post"}
-=======
           <span className={styles.badge} data-moderation-status={item.moderationStatus}>
             {statuses[item.moderationStatus].label}
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
           </span>
           {item.isRevision && <span className={styles.badge}>Bản chỉnh sửa</span>}
         </div>
@@ -880,12 +745,12 @@ function ReviewDetail({
           <p className={styles.row}>
             <ReviewIcon kind="file" />{" "}
             {checking
-              ? "Đang kiểm tra kết quả quét file…"
+              ? "Đang kiểm tra kết quả quét tệp…"
               : filesSafe
                 ? item.media.length
-                  ? `${item.media.length} file: không phát hiện mối đe dọa`
-                  : "Không có file đính kèm"
-                : "Có file chưa được xác minh. Chưa thể duyệt post."}
+                  ? `${item.media.length} tệp: không phát hiện mối đe dọa`
+                  : "Không có tệp đính kèm"
+                : "Có tệp chưa được xác minh. Chưa thể duyệt bài viết."}
           </p>
           {!checking && !filesSafe && (
             <Button
@@ -940,7 +805,7 @@ function ReviewDetail({
               disabled={busy}
               onClick={() => decide("hide")}
             >
-              {item.moderationStatus === "approved" ? "Ẩn post" : "Từ chối"}
+              {item.moderationStatus === "approved" ? "Ẩn bài viết" : "Từ chối"}
             </Button>
             {item.moderationStatus === "pending" && (
               <>
@@ -955,7 +820,7 @@ function ReviewDetail({
                   disabled={busy || checking || !filesSafe}
                   onClick={() => decide("allow")}
                 >
-                  <ReviewIcon kind="check" /> Duyệt post
+                  <ReviewIcon kind="check" /> Duyệt
                 </Button>
               </>
             )}
@@ -979,7 +844,7 @@ function ReviewDetail({
             ))}
           </ol>
         ) : (
-          <p className={styles.muted}>Post chưa có quyết định kiểm duyệt.</p>
+          <p className={styles.muted}>Bài viết chưa có quyết định duyệt.</p>
         )}
       </details>
     </article>

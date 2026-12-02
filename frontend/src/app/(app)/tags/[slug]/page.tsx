@@ -13,11 +13,11 @@ export default function TagDetailPage({ params }: TagDetailPageProps) {
   const decodedSlug = decodeURIComponent(slug);
 
   return (
-    <Suspense fallback={<LoadingState label="Đang tải bài đăng theo thẻ…" />}>
+    <Suspense fallback={<LoadingState label="Đang tải bài viết theo tag…" />}>
       <Feed
         fixedTag={decodedSlug}
-        title={`Posts tagged #${decodedSlug}`}
-        description={`Explore questions, answers, and discussions categorized under #${decodedSlug}.`}
+        title={`Bài viết gắn tag #${decodedSlug}`}
+        description={`Các bài viết được gắn tag #${decodedSlug}.`}
       />
     </Suspense>
   );

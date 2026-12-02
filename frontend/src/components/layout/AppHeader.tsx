@@ -73,53 +73,6 @@ export function AppHeader() {
   return (
     <header className={styles.header} role="banner">
       <div className={styles.inner}>
-<<<<<<< HEAD
-        {/* Logo */}
-        <Link
-          href={ROUTES.HOME}
-          className={styles.logo}
-          aria-label={`${SITE_NAME} home`}
-        >
-          <span className={styles.logoMark} aria-hidden="true">
-            AS
-          </span>
-          <span className={styles.logoText}>{SITE_NAME}</span>
-        </Link>
-
-        {/* Search — center */}
-        <div className={styles.searchWrap}>
-          <label htmlFor="global-search" className="sr-only">
-            Tìm bài đăng
-          </label>
-          <div className={styles.searchBox}>
-            <span className={styles.searchIcon} aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
-                <path
-                  d="M6.5 1a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM0 6.5a6.5 6.5 0 1112.07 3.364l2.533 2.534a.5.5 0 11-.707.707L11.363 9.57A6.5 6.5 0 010 6.5z"
-                  fill="currentColor"
-                  fillRule="evenodd"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </span>
-            <input
-              id="global-search"
-              type="search"
-              className={styles.searchInput}
-              placeholder="Tìm bài đăng theo tiêu đề…"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                  router.push(
-                    `/?search=${encodeURIComponent(e.currentTarget.value.trim())}`
-                  )
-                }
-              }}
-            />
-            <kbd className={styles.searchKbd} aria-hidden="true">
-              /
-            </kbd>
-          </div>
-=======
         <div className={styles.brand}>
           <button
             type="button"
@@ -141,7 +94,6 @@ export function AppHeader() {
             <span className={styles.logoMark} aria-hidden="true">AS</span>
             <span className={styles.logoText}>{SITE_NAME}</span>
           </Link>
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         </div>
         <HeaderSearch onSearch={search} />
 

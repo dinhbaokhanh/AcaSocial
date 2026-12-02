@@ -27,27 +27,8 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
-    href: '/questions',
-    label: 'Câu hỏi',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-        <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M9 13v-1m0-2.5c0-1.5 2-1.5 2-3a2 2 0 00-4 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
-    href: '/discussions',
-    label: 'Thảo luận',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-        <path d="M2 3h14a1 1 0 011 1v8a1 1 0 01-1 1H5l-3 2V4a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
-  {
     href: '/tags',
-    label: 'Thẻ chủ đề',
+    label: 'Danh mục tag',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
         <path d="M2 2h7l7 7-7 7-7-7V2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -106,20 +87,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       </ul>
 
       <div className={styles.divider} />
-      {user && <Link className={styles.link} href="/reputation">Điểm uy tín và huy hiệu</Link>}
-      {user?.role === 'admin' && <Link className={styles.link} href="/admin/gamification">Cấu hình Gamification</Link>}
 
-<<<<<<< HEAD
-      {user && (['admin', 'moderator'].includes(user.role) || rooms.some(room => room.canManage)) && (
-        <div className={styles.section}>
-          <p className={styles.sectionLabel}>Quản trị</p>
-          <ul role="list" className={styles.list}>
-            <li><Link className={[styles.link, pathname.startsWith('/moderation') ? styles.active : ''].filter(Boolean).join(' ')} href="/moderation"><span className={styles.label}>Duyệt bài đăng</span></Link></li>
-            {user.role === 'admin' && <><li><Link className={styles.link} href="/admin/rooms"><span className={styles.label}>Quản lý room</span></Link></li><li><Link className={styles.link} href="/admin/courses"><span className={styles.label}>Quản lý môn học</span></Link></li></>}
-            {user?.role === 'admin' && <li><Link className={[styles.link, pathname.startsWith('/admin/users') ? styles.active : ''].filter(Boolean).join(' ')} href="/admin/users"><span className={styles.label}>Phân quyền</span></Link></li>}
-          </ul>
-        </div>
-=======
       {showAdminSection && (
         <>
           <div className={styles.section}>
@@ -141,18 +109,13 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           </div>
           <div className={styles.divider} />
         </>
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
       )}
 
       <div className={styles.section}>
         <p className={styles.sectionLabel}>Phòng thảo luận</p>
-<<<<<<< HEAD
-        <Link className={styles.link} href="/rooms">Tra cứu và room lưu trữ</Link>
-=======
         <Link href="/rooms" onNavigate={onNavigate} {...sectionLink('/rooms')}>
           Danh sách phòng thảo luận
         </Link>
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         <ul role="list" className={styles.list}>
           {rooms.filter((room) => room.status === 'active').slice(0, 8).map((room) => (
             <li key={room.id}>

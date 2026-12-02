@@ -21,11 +21,11 @@ export function AttachmentPicker({
   const [failed, setFailed] = useState<FailedFile[]>([]);
   async function upload(selected: File[], remaining: FailedFile[] = failed) {
     if (files.length + remaining.length + selected.length > 10) {
-      setError("Chỉ được đính kèm tối đa 10 file.");
+      setError("Chỉ được đính kèm tối đa 10 tệp.");
       return;
     }
     if (selected.some((f) => f.size > 10 * 1024 * 1024)) {
-      setError("File vượt quá 10 MB.");
+      setError("Tệp vượt quá 10 MB.");
       return;
     }
     setBusy(true);
@@ -41,7 +41,7 @@ export function AttachmentPicker({
       } catch (e) {
         failures.push({
           file,
-          error: e instanceof Error ? e.message : "Không thể kiểm tra file",
+          error: e instanceof Error ? e.message : "Không thể kiểm tra tệp",
         });
       }
     }
@@ -54,15 +54,15 @@ export function AttachmentPicker({
   return (
     <fieldset className={styles.picker} disabled={busy}>
       <legend>
-        <ReviewIcon kind="file" /> Ảnh và tài liệu
+        <ReviewIcon kind="file" /> Tệp đính kèm
       </legend>
       <p className={styles.hint}>
-        Tối đa 10 file, 10 MB/file. File được quét virus trước khi đăng.
+        Tối đa 10 tệp, 10 MB/tệp. Tệp được quét virus trước khi đăng.
       </p>
       <input
         type="file"
         multiple
-        aria-label="Chọn ảnh hoặc tài liệu"
+        aria-label="Chọn tệp đính kèm"
         onChange={(event) => {
           const selected = Array.from(event.target.files ?? []);
           event.target.value = "";
@@ -140,7 +140,7 @@ export function AttachmentPicker({
       </ul>
       {failed.length > 0 && (
         <p className={styles.error}>
-          Hãy thử lại hoặc gỡ các file chưa đạt kiểm tra trước khi gửi post.
+          Hãy thử lại hoặc gỡ các tệp chưa đạt kiểm tra trước khi gửi bài viết.
         </p>
       )}
     </fieldset>
@@ -212,10 +212,10 @@ export function AttachmentList({ media }: { media: { mediaId: string }[] }) {
               ) : (
                 <div>
                   <strong>
-                    {asset?.originalName ?? "File không khả dụng"}
+                    {asset?.originalName ?? "Tệp không khả dụng"}
                   </strong>
                   <small className={styles.error}>
-                    Chưa xác minh kết quả quét. Chủ file cần tải lại để kiểm
+                    Chưa xác minh kết quả quét. Chủ tệp cần tải lại để kiểm
                     tra.
                   </small>
                 </div>

@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
-export type ReportableType = 'discussion' | 'comment' | 'answer';
+export type ReportableType = 'discussion' | 'comment';
 
 // Report/case schema retained for future implementation; manual approval uses ModerationReview.
 @Entity('content_reports')
@@ -54,7 +54,7 @@ export class ModerationAuditLog {
 @Entity('moderation_reviews')
 export class ModerationReview {
   @PrimaryGeneratedColumn('uuid') id: string;
-  @Column({ name: 'entity_type', type: 'varchar', length: 20 }) entityType: 'discussion' | 'answer' | 'comment';
+  @Column({ name: 'entity_type', type: 'varchar', length: 20 }) entityType: 'discussion' | 'comment';
   @Column({ name: 'entity_id', type: 'uuid' }) entityId: string;
   @Column({ name: 'content_version', type: 'int' }) contentVersion: number;
   @Column({ type: 'varchar', length: 20 }) decision: 'allow' | 'hold' | 'hide' | 'delete';

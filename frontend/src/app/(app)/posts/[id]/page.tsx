@@ -8,10 +8,9 @@ import remarkGfm from "remark-gfm";
 import markdownStyles from "@/components/shared/Markdown.module.css";
 import { discussionsApi } from "@/lib/api/discussions";
 import { commentsApi } from "@/lib/api/comments";
-import { answersApi } from "@/lib/api/answers";
 import { useAuth } from "@/lib/auth/context";
 import { useToast } from "@/lib/toast/context";
-import { AnswerList } from "@/components/academic/AnswerList";
+import { useConfirm } from "@/lib/confirm/context";
 import { CommentThread } from "@/components/academic/CommentThread";
 import { AttachmentList } from "@/components/academic/Attachments";
 import { TopicChip } from "@/components/academic/TopicChip";
@@ -35,19 +34,12 @@ const STATUS_META: Record<
     bannerCls: "",
     bannerText: "",
   },
-  solved: {
-    label: "Đã giải quyết",
-    icon: "✓",
-    cls: styles.statusSolved,
-    bannerCls: styles.statusBannerSolved,
-    bannerText: "Câu hỏi này đã có câu trả lời được chấp nhận.",
-  },
   closed: {
     label: "Đã đóng",
     icon: "✕",
     cls: styles.statusClosed,
     bannerCls: styles.statusBannerClosed,
-    bannerText: "Bài viết này đã đóng, không nhận thêm câu trả lời.",
+    bannerText: "Bài viết này đã đóng, không nhận thêm bình luận.",
   },
 };
 
@@ -58,11 +50,10 @@ export default function PostDetailPage() {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
 
-  const [now, setNow] = useState(0);
-  useEffect(() => { const tick = () => setNow(Date.now()); tick(); const timer = setInterval(tick, 1000); return () => clearInterval(timer); }, []);
   const [post, setPost] = useState<Discussion | null>(null);
   const [error, setError] = useState("");
   const toast = useToast();
+  const { confirm } = useConfirm();
   const [text, setText] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -109,13 +100,8 @@ export default function PostDetailPage() {
   if (!post)
     return <p role={error ? "alert" : "status"}>{error || "Đang tải bài viết…"}</p>;
 
-<<<<<<< HEAD
-  const roomWritable = post.canInteract !== false && (!post.roomClosesAt || new Date(post.roomClosesAt).getTime() > now);
-  const isQuestion = post.postType === "question";
-=======
   const roomWritable = post.canInteract !== false;
   const canChangeStatus = roomWritable && (user?.role === "admin" || user?.role === "moderator");
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
   const statusInfo = STATUS_META[post.status] ?? STATUS_META.open;
   const canReply = isAuthenticated && roomWritable && post.status !== "closed" && ['pending', 'approved'].includes(post.moderationStatus ?? '') && post.visibility === 'visible';
 
@@ -127,11 +113,6 @@ export default function PostDetailPage() {
         {/* ── Header ── */}
         <header className={styles.header}>
           <div className={styles.headerMeta}>
-            {/* Type badge */}
-            <span className={`${styles.typeBadge} ${isQuestion ? styles.typeQ : styles.typeD}`}>
-              {isQuestion ? "Câu hỏi" : "Thảo luận"}
-            </span>
-
             {/* Status badge */}
             <span className={`${styles.statusBadge} ${statusInfo.cls}`}>
               <span className={styles.statusDot} aria-hidden="true" />
@@ -151,7 +132,7 @@ export default function PostDetailPage() {
           )}
         </header>
 
-        {/* ── Status banner (solved / closed only) ── */}
+        {/* ── Status banner (closed only) ── */}
         {post.status !== "open" && statusInfo.bannerText && (
           <div
             className={`${styles.statusBanner} ${statusInfo.bannerCls}`}
@@ -166,7 +147,7 @@ export default function PostDetailPage() {
         )}
 
         {(post.visibility === 'held' || post.visibility === 'hidden' || (post.isMine && post.pendingRevision)) && <div className={styles.statusBanner} role="status">
-          {post.pendingRevision ? (post.moderationStatus === 'pending' ? 'Bản sửa đang chờ duyệt. Bản đã đăng vẫn hiển thị.' : 'Bản sửa chưa được chấp nhận. Bạn có thể chỉnh sửa và gửi lại.') : post.visibility === 'held' ? 'Post đang chờ duyệt. Chỉ bạn và người kiểm duyệt có thể xem.' : 'Post chưa được chấp nhận hoặc đã bị ẩn.'}
+          {post.pendingRevision ? (post.moderationStatus === 'pending' ? 'Bản sửa đang chờ duyệt. Bản đã đăng vẫn hiển thị.' : 'Bản sửa chưa được duyệt. Bạn có thể chỉnh sửa và gửi lại.') : post.visibility === 'held' ? 'Bài viết đang chờ duyệt. Chỉ bạn và kiểm duyệt viên có thể xem.' : 'Bài viết chưa được duyệt hoặc đã bị ẩn.'}
           {post.moderationNote && <p>Lý do: {post.moderationNote}</p>}
         </div>}
         {/* ── Post body ── */}
@@ -230,12 +211,19 @@ export default function PostDetailPage() {
             <Button
               variant="ghost"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm("Xóa bài viết này?")) {
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: "Xóa bài viết này?",
+                    message: "Bài viết sẽ bị xóa khỏi thảo luận.",
+                    confirmLabel: "Xóa bài",
+                    danger: true,
+                  })
+                ) {
                   setBusy(true);
                   void discussionsApi
                     .remove(post.id)
-                    .then(() => router.push("/discussions"))
+                    .then(() => router.push("/"))
                     .catch((e) => { toast.error("Không thể xóa bài viết", e.message); setBusy(false); });
                 }
               }}
@@ -276,34 +264,23 @@ export default function PostDetailPage() {
           />
         )}
 
-        {/* ── Comments / Answers ── */}
+        {/* ── Comments ── */}
         <section className={styles.answersSection}>
-          <h2 className={styles.answersTitle}>
-            {isQuestion ? "Câu trả lời" : "Bình luận"}{" "}
-            ({isQuestion ? (post.answerCount ?? 0) : post.commentCount})
-          </h2>
-          {isQuestion ? (
-            <AnswerList post={{ ...post, canInteract: roomWritable }} onChange={refresh} version={version} />
-          ) : (
-            <CommentThread
-              key={`${post.id}:${user?.id ?? "guest"}`}
-              post={{ ...post, canInteract: roomWritable }}
-              onChange={refresh}
-              version={version}
-            />
-          )}
+          <h2 className={styles.answersTitle}>Bình luận ({post.commentCount})</h2>
+          <CommentThread
+            key={`${post.id}:${user?.id ?? "guest"}`}
+            post={{ ...post, canInteract: roomWritable }}
+            onChange={refresh}
+            version={version}
+          />
         </section>
 
         {/* Closed / not-logged-in prompt */}
         {!canReply && (
           <p className={styles.signInPrompt}>
-            {!roomWritable ? "Room đã ngừng nhận nội dung mới. Các bài đăng cũ vẫn được giữ lại." : post.status === "closed"
+            {!roomWritable ? "Phòng thảo luận đã ngừng nhận nội dung mới. Các bài viết cũ vẫn được giữ lại." : post.status === "closed"
               ? "Bài viết đã đóng."
-<<<<<<< HEAD
-              : !isAuthenticated ? <a href="/login">Đăng nhập để tham gia trao đổi</a> : "Bạn có thể trao đổi sau khi post được duyệt."}
-=======
               : !isAuthenticated ? <a href={`/login?next=${encodeURIComponent(`/posts/${encodeURIComponent(id)}`)}`}>Đăng nhập để tham gia trao đổi</a> : "Bạn có thể bình luận sau khi bài viết được duyệt."}
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
           </p>
         )}
 
@@ -327,9 +304,9 @@ export default function PostDetailPage() {
               type="button"
               onClick={() => setReplyOpen(true)}
               aria-expanded={replyOpen}
-              aria-label={isQuestion ? "Viết câu trả lời" : "Thêm bình luận"}
+              aria-label="Thêm bình luận"
             >
-              {isQuestion ? "Viết câu trả lời của bạn…" : "Thêm bình luận…"}
+              Thêm bình luận…
             </button>
           </div>
 
@@ -342,16 +319,15 @@ export default function PostDetailPage() {
                 void act(async () => {
                   if (!(await confirmLinks(text))) return;
                   const payload = { content: text.trim(), isAnonymous: anonymous };
-                  if (isQuestion) await answersApi.create(id, payload);
-                  else await commentsApi.create(id, payload);
+                  await commentsApi.create(id, payload);
                   setText("");
                   setReplyOpen(false);
                 });
               }}
             >
               <MarkdownEditor
-                id="answer-text"
-                label={isQuestion ? "Câu trả lời của bạn" : "Bình luận"}
+                id="comment-text"
+                label="Bình luận"
                 rows={5}
                 maxLength={20000}
                 value={text}

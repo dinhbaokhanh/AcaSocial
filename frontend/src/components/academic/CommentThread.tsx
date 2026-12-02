@@ -4,13 +4,13 @@ import ReactMarkdown from "react-markdown";
 import markdownStyles from "@/components/shared/Markdown.module.css";
 import remarkGfm from "remark-gfm";
 import { commentsApi } from "@/lib/api/comments";
-import { discussionsApi } from "@/lib/api/discussions";
 import { useAuth } from "@/lib/auth/context";
 import { useToast } from "@/lib/toast/context";
+import { useConfirm } from "@/lib/confirm/context";
 import { VotePill } from "./VotePill";
 import { AuthorChip } from "./AuthorChip";
 import { Button } from "@/components/ui/Button";
-import type { Comment, Discussion } from "@/types";
+import type { Comment, CommentHelpful, Discussion } from "@/types";
 
 interface Props {
   post: Discussion;
@@ -46,22 +46,11 @@ export function CommentThread({ post, parentId, onChange, version }: Props) {
       active = false;
     };
   }, [post.id, page, parentId, version]);
-  const legacyAcceptedAnswer =
-    post.acceptedAnswer && "parentCommentId" in post.acceptedAnswer
-      ? post.acceptedAnswer
-      : null;
-  const displayed =
-    !parentId && page === 1 && legacyAcceptedAnswer
-      ? [
-          legacyAcceptedAnswer,
-          ...items.filter((c) => c.id !== legacyAcceptedAnswer.id),
-        ]
-      : items;
   return (
     <div>
       {loading && <p>Đang tải bình luận…</p>}
       {error && <p role="alert">{error}</p>}
-      {displayed.map((item) => (
+      {items.map((item) => (
         <CommentEntry
           key={item.id}
           item={item}
@@ -110,7 +99,11 @@ function CommentEntry({
   const [anonymous, setAnonymous] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const accepted = post.acceptedCommentId === item.id;
+  const { confirm } = useConfirm();
+  const helpful = item.helpful;
+  // Bình luận được đánh dấu hữu ích cho phiên bản hiện tại thì viền nổi bật.
+  const highlighted =
+    !!helpful && (helpful.teacherCount > 0 || helpful.author?.outdated === false);
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
     try {
@@ -126,11 +119,11 @@ function CommentEntry({
   }
   return (
     <div
-      id={`answer-${item.id}`}
+      id={`comment-${item.id}`}
       style={{
         padding: 16,
         marginTop: 12,
-        border: `1px solid ${accepted ? "var(--color-primary)" : "var(--color-border)"}`,
+        border: `1px solid ${highlighted ? "var(--color-primary)" : "var(--color-border)"}`,
         borderRadius: 10,
       }}
     >
@@ -147,7 +140,7 @@ function CommentEntry({
           />
         )}
         <div style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
-          {accepted && <strong>✓ Câu trả lời được chấp nhận</strong>}
+          {helpful && !item.deletedAt && <HelpfulLabels helpful={helpful} />}
           <div className={markdownStyles.markdownBody}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {item.content}
@@ -213,11 +206,14 @@ function CommentEntry({
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          window.confirm(
-                            "Xóa bình luận này? Các trao đổi bên dưới được giữ lại.",
-                          )
+                          await confirm({
+                            title: "Xóa bình luận này?",
+                            message: "Các trao đổi bên dưới được giữ lại.",
+                            confirmLabel: "Xóa",
+                            danger: true,
+                          })
                         )
                           void act(() => commentsApi.remove(item.id));
                       }}
@@ -226,25 +222,23 @@ function CommentEntry({
                     </Button>
                   </>
                 )}
-                {item.canAccept && post.isMine &&
-                  post.postType === "question" &&
-                  !item.parentCommentId &&
-                  !item.isMine && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() =>
-                        void act(() =>
-                          accepted
-                            ? discussionsApi.removeAcceptedAnswer(post.id)
-                            : discussionsApi.acceptAnswer(post.id, item.id),
-                        )
-                      }
-                    >
-                      {accepted ? "Bỏ chấp nhận" : "Chọn làm lời giải"}
-                    </Button>
-                  )}
+                {item.canMarkHelpful && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    aria-pressed={!!helpful?.markedByMe}
+                    onClick={() =>
+                      void act(() =>
+                        helpful?.markedByMe
+                          ? commentsApi.unmarkHelpful(item.id)
+                          : commentsApi.markHelpful(item.id),
+                      )
+                    }
+                  >
+                    {helpful?.markedByMe ? "Bỏ đánh dấu hữu ích" : "Đánh dấu hữu ích"}
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -311,5 +305,42 @@ function CommentEntry({
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Nhãn "hữu ích" của bình luận. Đây là ý kiến của người đánh dấu,
+ * hệ thống không xác nhận nội dung đúng về mặt học thuật.
+ */
+function HelpfulLabels({ helpful }: { helpful: CommentHelpful }) {
+  const labels: string[] = [];
+  if (helpful.teacherCount > 0)
+    labels.push(
+      helpful.teacherCount > 1
+        ? `${helpful.teacherCount} giảng viên đánh dấu hữu ích`
+        : "Giảng viên đánh dấu hữu ích",
+    );
+  if (helpful.author)
+    labels.push(
+      helpful.author.outdated
+        ? "Tác giả bài viết đánh dấu hữu ích (cho phiên bản trước)"
+        : "Tác giả bài viết đánh dấu hữu ích",
+    );
+  if (helpful.outdatedTeacherCount > 0)
+    labels.push(
+      `${helpful.outdatedTeacherCount} giảng viên đánh dấu hữu ích cho phiên bản trước`,
+    );
+  if (!labels.length) return null;
+  return (
+    <p
+      style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "0 0 8px" }}
+      title="Đánh dấu hữu ích là ý kiến của người đánh dấu, không phải xác nhận nội dung đúng."
+    >
+      {labels.map((label) => (
+        <strong key={label} style={{ color: "var(--color-primary)", fontSize: 13 }}>
+          ✓ {label}
+        </strong>
+      ))}
+    </p>
   );
 }

@@ -1,5 +1,6 @@
 import { ReputationJournal1792100000000 } from './events/reputation-journal.migration';
-import { ReputationSnapshotsController } from './events/reputation-snapshots.controller';
+import { DiscussionOnly1792200000000 } from './events/discussion-only.migration';
+import { RemoveReputation1792300000000 } from './events/remove-reputation.migration';
 import { ReputationEvents1792000000000 } from './events/reputation-events.migration';
 import { RoomLifecycle1791700000000 } from './room-lifecycle.migration';
 import { AiCases1791800000000 } from './moderation/ai-cases.migration';
@@ -18,6 +19,8 @@ import { Tag } from './tags/entities/tag.entity';
 import { DiscussionsModule } from './discussions/discussions.module';
 import { CommentsModule } from './comments/comments.module';
 import { Comment } from './comments/entities/comment.entity';
+import { CommentHelpfulMark } from './comments/entities/comment-helpful-mark.entity';
+import { CommentRevision } from './comments/entities/comment-revision.entity';
 import { VotesModule } from './votes/votes.module';
 import { Vote } from './votes/entities/vote.entity';
 import { TagsModule } from './tags/tags.module';
@@ -26,15 +29,9 @@ import { DiscussionOutbox1789090000000 } from './events/outbox.migration';
 import { DiscussionBaseline1790200000000 } from './events/discussion-baseline.migration';
 import { ContentModule } from './common/content.module';
 import { CommunityFoundation1790201000000 } from './events/community-foundation.migration';
-import { Room, RoomAcademicBinding, RoomMembership, RoomRule } from './rooms/room.entity';
+import { Room, RoomAcademicBinding, RoomRule } from './rooms/room.entity';
 import { RoomsModule } from './rooms/rooms.module';
-import {
-  Answer,
-  AnswerAcceptance,
-  AnswerRevision,
-} from './answers/answer.entity';
-import { AnswersModule } from './answers/answers.module';
-import { DiscussionRevision, DiscussionTagAssignment } from './discussions/entities/discussion-revision.entity';
+import { DiscussionRevision } from './discussions/entities/discussion-revision.entity';
 import { ContentReport, ModerationAuditLog, ModerationCase, ModerationReview } from './moderation/moderation.entity';
 import { ModerationModule } from './moderation/moderation.module';
 import { TrustGovernance1790300000000 } from './events/trust-governance.migration';
@@ -45,7 +42,6 @@ import { SeedProvenance1790910000000 } from './events/seed-provenance.migration'
 import { PostPublication1791000000000 } from './events/post-publication.migration';
 
 @Module({
-  controllers: [ReputationSnapshotsController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
 
@@ -63,9 +59,9 @@ import { PostPublication1791000000000 } from './events/post-publication.migratio
         database: config.get<string>('DB_NAME'),
         entities: [
           Discussion, DiscussionMedia, Tag, Comment, Vote,
-          Room, RoomAcademicBinding, RoomMembership, RoomRule,
-          Answer, AnswerRevision, AnswerAcceptance,
-          DiscussionRevision, DiscussionTagAssignment,
+          CommentHelpfulMark, CommentRevision,
+          Room, RoomAcademicBinding, RoomRule,
+          DiscussionRevision,
           ModerationReview,
           ContentReport, ModerationCase, ModerationAuditLog,
           AnonymousAlias,
@@ -90,6 +86,8 @@ import { PostPublication1791000000000 } from './events/post-publication.migratio
           AiCases1791800000000,
           ReputationEvents1792000000000,
           ReputationJournal1792100000000,
+          DiscussionOnly1792200000000,
+          RemoveReputation1792300000000,
         ],
         migrationsRun: true,
         logging: false,
@@ -103,7 +101,6 @@ import { PostPublication1791000000000 } from './events/post-publication.migratio
     TagsModule,
     EventsModule,
     RoomsModule,
-    AnswersModule,
     ModerationModule,
   ],
 })

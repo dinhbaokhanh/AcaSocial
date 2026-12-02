@@ -14,8 +14,6 @@ export const ROUTES = {
 
   // Main
   HOME:       '/',
-  QUESTIONS:  '/questions',
-  DISCUSSIONS:'/discussions',
   TAGS:       '/tags',
   TAG:        (slug: string) => `/tags/${slug}`,
 
@@ -42,20 +40,13 @@ export const PAGE_SIZE_OPTIONS = [10, 15, 25, 50] as const;
 export const SORT_OPTIONS = [
   { value: 'newest',        label: 'Mới nhất' },
   { value: 'oldest',        label: 'Cũ nhất' },
-  { value: 'most_votes',    label: 'Nhiều bình chọn nhất' },
+  { value: 'most_votes',    label: 'Nhiều lượt tán thành nhất' },
   { value: 'most_comments', label: 'Nhiều bình luận nhất' },
-] as const;
-
-export const POST_TYPE_OPTIONS = [
-  { value: '',           label: 'Tất cả bài đăng' },
-  { value: 'question',   label: 'Câu hỏi' },
-  { value: 'discussion', label: 'Thảo luận' },
 ] as const;
 
 export const POST_STATUS_OPTIONS = [
   { value: '',         label: 'Tất cả trạng thái' },
   { value: 'open',     label: 'Đang mở' },
-  { value: 'solved',   label: 'Đã có lời giải' },
   { value: 'closed',   label: 'Đã đóng' },
 ] as const;
 
@@ -85,5 +76,9 @@ export const MAX_TAG_COUNT    = 5;
 export const MIN_TAG_COUNT    = 1;
 
 export const ROOM_TYPE_LABELS = {
-  major: 'Ngành học', course: 'Môn học', event: 'Sự kiện', forum: 'Trao đổi chung',
+  major: 'Ngành học', course: 'Môn học', event: 'Sự kiện', forum: 'Diễn đàn chung',
+} as const;
+
+export const ROOM_STATUS_LABELS = {
+  draft: 'Bản nháp', active: 'Hoạt động', read_only: 'Chỉ đọc', archived: 'Lưu trữ',
 } as const;

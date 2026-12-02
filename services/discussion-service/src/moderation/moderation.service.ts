@@ -4,15 +4,13 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { DataSource, In, IsNull } from 'typeorm';
-import { AnswerAcceptance } from '../answers/answer.entity';
+import { DataSource, In } from 'typeorm';
 import { authenticated, lockPost } from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
 import { Discussion } from '../discussions/entities/discussion.entity';
 import { DiscussionsService } from '../discussions/discussions.service';
 import { DiscussionMedia } from '../discussions/entities/discussion-media.entity';
 import { Tag } from '../tags/entities/tag.entity';
-import { PostStatus } from '../discussions/enums/post-status.enum';
 import { ReviewContentDto } from './moderation.dto';
 import { ModerationReview } from './moderation.entity';
 import type { Step7Result } from './step7-client';
@@ -41,10 +39,9 @@ export class ModerationService {
 
   private async scope(user: GatewayUser) {
     authenticated(user);
-    if (['admin', 'moderator'].includes(user.role ?? '')) return null;
-    const ids = await this.rooms.managedRoomIds(user);
-    if (!ids.length) throw new ForbiddenException('Room manager role required');
-    return ids;
+    // Kiểm duyệt do kiểm duyệt viên và quản trị viên thực hiện trên mọi room.
+    if (['admin', 'moderator'].includes(user.role ?? '')) return null as string[] | null;
+    throw new ForbiddenException('Moderator or admin role required');
   }
 
   async queue(
@@ -259,29 +256,10 @@ export class ModerationService {
         post.moderationStatus = 'hidden';
         post.visibility = 'hidden';
       }
-<<<<<<< HEAD
-      if ((dto.decision === 'allow' && draft) || post.visibility === 'hidden') {
-        await manager.update(
-          AnswerAcceptance,
-          { discussionId: id, revokedAt: IsNull() },
-          {
-            revokedAt: new Date(),
-            revokedBy: actor,
-            revokeReason: draft ? 'question_edited' : 'moderation_hidden',
-          },
-        );
-        post.acceptedAnswerId = null;
-        post.acceptedCommentId = null;
-        if (post.status === PostStatus.SOLVED) post.status = PostStatus.OPEN;
-      }
-      post.moderationNote = dto.note?.trim() ?? '';
-      await manager.save(post);
-=======
       if (dto.decision !== 'delete') {
         post.moderationNote = note;
         await manager.save(post);
       }
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
       const [aiRun] = await manager.query(`SELECT r.id FROM ai_inference_runs r JOIN ai_moderation_jobs j ON j.id=r.id
         WHERE r.entity_id=$1 AND r.content_version=$2 AND j.state='succeeded' ORDER BY r.created_at DESC LIMIT 1`, [id, post.contentVersion]);
       await manager.save(

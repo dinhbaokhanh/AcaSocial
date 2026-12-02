@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { tagsApi } from "@/lib/api/tags";
 import { useAuth } from "@/lib/auth/context";
+import { useConfirm } from "@/lib/confirm/context";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { Tag } from "@/types";
 import styles from "./tags.module.css";
 export default function TagsPage() {
   const { user } = useAuth();
+  const { confirm } = useConfirm();
   const manage = ["admin", "moderator"].includes(user?.role ?? "");
   const [tags, setTags] = useState<Tag[]>([]),
     [search, setSearch] = useState(""),
@@ -66,14 +68,11 @@ export default function TagsPage() {
   return (
     <div className={styles.container}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Chủ đề học thuật</h1>
-        <p className={styles.subtitle}>
-          Tìm bài viết theo môn học và lĩnh vực.
-        </p>
+        <h1 className={styles.title}>Danh mục tag</h1>
       </header>
       <Input
         id="tag-search"
-        label="Tìm chủ đề"
+        label="Tìm tag"
         value={search}
         onChange={(e) => {
           setSearch(e.target.value);
@@ -99,10 +98,10 @@ export default function TagsPage() {
             marginBlock: 16,
           }}
         >
-          <h2>{editId ? "Sửa chủ đề" : "Thêm chủ đề"}</h2>
+          <h2>{editId ? "Sửa tag" : "Thêm tag"}</h2>
           <Input
             id="tag-name"
-            label="Tên chủ đề"
+            label="Tên tag"
             value={name}
             maxLength={100}
             required
@@ -164,11 +163,14 @@ export default function TagsPage() {
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      !window.confirm(
-                        "Xóa chủ đề này? Chủ đề đang được sử dụng không thể xóa.",
-                      )
+                      !(await confirm({
+                        title: "Xóa tag này?",
+                        message: "Tag đang được sử dụng không thể xóa.",
+                        confirmLabel: "Xóa",
+                        danger: true,
+                      }))
                     )
                       return;
                     setBusy(true);
@@ -186,9 +188,9 @@ export default function TagsPage() {
           </li>
         ))}
       </ul>
-      {!loading && !tags.length && <p>Không có chủ đề phù hợp.</p>}
+      {!loading && !tags.length && <p>Không có tag phù hợp.</p>}
       {pages > 1 && (
-        <nav aria-label="Phân trang chủ đề">
+        <nav aria-label="Phân trang tag">
           <Button
             variant="ghost"
             disabled={page === 1}

@@ -157,15 +157,9 @@ export class NotificationsService {
 
   private titleFor(type: string): string {
     const titles: Record<string, string> = {
-<<<<<<< HEAD
-      "answer.created": "Có câu trả lời mới",
-      "answer.accepted": "Câu trả lời của bạn đã được chấp nhận",
-=======
       "content.reported": "Bài viết có báo cáo vi phạm",
       "comment.marked_helpful": "Bình luận của bạn được đánh dấu hữu ích",
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
       "mention.created": "Bạn được nhắc đến",
-      "badge.awarded": "Bạn nhận được badge mới",
       "user.followed": "Bạn có người theo dõi mới",
       "discussion.created": "Bài viết mới được tạo",
       "comment.created": "Có bình luận mới trên bài viết của bạn",
@@ -175,15 +169,9 @@ export class NotificationsService {
 
   private bodyFor(type: string): string {
     const bodies: Record<string, string> = {
-<<<<<<< HEAD
-      "answer.created": "Một người dùng vừa trả lời câu hỏi của bạn.",
-      "answer.accepted": "Câu trả lời của bạn vừa được chấp nhận.",
-=======
       "content.reported": "Mở hồ sơ kiểm duyệt để xem lý do và xử lý báo cáo.",
       "comment.marked_helpful": "Một bình luận của bạn vừa được đánh dấu hữu ích.",
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
       "mention.created": "Bạn vừa được nhắc đến trong một cuộc thảo luận.",
-      "badge.awarded": "Bạn vừa đạt được một thành tựu mới.",
       "user.followed": "Một người dùng vừa bắt đầu theo dõi bạn.",
       "discussion.created": "Bạn vừa tạo một bài viết mới thành công.",
       "comment.created": "Có người vừa bình luận vào bài viết của bạn.",

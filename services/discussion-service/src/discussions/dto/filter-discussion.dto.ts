@@ -1,6 +1,5 @@
 import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination/pagination.dto';
-import { PostType } from '../enums/post-type.enum';
 import { PostStatus } from '../enums/post-status.enum';
 
 /**
@@ -18,15 +17,12 @@ export enum SortBy {
  * DTO validate query params cho GET /discussions.
  * Kế thừa PaginationQueryDto (page, limit) + thêm filter/sort/search.
  *
- * Ví dụ: GET /discussions?postType=question&tag=oop,database&sort=most_votes&page=1&limit=10
+ * Ví dụ: GET /discussions?tag=oop,database&sort=most_votes&page=1&limit=10
  */
 export class FilterDiscussionDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID('all')
   roomId?: string;
-  @IsOptional()
-  @IsEnum(PostType)
-  postType?: PostType;
 
   @IsOptional()
   @IsEnum(PostStatus)

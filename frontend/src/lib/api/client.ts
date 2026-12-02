@@ -5,7 +5,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'Content changed; reload before editing': 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trước khi sửa.',
   'Schedule changed; reload before editing': 'Lịch đã thay đổi. Hãy tải lại trước khi sửa.',
   'Course code already exists': 'Mã môn học đã tồn tại.',
-  'Canonical room already exists': 'Ngữ cảnh học thuật này đã có room. Hãy sử dụng hoặc mở lại room đó.',
+  'Canonical room already exists': 'Ngữ cảnh học thuật này đã có phòng thảo luận. Hãy sử dụng hoặc mở lại phòng đó.',
   'Cancel the pending schedule before changing status': 'Hãy hủy lịch đang chờ trước khi đổi trạng thái.',
   'Closure deadline has passed': 'Đã tới hạn ngừng hoạt động. Hãy tải lại dữ liệu.',
   'Invalid room status transition': 'Không thể chuyển sang trạng thái này.',
@@ -21,13 +21,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   'Invalid or expired refresh token': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Authentication required': 'Vui lòng đăng nhập để tiếp tục.',
   'Admin or moderator role required': 'Chỉ quản trị viên hoặc kiểm duyệt viên có quyền thực hiện.',
-  'Post awaits approval': 'Bài đăng đang chờ duyệt.',
-  'At least one tag is required in major and course rooms': 'Bài trong không gian ngành/môn học cần ít nhất một tag.',
-  'You cannot post in this room': 'Bạn không có quyền đăng bài trong không gian này.',
-  'Room is not accepting new posts': 'Không gian này hiện không nhận bài mới.',
-  'Active membership required': 'Bạn cần là thành viên của không gian này để đăng bài.',
-  'Approved contributor role required': 'Chỉ người đóng góp được duyệt mới đăng bài trong không gian này.',
-  'Content changed; reload before reviewing': 'Bài đăng đã thay đổi. Vui lòng tải lại trước khi duyệt.',
+  'Post awaits approval': 'Bài viết đang chờ duyệt.',
+  'At least one tag is required in major and course rooms': 'Bài viết trong phòng ngành học/môn học cần ít nhất một tag.',
+  'You cannot post in this room': 'Bạn không có quyền tạo bài viết trong phòng thảo luận này.',
+  'Room is not accepting new posts': 'Phòng thảo luận này hiện không nhận bài viết mới.',
+  'Content changed; reload before reviewing': 'Bài viết đã thay đổi. Vui lòng tải lại trước khi duyệt.',
 };
 
 function displayError(message: string): string {

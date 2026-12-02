@@ -11,47 +11,15 @@ import { KnowledgePostCard } from '@/components/academic/KnowledgePostCard'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
-import type { Discussion, PostType, SortBy } from '@/types'
+import type { Discussion, PostStatus, SortBy } from '@/types'
 import styles from './profile.module.css'
-import { ReputationSummary } from '@/components/academic/ReputationSummary'
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth()
-<<<<<<< HEAD
-  const [activeTab, setActiveTab] = useState<'all' | 'question' | 'discussion'>(
-    'all'
-  )
-  const [posts, setPosts] = useState<Discussion[]>([])
-  const [loadingPosts, setLoadingPosts] = useState(false)
-  const [errorPosts, setErrorPosts] = useState<string | null>(null)
-=======
   const [activeTab, setActiveTab] = useState<'all' | PostStatus>('all')
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortBy>('newest')
-<<<<<<< HEAD
-
-  const fetchMyPosts = useCallback(async () => {
-    if (!user) return
-    setLoadingPosts(true)
-    setErrorPosts(null)
-    try {
-      const res = await discussionsApi.list({
-        authorId: user.id,
-        postType: activeTab === 'all' ? undefined : (activeTab as PostType),
-        limit: 20,
-        search,
-        sort,
-      })
-      setPosts(res.data)
-    } catch {
-      setErrorPosts('Không thể tải bài đăng của bạn.')
-    } finally {
-      setLoadingPosts(false)
-    }
-  }, [user, activeTab, search, sort])
-=======
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<{ key: string; data?: Discussion[]; pages?: number; error?: string }>()
@@ -61,7 +29,6 @@ export default function ProfilePage() {
   const posts = current?.data ?? []
   const loadingPosts = !current
   const errorPosts = current?.error
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
 
   useEffect(() => {
     if (search.trim() === query) return
@@ -117,7 +84,7 @@ export default function ProfilePage() {
               margin: '12px 0 24px',
             }}
           >
-            Đăng nhập để xem bài đăng và quản lý hồ sơ của bạn.
+            Đăng nhập để xem bài viết và quản lý hồ sơ của bạn.
           </p>
           <div
             style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}
@@ -142,16 +109,16 @@ export default function ProfilePage() {
     : 'Unknown'
 
   const emptyTitle = search
-    ? 'Không tìm thấy bài đăng phù hợp'
-    : activeTab === 'question'
-    ? 'Chưa có câu hỏi nào'
-    : activeTab === 'discussion'
-    ? 'Chưa có thảo luận nào'
-    : 'Chưa có bài đăng nào'
+    ? 'Không tìm thấy bài viết phù hợp'
+    : activeTab === 'open'
+    ? 'Chưa có bài đang mở'
+    : activeTab === 'closed'
+    ? 'Chưa có bài đã đóng'
+    : 'Chưa có bài viết nào'
 
   const emptyDesc = search
     ? 'Thử tìm kiếm với từ khóa khác.'
-    : 'Chia sẻ câu hỏi hoặc bắt đầu một thảo luận.'
+    : 'Đặt câu hỏi hoặc bắt đầu một thảo luận.'
 
   return (
     <div className={styles.container}>
@@ -213,12 +180,8 @@ export default function ProfilePage() {
           {/* Numeric stats */}
           <div className={styles.numericStats}>
             <div className={styles.numericStat}>
-              <span className={styles.statValue}><ReputationSummary userId={user.id} /></span>
-              <span className={styles.statLabel}>Điểm uy tín</span>
-            </div>
-            <div className={styles.numericStat}>
               <span className={styles.statValue}>{posts.length}</span>
-              <span className={styles.statLabel}>Tổng bài đăng</span>
+              <span className={styles.statLabel}>Tổng bài viết</span>
             </div>
           </div>
 
@@ -262,32 +225,20 @@ export default function ProfilePage() {
         <button
           type="button"
           role="tab"
-<<<<<<< HEAD
-          aria-selected={activeTab === 'question'}
-          className={`${styles.tabBtn} ${activeTab === 'question' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('question')}
-=======
           aria-selected={activeTab === 'open'}
           className={`${styles.tabBtn} ${activeTab === 'open' ? styles.activeTab : ''}`}
           onClick={() => changeTab('open')}
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         >
-          Câu hỏi
+          Đang mở
         </button>
         <button
           type="button"
           role="tab"
-<<<<<<< HEAD
-          aria-selected={activeTab === 'discussion'}
-          className={`${styles.tabBtn} ${activeTab === 'discussion' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('discussion')}
-=======
           aria-selected={activeTab === 'closed'}
           className={`${styles.tabBtn} ${activeTab === 'closed' ? styles.activeTab : ''}`}
           onClick={() => changeTab('closed')}
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         >
-          Thảo luận
+          Đã đóng
         </button>
       </div>
 
@@ -301,7 +252,7 @@ export default function ProfilePage() {
           <input
             type="search"
             className={styles.searchInput}
-            placeholder="Tìm kiếm bài đăng…"
+            placeholder="Tìm kiếm bài viết…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -309,16 +260,11 @@ export default function ProfilePage() {
         <select
           className={styles.sortSelect}
           value={sort}
-<<<<<<< HEAD
-          onChange={(e) => setSort(e.target.value as SortBy)}
-          aria-label="Sắp xếp bài đăng"
-=======
           onChange={(e) => {
             setSort(e.target.value as SortBy)
             setPage(1)
           }}
           aria-label="Sắp xếp bài viết"
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
         >
           <option value="newest">Mới nhất</option>
           <option value="oldest">Cũ nhất</option>
@@ -327,13 +273,8 @@ export default function ProfilePage() {
       </div>
 
       {/* Posts Section */}
-<<<<<<< HEAD
-      {loadingPosts && <LoadingState label="Đang tải bài đăng…" />}
-      {errorPosts && <ErrorState message={errorPosts} onRetry={fetchMyPosts} />}
-=======
       {loadingPosts && <LoadingState label="Đang tải bài viết…" />}
       {errorPosts && <ErrorState message={errorPosts} onRetry={() => setRetry((value) => value + 1)} />}
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
 
       {!loadingPosts && !errorPosts && posts.length === 0 && (
         <EmptyState
@@ -343,7 +284,7 @@ export default function ProfilePage() {
             !search ? (
               <Link href="/posts/create">
                 <Button variant="primary" size="sm">
-                  Tạo bài đăng
+                  Tạo bài viết
                 </Button>
               </Link>
             ) : undefined

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth/context';
+import { useConfirm } from '@/lib/confirm/context';
 import { adminApi } from '@/lib/api/admin';
 import type { Role, User } from '@/types';
 import { Button } from '@/components/ui/Button';
@@ -12,19 +13,6 @@ import { LoadingState } from '@/components/shared/LoadingState';
 const roles: Role[] = ['student', 'teacher', 'moderator', 'admin'];
 
 export default function AdminUsersPage() {
-<<<<<<< HEAD
-  const { user: actor } = useAuth();
-  const [users, setUsers] = useState<User[]>([]);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      setUsers((await adminApi.users()).data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không tải được user');
-    }
-  }, []);
-=======
   const { user: actor, isLoading } = useAuth();
   const { prompt } = useConfirm();
   const [query, setQuery] = useState('');
@@ -37,7 +25,6 @@ export default function AdminUsersPage() {
   const [result, setResult] = useState<{ key: string; users?: User[]; pages?: number; total?: number; error?: string }>();
   const key = JSON.stringify([actor?.id, query, role, page, revision]);
   const current = result?.key === key ? result : undefined;
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
 
   useEffect(() => {
     if (actor?.role !== 'admin') return;
@@ -58,16 +45,10 @@ export default function AdminUsersPage() {
   if (actor?.role !== 'admin') return <p>Bạn không có quyền truy cập.</p>;
 
   async function change(user: User, role: Role) {
-<<<<<<< HEAD
-    if (role === user.role) return;
-    const reason = window.prompt('Lý do thay đổi quyền (bắt buộc):', '')?.trim();
-    if (!reason || reason.length < 5) return;
-=======
     if (role === user.role || busy) return;
     setBusy(true);
     setActionError('');
     setNotice('');
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
     try {
       const reason = await prompt({
         title: `Đổi quyền của ${user.fullName}?`,
@@ -90,10 +71,6 @@ export default function AdminUsersPage() {
 
   return (
     <section>
-<<<<<<< HEAD
-      <h1>Quản lý quyền người dùng</h1>
-      {error && <p role="alert">{error}</p>}
-=======
       <h1>Phân quyền người dùng</h1>
       <form style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: 12, marginBlock: 16 }} onSubmit={(event) => {
         event.preventDefault();
@@ -116,7 +93,6 @@ export default function AdminUsersPage() {
       {current?.error && <p role="alert">{current.error}</p>}
       {current?.total === 0 && <p>Không tìm thấy tài khoản.</p>}
       {current?.total ? <p>{current.total} tài khoản</p> : null}
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
       <div style={{ display: 'grid', gap: 10 }}>
         {current?.users?.map((user) => (
           <article

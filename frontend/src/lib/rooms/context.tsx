@@ -50,11 +50,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setSelectedRoom(selected ?? null);
       if (selectedId && !selected) localStorage.removeItem(STORAGE_KEY);
     } catch {
-<<<<<<< HEAD
-      setError('Không tải được danh sách room.');
-=======
       if (!signal?.aborted && request === latestRequest.current) setError('Không tải được danh sách phòng thảo luận.');
->>>>>>> 23fb634c (Cap nhat giao dien, kiem duyet va thong bao)
     } finally {
       if (!signal?.aborted && request === latestRequest.current) setLoading(false);
     }

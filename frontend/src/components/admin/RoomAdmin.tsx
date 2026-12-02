@@ -3,26 +3,23 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/context";
 import { useRoom } from "@/lib/rooms/context";
-import { roomsApi, type ClosureSchedule } from "@/lib/api/rooms";
+import { useConfirm } from "@/lib/confirm/context";
+import { roomsApi } from "@/lib/api/rooms";
 import { academicApi, type CatalogItem } from "@/lib/api/academic";
 import type { MajorCourse, Room, RoomType } from "@/types";
 import { Button } from "@/components/ui/Button";
+import { ROOM_STATUS_LABELS as statusLabels, ROOM_TYPE_LABELS } from "@/lib/constants";
 import styles from "./CatalogAdmin.module.css";
-const typeLabels = {
-  major: "Ngành",
-  course: "Môn học",
-  event: "Sự kiện",
-  forum: "Trao đổi chung",
-};
-const statusLabels = {
-  draft: "Bản nháp",
-  active: "Hoạt động",
-  read_only: "Chỉ đọc",
-  archived: "Lưu trữ",
+// Loại phòng được phép tạo mới; phòng "event" cũ vẫn hiển thị nhãn qua ROOM_TYPE_LABELS.
+const typeLabels: Record<Exclude<RoomType, "event">, string> = {
+  major: ROOM_TYPE_LABELS.major,
+  course: ROOM_TYPE_LABELS.course,
+  forum: ROOM_TYPE_LABELS.forum,
 };
 export function RoomAdmin() {
   const { user, isLoading } = useAuth();
   const { refresh } = useRoom();
+  const { confirm } = useConfirm();
   const [rooms, setRooms] = useState<Room[]>([]),
     [majors, setMajors] = useState<CatalogItem[]>([]),
     [courses, setCourses] = useState<MajorCourse[]>([]);
@@ -42,9 +39,6 @@ export function RoomAdmin() {
   const [filter, setFilter] = useState(""),
     [page, setPage] = useState(1);
   const [lifecycleRoom, setLifecycleRoom] = useState<Room | null>(null),
-    [schedule, setSchedule] = useState<ClosureSchedule | null>(null),
-    [scheduleLoading, setScheduleLoading] = useState(false);
-  const [closeAt, setCloseAt] = useState(""),
     [reason, setReason] = useState("");
   const load = useCallback(async () => {
     try {
@@ -116,89 +110,42 @@ export function RoomAdmin() {
             : {}),
         });
       setShowForm(false);
-      setNotice("Đã lưu room.");
+      setNotice("Đã lưu phòng thảo luận.");
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không lưu được room");
+      setError(e instanceof Error ? e.message : "Không lưu được phòng thảo luận");
     } finally {
       setBusy(false);
     }
   }
-  async function openLifecycle(room: Room) {
+  function openLifecycle(room: Room) {
     setLifecycleRoom(room);
-    setSchedule(null);
-    setScheduleLoading(true);
     setReason("");
-    setCloseAt("");
     setError("");
-    try {
-      const value = await roomsApi.schedule(room.id);
-      setSchedule(value);
-      setReason(value?.status === "pending" ? value.reason : "");
-      if (value?.status === "pending") {
-        const d = new Date(value.close_at);
-        setCloseAt(
-          new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-            .toISOString()
-            .slice(0, 16),
-        );
-      }
-    } catch (e) {
-      setLifecycleRoom(null);
-      setError(String(e));
-    } finally {
-      setScheduleLoading(false);
-    }
   }
   async function changeLifecycle(
-    action: "schedule" | "cancel" | "active" | "read_only" | "archived",
+    action: "active" | "read_only" | "archived",
   ) {
     if (!lifecycleRoom) return;
     if (reason.trim().length < 3) {
       setError("Vui lòng nhập lý do ít nhất 3 ký tự.");
       return;
     }
-    if (
-      action === "schedule" &&
-      (!closeAt || Number.isNaN(new Date(closeAt).getTime()))
-    ) {
-      setError("Vui lòng chọn thời điểm ngừng hoạt động.");
-      return;
-    }
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      if (action === "schedule")
-        await roomsApi.setSchedule(
-          lifecycleRoom.id,
-          {
-            closeAt: new Date(closeAt).toISOString(),
-            reason: reason.trim(),
-            ...(schedule?.status === "pending"
-              ? { expectedVersion: schedule.version }
-              : {}),
-          },
-          schedule?.status === "pending",
-        );
-      else if (action === "cancel" && schedule)
-        await roomsApi.cancelSchedule(
-          lifecycleRoom.id,
-          schedule.version,
-          reason.trim(),
-        );
-      else if (action !== "cancel")
-        await roomsApi.status(
+      await roomsApi.status(
           lifecycleRoom.id,
           action,
           lifecycleRoom.metadataVersion,
           reason.trim(),
         );
       setLifecycleRoom(null);
-      setNotice("Đã cập nhật vòng đời room. Nội dung cũ được giữ lại.");
+      setNotice("Đã cập nhật trạng thái phòng thảo luận. Nội dung cũ được giữ lại.");
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không cập nhật được room");
+      setError(e instanceof Error ? e.message : "Không cập nhật được phòng thảo luận");
     } finally {
       setBusy(false);
     }
@@ -211,14 +158,14 @@ export function RoomAdmin() {
     <section className={styles.page}>
       <header className={styles.header}>
         <div>
-          <h1>Quản lý room</h1>
-          <p>Thêm, sửa và ngừng hoạt động room; giữ nguyên bài đăng.</p>
+          <h1>Quản lý phòng thảo luận</h1>
+          <p>Thêm, sửa, chuyển chỉ đọc, lưu trữ hoặc mở lại phòng thảo luận; bài viết cũ được giữ nguyên.</p>
         </div>
         <Button disabled={busy} onClick={() => form(null)}>
-          Thêm room
+          Thêm phòng thảo luận
         </Button>
       </header>
-      <Link href="/admin/courses">Quản lý môn học →</Link>
+      <Link href="/admin/courses">Quản lý danh mục học thuật →</Link>
       {error && (
         <p role="alert" className={styles.error}>
           {error}{" "}
@@ -242,9 +189,9 @@ export function RoomAdmin() {
       )}
       {showForm && (
         <form className={styles.form} onSubmit={save}>
-          <h2>{editing ? "Sửa room" : "Thêm room"}</h2>
+          <h2>{editing ? "Sửa phòng thảo luận" : "Thêm phòng thảo luận"}</h2>
           <label>
-            Tên room
+            Tên phòng
             <input
               required
               minLength={3}
@@ -267,7 +214,7 @@ export function RoomAdmin() {
             />
           </label>
           <label>
-            Loại room
+            Loại phòng
             <select
               value={roomType}
               disabled={busy || !!editing}
@@ -308,7 +255,7 @@ export function RoomAdmin() {
           {!editing && roomType === "course" && (
             <>
               <label>
-                Room ngành cha
+                Phòng ngành cha
                 <select
                   required
                   value={parentId}
@@ -319,7 +266,7 @@ export function RoomAdmin() {
                     setCourses([]);
                   }}
                 >
-                  <option value="">Chọn room ngành</option>
+                  <option value="">Chọn phòng ngành</option>
                   {rooms
                     .filter(
                       (r) => r.roomType === "major" && r.status === "active",
@@ -364,13 +311,13 @@ export function RoomAdmin() {
           </label>
           {editing && (
             <p>
-              Giữ nguyên slug, loại room và liên kết học thuật để bảo toàn nội
+              Giữ nguyên slug, loại phòng và liên kết học thuật để bảo toàn nội
               dung.
             </p>
           )}
           <div className={styles.actions}>
             <Button type="submit" disabled={busy}>
-              {busy ? "Đang lưu…" : "Lưu room"}
+              {busy ? "Đang lưu…" : "Lưu phòng thảo luận"}
             </Button>
             <Button
               type="button"
@@ -385,7 +332,7 @@ export function RoomAdmin() {
       )}
       {lifecycleRoom && (
         <section className={styles.form}>
-          <h2>Vòng đời: {lifecycleRoom.name}</h2>
+          <h2>Trạng thái: {lifecycleRoom.name}</h2>
           <p>
             Trạng thái: {statusLabels[lifecycleRoom.status]}. Dữ liệu không bị
             xóa.
@@ -394,119 +341,65 @@ export function RoomAdmin() {
             (r) => r.parentRoomId === lifecycleRoom.id && r.status === "active",
           ) && (
             <p className={styles.notice}>
-              Room này có room con đang hoạt động. Đóng room cha không tự đóng
-              room con.
+              Phòng này có phòng con đang hoạt động. Đóng phòng cha không tự đóng
+              phòng con.
             </p>
           )}
-          {scheduleLoading ? (
-            <p>Đang tải lịch…</p>
-          ) : (
-            <>
-              {schedule && (
-                <p>
-                  Lịch gần nhất:{" "}
-                  {new Date(schedule.close_at).toLocaleString("vi-VN")} ·{" "}
-                  {schedule.status === "pending"
-                    ? "Đang chờ"
-                    : schedule.status === "completed"
-                      ? "Đã thực thi"
-                      : "Đã hủy"}
-                </p>
-              )}
-              <label>
-                Lý do
-                <input
-                  required
-                  minLength={3}
-                  maxLength={1000}
-                  value={reason}
-                  disabled={busy}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              </label>
-              {lifecycleRoom.status === "active" && (
-                <>
-                  <label>
-                    Thời điểm ngừng nhận nội dung mới (giờ địa phương)
-                    <input
-                      type="datetime-local"
-                      value={closeAt}
-                      disabled={busy}
-                      onChange={(e) => setCloseAt(e.target.value)}
-                    />
-                  </label>
-                  <p>
-                    Báo trước mặc định ít nhất 7 ngày; tới hạn room chuyển sang
-                    chỉ đọc.
-                  </p>
-                </>
-              )}
-              <div className={styles.actions}>
-                {lifecycleRoom.status === "active" && (
-                  <Button
-                    disabled={busy}
-                    onClick={() => void changeLifecycle("schedule")}
-                  >
-                    {schedule?.status === "pending"
-                      ? "Đổi lịch"
-                      : "Lập lịch ngừng hoạt động"}
-                  </Button>
-                )}
-                {schedule?.status === "pending" ? (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => void changeLifecycle("cancel")}
-                  >
-                    Hủy lịch
-                  </Button>
-                ) : (
-                  <>
-                    {lifecycleRoom.status === "active" && (
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              "Chuyển room sang chỉ đọc ngay? Nội dung cũ vẫn được giữ.",
-                            )
-                          )
-                            void changeLifecycle("read_only");
-                        }}
-                      >
-                        Chỉ đọc ngay
-                      </Button>
-                    )}
-                    {lifecycleRoom.status === "read_only" && (
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void changeLifecycle("archived")}
-                      >
-                        Lưu trữ
-                      </Button>
-                    )}
-                    {lifecycleRoom.status !== "active" && (
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void changeLifecycle("active")}
-                      >
-                        Mở hoạt động
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
-            </>
-          )}
+          <label>
+            Lý do
+            <input
+              required
+              minLength={3}
+              maxLength={1000}
+              value={reason}
+              disabled={busy}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <div className={styles.actions}>
+            {lifecycleRoom.status === "active" && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: "Chuyển phòng thảo luận sang chỉ đọc?",
+                      message: "Người dùng sẽ không thể tạo bài viết mới. Nội dung cũ vẫn được giữ.",
+                      confirmLabel: "Chuyển sang chỉ đọc",
+                    })
+                  )
+                    void changeLifecycle("read_only");
+                }}
+              >
+                Chuyển sang chỉ đọc
+              </Button>
+            )}
+            {lifecycleRoom.status === "read_only" && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void changeLifecycle("archived")}
+              >
+                Lưu trữ
+              </Button>
+            )}
+            {lifecycleRoom.status !== "active" && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void changeLifecycle("active")}
+              >
+                Mở lại
+              </Button>
+            )}
+          </div>
           <Button
             variant="ghost"
             disabled={busy}
             onClick={() => setLifecycleRoom(null)}
           >
-            Đóng bảng vòng đời
+            Đóng
           </Button>
         </section>
       )}
@@ -531,21 +424,15 @@ export function RoomAdmin() {
         <p>Đang tải…</p>
       ) : (
         <div className={styles.list}>
-          {!filtered.length && <p>Không có room phù hợp.</p>}
+          {!filtered.length && <p>Không có phòng thảo luận phù hợp.</p>}
           {filtered.slice((page - 1) * 20, page * 20).map((room) => (
             <article key={room.id} className={styles.item}>
               <div>
                 <strong>{room.name}</strong>
                 <p>
-                  {typeLabels[room.roomType]} · {statusLabels[room.status]}
+                  {ROOM_TYPE_LABELS[room.roomType]} · {statusLabels[room.status]}
                 </p>
                 <small>/{room.slug}</small>
-                {room.closureAt && (
-                  <p>
-                    Ngừng hoạt động:{" "}
-                    {new Date(room.closureAt).toLocaleString("vi-VN")}
-                  </p>
-                )}
               </div>
               <div className={styles.actions}>
                 <Button
@@ -557,10 +444,10 @@ export function RoomAdmin() {
                 </Button>
                 <Button
                   variant="ghost"
-                  disabled={busy || scheduleLoading}
-                  onClick={() => void openLifecycle(room)}
+                  disabled={busy}
+                  onClick={() => openLifecycle(room)}
                 >
-                  Vòng đời
+                  Trạng thái
                 </Button>
               </div>
             </article>

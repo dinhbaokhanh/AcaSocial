@@ -15,7 +15,6 @@ export function RoomReader({ id }: { id: string }) {
 function RoomReaderSession({ id }: { id: string }) {
   const { user } = useAuth();
   const { selectRoom } = useRoom();
-  const [now, setNow] = useState(0);
   const [room, setRoom] = useState<Room | null>(null),
     [posts, setPosts] = useState<Discussion[]>([]);
   const [page, setPage] = useState(1),
@@ -34,7 +33,6 @@ function RoomReaderSession({ id }: { id: string }) {
           limit: 20,
         });
         if (active) {
-          setNow(Date.now());
           setRoom(r);
           setPosts(result.data);
           setPages(Math.max(1, result.meta.totalPages));
@@ -44,7 +42,7 @@ function RoomReaderSession({ id }: { id: string }) {
         if (active) {
           setRoom(null);
           setPosts([]);
-          setError(e instanceof Error ? e.message : "Không tải được room");
+          setError(e instanceof Error ? e.message : "Không tải được phòng thảo luận");
         }
       } finally {
         if (active) setLoading(false);
@@ -58,10 +56,8 @@ function RoomReaderSession({ id }: { id: string }) {
     };
   }, [id, page, user?.id, user?.role]);
   if (error) return <p role="alert">{error}</p>;
-  if (!room) return <p>Đang tải room…</p>;
-  const writable =
-    room.status === "active" &&
-    (!room.closureAt || new Date(room.closureAt).getTime() > now);
+  if (!room) return <p>Đang tải phòng thảo luận…</p>;
+  const writable = room.status === "active";
   return (
     <section className={styles.page}>
       <header>
@@ -70,23 +66,16 @@ function RoomReaderSession({ id }: { id: string }) {
       </header>
       {!writable && (
         <p className={styles.notice}>
-          Room đã ngừng nhận nội dung mới. Bạn vẫn có thể đọc các bài đăng cũ
-          theo quyền truy cập.
-        </p>
-      )}
-      {room.closureAt && (
-        <p>
-          Thời điểm ngừng hoạt động:{" "}
-          {new Date(room.closureAt).toLocaleString("vi-VN")}
+          Phòng thảo luận đã ngừng nhận nội dung mới. Bạn vẫn có thể đọc các bài viết cũ.
         </p>
       )}
       {writable && (
         <Link href="/" onClick={() => selectRoom(room)}>
-          Mở room trong bảng tin →
+          Mở phòng trong Bảng tin →
         </Link>
       )}
       {loading && <p role="status">Đang cập nhật…</p>}
-      {!posts.length && !loading && <p>Chưa có bài đăng.</p>}
+      {!posts.length && !loading && <p>Chưa có bài viết.</p>}
       {posts.map((post) => (
         <KnowledgePostCard
           key={post.id}

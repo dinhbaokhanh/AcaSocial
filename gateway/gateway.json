@@ -404,32 +404,6 @@
       ]
     },
     {
-      "endpoint": "/api/discussions/{id}/accept",
-      "method": "PATCH",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/discussions/{id}/accept"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/discussions/{id}/accept",
-      "method": "DELETE",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/discussions/{id}/accept"
-        }
-      ]
-    },
-    {
       "endpoint": "/api/discussions/{id}/vote",
       "method": "POST",
       "auth_required": true,
@@ -531,6 +505,32 @@
             "${DISCUSSION_SERVICE_URL}"
           ],
           "url_pattern": "/comments/{id}/vote"
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/comments/{id}/helpful",
+      "method": "POST",
+      "auth_required": true,
+      "backend": [
+        {
+          "host": [
+            "${DISCUSSION_SERVICE_URL}"
+          ],
+          "url_pattern": "/comments/{id}/helpful"
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/comments/{id}/helpful",
+      "method": "DELETE",
+      "auth_required": true,
+      "backend": [
+        {
+          "host": [
+            "${DISCUSSION_SERVICE_URL}"
+          ],
+          "url_pattern": "/comments/{id}/helpful"
         }
       ]
     },
@@ -911,19 +911,6 @@
       ]
     },
     {
-      "endpoint": "/api/rooms/{id}/join",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/join"
-        }
-      ]
-    },
-    {
       "endpoint": "/api/rooms/{id}/rules",
       "method": "POST",
       "auth_required": true,
@@ -937,19 +924,6 @@
       ]
     },
     {
-      "endpoint": "/api/rooms/{id}/members/{userId}",
-      "method": "PATCH",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/members/{userId}"
-        }
-      ]
-    },
-    {
       "endpoint": "/api/rooms/{id}/status",
       "method": "PATCH",
       "auth_required": true,
@@ -959,85 +933,6 @@
             "${DISCUSSION_SERVICE_URL}"
           ],
           "url_pattern": "/rooms/{id}/status"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/discussions/{id}/answers",
-      "method": "GET",
-      "auth_required": false,
-      "auth_optional": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/discussions/{id}/answers"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/discussions/{id}/answers",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/discussions/{id}/answers"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/answers/{id}",
-      "method": "PATCH",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/answers/{id}"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/answers/{id}",
-      "method": "DELETE",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/answers/{id}"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/discussions/{id}/accepted-answer",
-      "method": "PATCH",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/discussions/{id}/accepted-answer"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/discussions/{id}/accepted-answer",
-      "method": "DELETE",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/discussions/{id}/accepted-answer"
         }
       ]
     },
@@ -1086,32 +981,6 @@
             "${IDENTITY_SERVICE_URL}"
           ],
           "url_pattern": "/admin/users/{id}/role-audits"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/answers/{id}/vote",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/answers/{id}/vote"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/answers/{id}/vote",
-      "method": "DELETE",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/answers/{id}/vote"
         }
       ]
     },
@@ -1241,19 +1110,6 @@
       ]
     },
     {
-      "endpoint": "/api/rooms/{id}/members",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/members"
-        }
-      ]
-    },
-    {
       "endpoint": "/api/rooms/{id}/policy-history",
       "method": "GET",
       "auth_required": true,
@@ -1293,441 +1149,6 @@
       ],
       "required_roles": [
         "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/rooms/{id}/closure-schedule",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/closure-schedule"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/rooms/{id}/closure-schedule",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/closure-schedule"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/rooms/{id}/closure-schedule",
-      "method": "PATCH",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/closure-schedule"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/rooms/{id}/closure-schedule/cancel",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/closure-schedule/cancel"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/room-announcements",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/room-announcements"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/gamification/me",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/gamification/me"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/gamification/me/courses",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/gamification/me/courses"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/gamification/me/ledger",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/gamification/me/ledger"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/gamification/me/badges",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/gamification/me/badges"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/gamification/badges",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/gamification/badges"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/rules",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/rules"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/rules",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/rules"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/audits",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/audits"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/reconciliation-jobs",
-      "method": "GET",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/reconciliation-jobs"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/reconciliation-jobs",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/reconciliation-jobs"
-        }
-      ],
-      "required_roles": [
-        "admin"
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/gaps",
-      "method": "GET",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/gaps"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/references",
-      "method": "GET",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/references"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/failures",
-      "method": "GET",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/failures"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/inbox",
-      "method": "GET",
-      "auth_required": true,
-      "required_roles": ["admin"],
-      "backend": [
-        {
-          "host": ["${GAMIFICATION_SERVICE_URL}"],
-          "url_pattern": "/admin/gamification/inbox"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/inbox/{id}/retry",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": ["admin"],
-      "backend": [
-        {
-          "host": ["${GAMIFICATION_SERVICE_URL}"],
-          "url_pattern": "/admin/gamification/inbox/{id}/retry"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/gaps/{id}/retry",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/gaps/{id}/retry"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/references/{id}/retry",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/references/{id}/retry"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/failures/{id}/retry",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/failures/{id}/retry"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/rebuild-jobs",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/rebuild-jobs"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/reconciliation-jobs/{id}/findings",
-      "method": "GET",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/reconciliation-jobs/{id}/findings"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/metrics",
-      "method": "GET",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/metrics"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/replay-jobs",
-      "method": "GET",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/replay-jobs"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/replay-jobs",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/replay-jobs"
-        }
-      ]
-    },
-    {
-      "endpoint": "/api/admin/gamification/replay-jobs/{id}/execute",
-      "method": "POST",
-      "auth_required": true,
-      "required_roles": [
-        "admin"
-      ],
-      "backend": [
-        {
-          "host": [
-            "${GAMIFICATION_SERVICE_URL}"
-          ],
-          "url_pattern": "/admin/gamification/replay-jobs/{id}/execute"
-        }
       ]
     }
   ]
