@@ -12,7 +12,7 @@ type ConfirmOptions = {
   cancelLabel?: string
   danger?: boolean
 }
-type PromptOptions = ConfirmOptions & { label: string; placeholder?: string; minLength?: number }
+type PromptOptions = ConfirmOptions & { label: string; placeholder?: string; minLength?: number; maxLength?: number }
 type ConfirmApi = {
   confirm: (options: ConfirmOptions) => Promise<boolean>
   prompt: (options: PromptOptions) => Promise<string | null>
@@ -61,7 +61,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
 
   const minLength = request?.minLength ?? 1
   const trimmed = value.trim()
-  const valid = !request?.withInput || trimmed.length >= minLength
+  const valid = !request?.withInput || (trimmed.length >= minLength && trimmed.length <= (request.maxLength ?? Infinity))
 
   return (
     <ConfirmContext.Provider value={api}>
@@ -89,6 +89,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               label={request.label}
               placeholder={request.placeholder}
               required
+              maxLength={request.maxLength}
               rows={3}
               value={value}
               onChange={(event) => setValue(event.target.value)}

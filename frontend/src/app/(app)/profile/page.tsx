@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth/context'
 import { discussionsApi } from '@/lib/api/discussions'
@@ -17,44 +17,54 @@ import styles from './profile.module.css'
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth()
   const [activeTab, setActiveTab] = useState<'all' | PostStatus>('all')
-  const [posts, setPosts] = useState<Discussion[]>([])
-  const [loadingPosts, setLoadingPosts] = useState(false)
-  const [errorPosts, setErrorPosts] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortBy>('newest')
-
-  const fetchMyPosts = useCallback(async () => {
-    if (!user) return
-    setLoadingPosts(true)
-    setErrorPosts(null)
-    try {
-      const res = await discussionsApi.list({
-        authorId: user.id,
-        status: activeTab === 'all' ? undefined : activeTab,
-        limit: 20,
-        search,
-        sort,
-      })
-      setPosts(res.data)
-    } catch {
-      setErrorPosts('Không thể tải bài viết của bạn.')
-    } finally {
-      setLoadingPosts(false)
-    }
-  }, [user, activeTab, search, sort])
+  const [page, setPage] = useState(1)
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState<{ key: string; data?: Discussion[]; pages?: number; error?: string }>()
+  const userId = user?.id
+  const requestKey = JSON.stringify([userId, activeTab, query, sort, page, retry])
+  const current = result?.key === requestKey ? result : undefined
+  const posts = current?.data ?? []
+  const loadingPosts = !current
+  const errorPosts = current?.error
 
   useEffect(() => {
-    if (!user) return
-    void fetchMyPosts()
-  }, [user, activeTab, sort, fetchMyPosts])
-
-  // Debounce search separately to avoid calling API on every keystroke
-  useEffect(() => {
+    if (search.trim() === query) return
     const timer = setTimeout(() => {
-      void fetchMyPosts()
+      setQuery(search.trim())
+      setPage(1)
     }, 300)
     return () => clearTimeout(timer)
-  }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query, search])
+
+  useEffect(() => {
+    if (!userId) return
+    const controller = new AbortController()
+    const { signal } = controller
+    void discussionsApi.list({
+      authorId: userId,
+      status: activeTab === 'all' ? undefined : activeTab,
+      page,
+      limit: 20,
+      search: query,
+      sort,
+    }, signal).then((response) => {
+      if (signal.aborted) return
+      const pages = Math.max(1, response.meta.totalPages)
+      if (page > pages) setPage(pages)
+      else setResult({ key: requestKey, data: response.data, pages })
+    }).catch(() => {
+      if (!signal.aborted) setResult({ key: requestKey, error: 'Không thể tải bài viết của bạn.' })
+    })
+    return () => controller.abort()
+  }, [activeTab, page, query, requestKey, sort, userId])
+
+  function changeTab(tab: 'all' | PostStatus) {
+    setActiveTab(tab)
+    setPage(1)
+  }
 
   if (authLoading) {
     return <LoadingState label="Đang tải hồ sơ…" />
@@ -208,7 +218,7 @@ export default function ProfilePage() {
           role="tab"
           aria-selected={activeTab === 'all'}
           className={`${styles.tabBtn} ${activeTab === 'all' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('all')}
+          onClick={() => changeTab('all')}
         >
           Tất cả
         </button>
@@ -217,7 +227,7 @@ export default function ProfilePage() {
           role="tab"
           aria-selected={activeTab === 'open'}
           className={`${styles.tabBtn} ${activeTab === 'open' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('open')}
+          onClick={() => changeTab('open')}
         >
           Đang mở
         </button>
@@ -226,7 +236,7 @@ export default function ProfilePage() {
           role="tab"
           aria-selected={activeTab === 'closed'}
           className={`${styles.tabBtn} ${activeTab === 'closed' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('closed')}
+          onClick={() => changeTab('closed')}
         >
           Đã đóng
         </button>
@@ -250,7 +260,10 @@ export default function ProfilePage() {
         <select
           className={styles.sortSelect}
           value={sort}
-          onChange={(e) => setSort(e.target.value as SortBy)}
+          onChange={(e) => {
+            setSort(e.target.value as SortBy)
+            setPage(1)
+          }}
           aria-label="Sắp xếp bài viết"
         >
           <option value="newest">Mới nhất</option>
@@ -261,7 +274,7 @@ export default function ProfilePage() {
 
       {/* Posts Section */}
       {loadingPosts && <LoadingState label="Đang tải bài viết…" />}
-      {errorPosts && <ErrorState message={errorPosts} onRetry={fetchMyPosts} />}
+      {errorPosts && <ErrorState message={errorPosts} onRetry={() => setRetry((value) => value + 1)} />}
 
       {!loadingPosts && !errorPosts && posts.length === 0 && (
         <EmptyState
@@ -285,6 +298,13 @@ export default function ProfilePage() {
             <KnowledgePostCard key={post.id} discussion={post} />
           ))}
         </div>
+      )}
+      {current?.pages !== undefined && current.pages > 1 && (
+        <nav className={styles.filterToolbar} aria-label="Phân trang bài viết của tôi">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trang trước</Button>
+          <span>Trang {page}/{current.pages}</span>
+          <Button variant="outline" size="sm" disabled={page >= current.pages} onClick={() => setPage(page + 1)}>Trang sau</Button>
+        </nav>
       )}
     </div>
   )

@@ -8,10 +8,12 @@ import { DataSource, In } from 'typeorm';
 import { authenticated, lockPost } from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
 import { Discussion } from '../discussions/entities/discussion.entity';
+import { DiscussionsService } from '../discussions/discussions.service';
 import { DiscussionMedia } from '../discussions/entities/discussion-media.entity';
 import { Tag } from '../tags/entities/tag.entity';
 import { ReviewContentDto } from './moderation.dto';
 import { ModerationReview } from './moderation.entity';
+import type { Step7Result } from './step7-client';
 import { RoomsService } from '../rooms/rooms.service';
 import { Room } from '../rooms/room.entity';
 import { MediaReferenceService } from '../common/media-reference.service';
@@ -19,6 +21,12 @@ import { ContentPresenter } from '../common/content-presenter';
 import { TargetType } from '../votes/enums/target-type.enum';
 
 export type ReviewTarget = 'discussion';
+
+type AiAnalysis = {
+  state: 'pending' | 'processing' | 'succeeded' | 'failed';
+  step7: Step7Result | null;
+};
+
 @Injectable()
 export class ModerationService {
   constructor(
@@ -26,6 +34,7 @@ export class ModerationService {
     private readonly rooms: RoomsService,
     private readonly media: MediaReferenceService,
     private readonly presenter: ContentPresenter,
+    private readonly discussions: DiscussionsService,
   ) {}
 
   private async scope(user: GatewayUser) {
@@ -64,7 +73,7 @@ export class ModerationService {
         .getCount();
     const [posts, total] = await qb
       .andWhere('post.moderationStatus = :status', { status })
-      .orderBy('post.updatedAt', status === 'pending' ? 'ASC' : 'DESC')
+      .orderBy('post.createdAt', 'DESC')
       .addOrderBy('post.id', 'ASC')
       .skip((page - 1) * 30)
       .take(30)
@@ -91,6 +100,30 @@ export class ModerationService {
             order: { createdAt: 'DESC' },
           })
       : [];
+    const analyses = posts.length
+      ? await this.db.query<(AiAnalysis & { postId: string })[]>(
+          `SELECT DISTINCT ON (c.entity_id) c.entity_id AS "postId", j.state,
+                    j.result->'step7' AS step7
+             FROM unnest($1::uuid[], $2::integer[]) AS page(id, version)
+             JOIN discussions p ON p.id = page.id AND p.content_version = page.version
+               AND p.moderation_status = $3 AND p.deleted_at IS NULL
+             JOIN moderation_cases c ON c.entity_id = page.id
+               AND c.content_version = page.version AND c.entity_type = 'discussion'
+             JOIN ai_moderation_jobs j ON j.case_id = c.id
+               AND j.content_version = page.version
+             WHERE j.title = CASE WHEN $3 = 'pending'
+                 THEN COALESCE(p.pending_revision->>'title', p.title) ELSE p.title END
+               AND j.content = CASE WHEN $3 = 'pending'
+                 THEN COALESCE(p.pending_revision->>'content', p.content) ELSE p.content END
+               AND (j.state IN ('succeeded', 'failed') OR
+                 (j.state IN ('pending', 'processing') AND c.status IN ('open', 'claimed')))
+             ORDER BY c.entity_id, j.created_at DESC, j.id DESC`,
+          [posts.map((p) => p.id), posts.map((p) => p.contentVersion), status],
+        )
+      : [];
+    const analysisByPost = new Map(
+      analyses.map(({ postId, ...analysis }) => [postId, analysis]),
+    );
     const presented = await this.presenter.many(
       posts,
       user,
@@ -121,6 +154,7 @@ export class ModerationService {
         isRevision:
           post.moderationStatus === 'pending' && !!post.pendingRevision,
         moderationNote: post.moderationNote,
+        aiAnalysis: analysisByPost.get(post.id) ?? null,
         media:
           post.moderationStatus === 'pending' && post.pendingRevision
             ? post.pendingRevision.mediaIds.map((mediaId) => ({ mediaId }))
@@ -142,7 +176,8 @@ export class ModerationService {
     const scope = await this.scope(user);
     if (type !== 'discussion')
       throw new BadRequestException('Only posts require approval');
-    if (dto.decision !== 'allow' && !dto.note?.trim())
+    const note = dto.note?.trim() ?? '';
+    if (dto.decision !== 'allow' && !note)
       throw new BadRequestException('Vui lòng nhập lý do xử lý');
     return this.db.transaction(async (manager) => {
       const post = await lockPost(manager, id, dto.decision === 'allow');
@@ -158,7 +193,9 @@ export class ModerationService {
         throw new ConflictException('Content changed; reload before reviewing');
       const draft =
         post.moderationStatus === 'pending' ? post.pendingRevision : null;
-      if (dto.decision === 'allow') {
+      if (dto.decision === 'delete') {
+        await this.discussions.deleteLockedPost(manager, post);
+      } else if (dto.decision === 'allow') {
         const attachments = draft
           ? draft.mediaIds
           : (await manager.findBy(DiscussionMedia, { discussionId: id })).map(
@@ -219,8 +256,10 @@ export class ModerationService {
         post.moderationStatus = 'hidden';
         post.visibility = 'hidden';
       }
-      post.moderationNote = dto.note?.trim() ?? '';
-      await manager.save(post);
+      if (dto.decision !== 'delete') {
+        post.moderationNote = note;
+        await manager.save(post);
+      }
       const [aiRun] = await manager.query(`SELECT r.id FROM ai_inference_runs r JOIN ai_moderation_jobs j ON j.id=r.id
         WHERE r.entity_id=$1 AND r.content_version=$2 AND j.state='succeeded' ORDER BY r.created_at DESC LIMIT 1`, [id, post.contentVersion]);
       await manager.save(
@@ -231,16 +270,18 @@ export class ModerationService {
           contentVersion: post.contentVersion,
           decision: dto.decision,
           reasonCodes: [],
-          note: post.moderationNote,
+          note,
           reviewerId: actor,
           relatedAiRunId: aiRun?.id ?? null,
         }),
       );
       await manager.query(`UPDATE moderation_cases SET status='resolved',resolved_at=now(),resolution_action=$3,resolution_note=$4
-        WHERE entity_type='discussion' AND entity_id=$1 AND content_version=$2 AND status IN ('open','claimed')`, [id, post.contentVersion, dto.decision, post.moderationNote]);
+        WHERE entity_type='discussion' AND entity_id=$1 AND (content_version=$2 OR $3='delete')
+          AND status IN ('open','claimed')`, [id, post.contentVersion, dto.decision, note]);
       await manager.query(`UPDATE content_reports SET status='resolved' WHERE case_id IN
-        (SELECT id FROM moderation_cases WHERE entity_id=$1 AND content_version=$2 AND status='resolved')`, [id, post.contentVersion]);
-      return { id, moderationStatus: post.moderationStatus };
+        (SELECT id FROM moderation_cases WHERE entity_type='discussion' AND entity_id=$1
+          AND (content_version=$2 OR $3::boolean) AND status='resolved')`, [id, post.contentVersion, dto.decision === 'delete']);
+      return dto.decision === 'delete' ? { id, deleted: true } : { id, moderationStatus: post.moderationStatus };
     });
   }
 }

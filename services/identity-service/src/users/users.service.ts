@@ -89,6 +89,10 @@ export class UsersService {
 
   private changeRoleInTransaction(id: string, dto: ChangeUserRoleDto, actor: User) {
     return this.userRepo.manager.transaction(async (manager) => {
+      // Serialize changes to the administrator count across targets and instances.
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext('acasocial.admin-membership'))");
+      const currentActor = await manager.findOneBy(User, { id: actor.id });
+      if (currentActor?.role !== Role.ADMIN) throw new ForbiddenException('Admin role required');
       const user = await manager.findOne(User, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!user) throw new NotFoundException('User not found');
       if (user.id === actor.id && dto.role !== Role.ADMIN)
@@ -243,14 +247,20 @@ export class UsersService {
     const match = await bcrypt.compare(dto.password, user.passwordHash);
     if (!match) throw new UnauthorizedException('Incorrect password');
 
-    await this.refreshTokenRepo.update({ userId: user.id }, { revoked: true });
-    await this.tokenRevocation.revokeAccessTokens(user.id);
+    await this.userRepo.manager.transaction(async (manager) => {
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext('acasocial.admin-membership'))");
+      const current = await manager.findOne(User, { where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
+      if (!current || current.passwordHash !== user.passwordHash) throw new UnauthorizedException('Authentication required');
+      if (current.role === Role.ADMIN && await manager.count(User, { where: { role: Role.ADMIN } }) <= 1) {
+        throw new ForbiddenException('The system must retain at least one admin');
+      }
+      await manager.update(RefreshToken, { userId: user.id }, { revoked: true });
+      await this.tokenRevocation.revokeAccessTokens(user.id);
 
-    // TTL = thời gian còn lại thực tế của token, tối thiểu 1 giây
-    const ttl = Math.max(1, exp - Math.floor(Date.now() / 1000));
-    await this.redis.set(`blacklist:${jti}`, '1', 'EX', ttl);
-
-    await this.userRepo.softDelete(user.id);
+      const ttl = Math.max(1, exp - Math.floor(Date.now() / 1000));
+      await this.redis.set(`blacklist:${jti}`, '1', 'EX', ttl);
+      await manager.softDelete(User, user.id);
+    });
 
     return { message: 'Account deleted successfully' };
   }

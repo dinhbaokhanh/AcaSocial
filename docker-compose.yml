@@ -188,6 +188,7 @@ services:
       IDENTITY_SERVICE_URL: http://identity-service:8081
       ACADEMIC_SERVICE_URL: http://academic-service:8086
       AI_SERVICE_URL: http://ai-service:8087
+      STEP7_MODERATION_URL: ${STEP7_MODERATION_URL:-}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
       DB_PORT: 5432
       DB_USERNAME: ${DB_USERNAME}

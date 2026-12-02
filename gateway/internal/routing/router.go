@@ -1,8 +1,6 @@
 package routing
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -28,58 +26,7 @@ func NewRouter(cfg *config.GatewayConfig) (http.Handler, error) {
 
 	// Thu thập danh sách unique host từ tất cả endpoint để dùng trong health check.
 	// Dùng map để dedup — nhiều route có thể trỏ về cùng một service.
-	backendHosts := collectBackendHosts(cfg)
-
-	// Route kiểm tra trạng thái Gateway + Redis + các downstream service
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		overallStatus := "ok"
-		httpStatus := http.StatusOK
-		checks := map[string]string{}
-
-		// 1. Kiểm tra Redis
-		if middleware.RedisClient != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			if err := middleware.RedisClient.Ping(ctx).Err(); err != nil {
-				checks["redis"] = "unreachable"
-				overallStatus = "degraded"
-				httpStatus = http.StatusServiceUnavailable
-			} else {
-				checks["redis"] = "ok"
-			}
-		} else {
-			checks["redis"] = "not_configured"
-		}
-
-		// 2. Kiểm tra khả năng kết nối tới từng downstream service.
-		// Các service chưa có endpoint /health riêng nên mọi phản hồi < 500 (kể cả 403/404)
-		// được coi là "service đang chạy và trả lời được".
-		// Dùng HTTP client với timeout ngắn để không block lâu.
-		httpClient := &http.Client{Timeout: 2 * time.Second}
-		for name, host := range backendHosts {
-			resp, err := httpClient.Get(host + "/health")
-			if err != nil {
-				checks[name] = "unreachable"
-				overallStatus = "degraded"
-				httpStatus = http.StatusServiceUnavailable
-				continue
-			}
-			// Luôn đóng body, kể cả khi backend trả 5xx, để không rò kết nối.
-			resp.Body.Close()
-			if resp.StatusCode >= 500 {
-				checks[name] = "unreachable"
-				overallStatus = "degraded"
-				httpStatus = http.StatusServiceUnavailable
-			} else {
-				checks[name] = "ok"
-			}
-		}
-
-		checks["status"] = overallStatus
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(httpStatus)
-		_ = json.NewEncoder(w).Encode(checks)
-	})
+	mux.HandleFunc("GET /health", newHealthHandler(collectBackendHosts(cfg)))
 
 	// Các route khác sẽ được load từ file config
 	for _, endpoint := range cfg.Endpoints {

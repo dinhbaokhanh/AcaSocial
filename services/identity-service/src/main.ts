@@ -1,11 +1,31 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import type Redis from 'ioredis';
+import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
 import { InternalTokenGuard } from './common/internal-token.guard';
+import { REDIS_CLIENT } from './common/redis.provider';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const adapter = app.getHttpAdapter();
+  const db = app.get(DataSource);
+  const redis = app.get<Redis>(REDIS_CLIENT);
+  const env = app.get(ConfigService);
+  adapter.get('/health', async (_request: unknown, response: unknown) => {
+    const [postgres, cache] = await Promise.allSettled([
+      db.query('SELECT 1'),
+      redis.status === 'ready' ? redis.ping() : Promise.reject(new Error('Redis is unavailable')),
+    ]);
+    const mailConfigured = ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USER', 'MAIL_PASS', 'MAIL_FROM'].every((key) => env.get(key));
+    const ready = postgres.status === 'fulfilled' && cache.status === 'fulfilled' && mailConfigured;
+    adapter.reply(response, {
+      status: ready ? 'ok' : 'degraded',
+      dependencies: { postgres: postgres.status === 'fulfilled' ? 'ok' : 'unavailable', redis: cache.status === 'fulfilled' ? 'ok' : 'unavailable', smtp: mailConfigured ? 'configured' : 'not_configured' },
+    }, ready ? 200 : 503);
+  });
 
   // Chặn mọi request không đến từ Gateway (thiếu hoặc sai X-Internal-Token).
   // Phải đăng ký trước ValidationPipe để guard chạy trước khi parse body.
