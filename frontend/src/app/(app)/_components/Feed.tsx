@@ -30,10 +30,7 @@ interface FeedProps {
   description?: string
 }
 
-export function Feed({
-  fixedTag,
-  description,
-}: FeedProps) {
+export function Feed({ fixedTag, description }: FeedProps) {
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
@@ -105,7 +102,7 @@ export function Feed({
   }
 
   const headerTitle = selectedRoom.name
-  const ctaLabel = '+ Tạo bài viết'
+  const ctaLabel = 'Tạo bài viết'
 
   const activeChips = [
     search && {
@@ -120,7 +117,8 @@ export function Feed({
     },
     status && {
       key: 'status',
-      label: POST_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status,
+      label:
+        POST_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status,
       onRemove: () => updateParam('status', ''),
     },
   ].filter(Boolean) as { key: string; label: string; onRemove: () => void }[]
@@ -169,7 +167,10 @@ export function Feed({
           <Select
             id="filter-status"
             options={
-              POST_STATUS_OPTIONS as unknown as { value: string; label: string }[]
+              POST_STATUS_OPTIONS as unknown as {
+                value: string
+                label: string
+              }[]
             }
             value={status}
             onChange={(e) => updateParam('status', e.target.value)}
@@ -257,7 +258,8 @@ export function Feed({
                 ← Trang trước
               </Button>
               <span className={styles.pageInfo}>
-                Trang {page}/{data.meta.totalPages} · {data.meta.totalItems} bài viết
+                Trang {page}/{data.meta.totalPages} · {data.meta.totalItems} bài
+                viết
               </span>
               <Button
                 variant="outline"

@@ -5,6 +5,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   'Content changed; reload before editing': 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trước khi sửa.',
   'Schedule changed; reload before editing': 'Lịch đã thay đổi. Hãy tải lại trước khi sửa.',
   'Course code already exists': 'Mã môn học đã tồn tại.',
+  'major code already exists': 'Mã ngành đã tồn tại.',
+  'Course already belongs to this major': 'Môn học đã thuộc ngành này.',
+  'Major course not found': 'Môn không còn trong ngành. Hãy tải lại dữ liệu.',
+  'Topic cannot be its own parent': 'Chủ đề không thể là chủ đề cha của chính nó.',
+  'One or more active topics do not exist': 'Có chủ đề không tồn tại hoặc đã ngừng hoạt động.',
+  'Duplicate topic': 'Một chủ đề bị chọn hai lần.',
   'Canonical room already exists': 'Ngữ cảnh học thuật này đã có phòng thảo luận. Hãy sử dụng hoặc mở lại phòng đó.',
   'Cancel the pending schedule before changing status': 'Hãy hủy lịch đang chờ trước khi đổi trạng thái.',
   'Closure deadline has passed': 'Đã tới hạn ngừng hoạt động. Hãy tải lại dữ liệu.',
@@ -183,7 +189,9 @@ export async function apiFetch<T>(
   // Handle 204 No Content
   if (response.status === 204) return undefined as T;
 
-  return response.json() as Promise<T>;
+  // Một số endpoint (vd. DELETE major-courses) trả 200 với body rỗng.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 // --------------------------------------------------------------------------
@@ -197,6 +205,9 @@ export const apiPost = <T>(path: string, body: unknown, auth = false) =>
 
 export const apiPatch = <T>(path: string, body: unknown, auth = true) =>
   apiFetch<T>(path, { method: 'PATCH', body: JSON.stringify(body), auth });
+
+export const apiPut = <T>(path: string, body: unknown, auth = true) =>
+  apiFetch<T>(path, { method: 'PUT', body: JSON.stringify(body), auth });
 
 export const apiDelete = <T>(path: string, auth = true) =>
   apiFetch<T>(path, { method: 'DELETE', auth });

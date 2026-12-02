@@ -18,6 +18,31 @@
   color: var(--color-text-secondary);
   margin-bottom: 14px;
 }
+.choose {
+  position: relative;
+  display: inline-block;
+  border: 1px solid var(--color-outline);
+  border-radius: 6px;
+  background: var(--color-surface);
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.choose:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.picker:disabled .choose {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.choose input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
 .files {
   list-style: none;
   display: grid;
