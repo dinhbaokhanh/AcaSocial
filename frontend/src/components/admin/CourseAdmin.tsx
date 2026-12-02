@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/context";
-import { academicApi, type CatalogItem } from "@/lib/api/academic";
+import { academicApi, type CatalogItem, type Topic } from "@/lib/api/academic";
 import { Button } from "@/components/ui/Button";
 import styles from "./CatalogAdmin.module.css";
 
@@ -26,6 +26,11 @@ export function CourseAdmin() {
   const [courseType, setCourseType] = useState<"required" | "elective">(
     "required",
   );
+  // Gán chủ đề cho môn: topicId -> relevanceWeight hiện tại.
+  const [topicCourse, setTopicCourse] = useState<CatalogItem | null>(null),
+    [allTopics, setAllTopics] = useState<Topic[]>([]),
+    [chosen, setChosen] = useState<Map<string, number>>(new Map()),
+    [topicsLoading, setTopicsLoading] = useState(false);
   const load = useCallback(async () => {
     try {
       const data = await academicApi.courses(page);
@@ -115,14 +120,58 @@ export function CourseAdmin() {
       setBusy(false);
     }
   }
+  async function openTopics(item: CatalogItem) {
+    setTopicCourse(item);
+    setChosen(new Map());
+    setTopicsLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      const [topics, current] = await Promise.all([
+        academicApi.topics(),
+        academicApi.courseTopics(item.id),
+      ]);
+      setAllTopics(topics.filter((t) => t.status === "active"));
+      setChosen(new Map(current.map((row) => [row.topicId, row.relevanceWeight])));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không tải được chủ đề");
+    } finally {
+      setTopicsLoading(false);
+    }
+  }
+  function toggleTopic(id: string) {
+    setChosen((current) => {
+      const next = new Map(current);
+      if (next.has(id)) next.delete(id);
+      else next.set(id, 1);
+      return next;
+    });
+  }
+  async function saveTopics() {
+    if (!topicCourse) return;
+    setBusy(true);
+    setError("");
+    try {
+      await academicApi.setCourseTopics(
+        topicCourse.id,
+        [...chosen].map(([topicId, relevanceWeight]) => ({ topicId, relevanceWeight })),
+      );
+      setNotice(`Đã lưu chủ đề cho ${topicCourse.name}.`);
+      setTopicCourse(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không lưu được chủ đề");
+    } finally {
+      setBusy(false);
+    }
+  }
   if (isLoading) return <p>Đang kiểm tra quyền…</p>;
   if (user?.role !== "admin") return <p>Bạn không có quyền truy cập.</p>;
   return (
     <section className={styles.page}>
       <header className={styles.header}>
         <div>
-          <h1>Quản lý danh mục học thuật</h1>
-          <p>Thêm và sửa môn học; dữ liệu cũ được giữ nguyên.</p>
+          <h2>Môn học</h2>
+          <p>Thêm, sửa môn học, gắn môn vào ngành và gán chủ đề.</p>
         </div>
         <Button onClick={() => form(null)} disabled={busy}>
           Thêm môn học
@@ -268,6 +317,45 @@ export function CourseAdmin() {
           </div>
         </form>
       )}
+      {topicCourse && (
+        <section className={styles.form}>
+          <h2>Chủ đề của “{topicCourse.name}”</h2>
+          {topicsLoading ? (
+            <p>Đang tải chủ đề…</p>
+          ) : !allTopics.length ? (
+            <p>Chưa có chủ đề đang hoạt động. Hãy thêm ở tab Chủ đề.</p>
+          ) : (
+            allTopics.map((t) => (
+              <label key={t.id} className={styles.toolbar}>
+                <input
+                  type="checkbox"
+                  style={{ width: "auto" }}
+                  checked={chosen.has(t.id)}
+                  onChange={() => toggleTopic(t.id)}
+                  disabled={busy}
+                />
+                {t.code} · {t.name}
+              </label>
+            ))
+          )}
+          <div className={styles.actions}>
+            <Button
+              disabled={busy || topicsLoading}
+              onClick={() => void saveTopics()}
+            >
+              {busy ? "Đang lưu…" : `Lưu chủ đề (${chosen.size})`}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setTopicCourse(null)}
+            >
+              Hủy
+            </Button>
+          </div>
+        </section>
+      )}
       {loading ? (
         <p>Đang tải…</p>
       ) : (
@@ -301,6 +389,13 @@ export function CourseAdmin() {
                   }}
                 >
                   Gắn ngành
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void openTopics(item)}
+                >
+                  Chủ đề
                 </Button>
               </div>
             </article>

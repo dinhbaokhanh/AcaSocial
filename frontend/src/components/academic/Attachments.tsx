@@ -1,55 +1,55 @@
-"use client";
-import Image from "next/image";
-import { useEffect, useState } from "react";
-import { mediaApi, type MediaUploadResponse } from "@/lib/api/media";
-import { ReviewIcon } from "@/components/ui/ReviewIcon";
-import styles from "./Attachments.module.css";
+'use client'
+import Image from 'next/image'
+import { useEffect, useState } from 'react'
+import { mediaApi, type MediaUploadResponse } from '@/lib/api/media'
+import { ReviewIcon } from '@/components/ui/ReviewIcon'
+import styles from './Attachments.module.css'
 
-type FailedFile = { file: File; error: string };
+type FailedFile = { file: File; error: string }
 export function AttachmentPicker({
   files,
   onChange,
   onBusy,
 }: {
-  files: MediaUploadResponse[];
-  onChange: (files: MediaUploadResponse[]) => void;
-  onBusy: (value: boolean) => void;
+  files: MediaUploadResponse[]
+  onChange: (files: MediaUploadResponse[]) => void
+  onBusy: (value: boolean) => void
 }) {
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [current, setCurrent] = useState("");
-  const [failed, setFailed] = useState<FailedFile[]>([]);
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [current, setCurrent] = useState('')
+  const [failed, setFailed] = useState<FailedFile[]>([])
   async function upload(selected: File[], remaining: FailedFile[] = failed) {
     if (files.length + remaining.length + selected.length > 10) {
-      setError("Chỉ được đính kèm tối đa 10 tệp.");
-      return;
+      setError('Chỉ được đính kèm tối đa 10 tệp.')
+      return
     }
     if (selected.some((f) => f.size > 10 * 1024 * 1024)) {
-      setError("Tệp vượt quá 10 MB.");
-      return;
+      setError('Tệp vượt quá 10 MB.')
+      return
     }
-    setBusy(true);
-    onBusy(true);
-    setError("");
-    const uploaded = [...files];
-    const failures = [...remaining];
+    setBusy(true)
+    onBusy(true)
+    setError('')
+    const uploaded = [...files]
+    const failures = [...remaining]
     for (const file of selected) {
-      setCurrent(file.name);
+      setCurrent(file.name)
       try {
-        const asset = await mediaApi.upload(file);
-        if (!uploaded.some((f) => f.id === asset.id)) uploaded.push(asset);
+        const asset = await mediaApi.upload(file)
+        if (!uploaded.some((f) => f.id === asset.id)) uploaded.push(asset)
       } catch (e) {
         failures.push({
           file,
-          error: e instanceof Error ? e.message : "Không thể kiểm tra tệp",
-        });
+          error: e instanceof Error ? e.message : 'Không thể kiểm tra tệp',
+        })
       }
     }
-    onChange(uploaded);
-    setFailed(failures);
-    setBusy(false);
-    setCurrent("");
-    onBusy(failures.length > 0);
+    onChange(uploaded)
+    setFailed(failures)
+    setBusy(false)
+    setCurrent('')
+    onBusy(failures.length > 0)
   }
   return (
     <fieldset className={styles.picker} disabled={busy}>
@@ -59,16 +59,19 @@ export function AttachmentPicker({
       <p className={styles.hint}>
         Tối đa 10 tệp, 10 MB/tệp. Tệp được quét virus trước khi đăng.
       </p>
-      <input
-        type="file"
-        multiple
-        aria-label="Chọn tệp đính kèm"
-        onChange={(event) => {
-          const selected = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          void upload(selected);
-        }}
-      />
+      <label className={styles.choose}>
+        <input
+          type="file"
+          multiple
+          aria-label="Chọn tệp đính kèm"
+          onChange={(event) => {
+            const selected = Array.from(event.target.files ?? [])
+            event.target.value = ''
+            void upload(selected)
+          }}
+        />
+        Chọn tệp
+      </label>
       {busy && (
         <p className={styles.scan} role="status">
           <ReviewIcon kind="clock" /> Đang tải và quét: {current}
@@ -119,7 +122,7 @@ export function AttachmentPicker({
               onClick={() =>
                 void upload(
                   [item.file],
-                  failed.filter((_, i) => i !== index),
+                  failed.filter((_, i) => i !== index)
                 )
               }
             >
@@ -128,9 +131,9 @@ export function AttachmentPicker({
             <button
               type="button"
               onClick={() => {
-                const remaining = failed.filter((_, i) => i !== index);
-                setFailed(remaining);
-                onBusy(remaining.length > 0);
+                const remaining = failed.filter((_, i) => i !== index)
+                setFailed(remaining)
+                onBusy(remaining.length > 0)
               }}
             >
               Gỡ
@@ -144,26 +147,26 @@ export function AttachmentPicker({
         </p>
       )}
     </fieldset>
-  );
+  )
 }
 export function AttachmentList({ media }: { media: { mediaId: string }[] }) {
   const [result, setResult] = useState<{
-    ids: string;
-    assets: (MediaUploadResponse | null)[];
-  } | null>(null);
-  const ids = media.map((m) => m.mediaId).join(",");
+    ids: string
+    assets: (MediaUploadResponse | null)[]
+  } | null>(null)
+  const ids = media.map((m) => m.mediaId).join(',')
   useEffect(() => {
-    let active = true;
+    let active = true
     Promise.all(
-      ids ? ids.split(",").map((id) => mediaApi.get(id).catch(() => null)) : [],
+      ids ? ids.split(',').map((id) => mediaApi.get(id).catch(() => null)) : []
     ).then((assets) => {
-      if (active) setResult({ ids, assets });
-    });
+      if (active) setResult({ ids, assets })
+    })
     return () => {
-      active = false;
-    };
-  }, [ids]);
-  if (!media.length) return null;
+      active = false
+    }
+  }, [ids])
+  if (!media.length) return null
   return (
     <section className={styles.attachments} aria-label="Tệp đính kèm">
       <h3>
@@ -175,10 +178,10 @@ export function AttachmentList({ media }: { media: { mediaId: string }[] }) {
         <ul className={styles.files}>
           {result.assets.map((asset, index) => (
             <li className={styles.file} key={media[index].mediaId}>
-              {asset?.scanStatus === "clean" &&
+              {asset?.scanStatus === 'clean' &&
               /^https?:\/\//.test(asset.secureUrl) ? (
                 <div>
-                  {asset.mimeType.startsWith("image/") && (
+                  {asset.mimeType.startsWith('image/') && (
                     <a
                       href={asset.secureUrl}
                       target="_blank"
@@ -189,7 +192,7 @@ export function AttachmentList({ media }: { media: { mediaId: string }[] }) {
                         width={600}
                         height={360}
                         src={asset.secureUrl}
-                        alt={asset.originalName ?? "Ảnh đính kèm"}
+                        alt={asset.originalName ?? 'Ảnh đính kèm'}
                         loading="lazy"
                         className={styles.thumbnail}
                       />
@@ -203,7 +206,7 @@ export function AttachmentList({ media }: { media: { mediaId: string }[] }) {
                     {asset.originalName ?? asset.mimeType} ↗
                   </a>
                   <small>
-                    {Math.ceil(asset.sizeBytes / 1024)} KB ·{" "}
+                    {Math.ceil(asset.sizeBytes / 1024)} KB ·{' '}
                     <span className={styles.clean}>
                       ✓ Không phát hiện mối đe dọa
                     </span>
@@ -211,12 +214,9 @@ export function AttachmentList({ media }: { media: { mediaId: string }[] }) {
                 </div>
               ) : (
                 <div>
-                  <strong>
-                    {asset?.originalName ?? "Tệp không khả dụng"}
-                  </strong>
+                  <strong>{asset?.originalName ?? 'Tệp không khả dụng'}</strong>
                   <small className={styles.error}>
-                    Chưa xác minh kết quả quét. Chủ tệp cần tải lại để kiểm
-                    tra.
+                    Chưa xác minh kết quả quét. Chủ tệp cần tải lại để kiểm tra.
                   </small>
                 </div>
               )}
@@ -225,5 +225,5 @@ export function AttachmentList({ media }: { media: { mediaId: string }[] }) {
         </ul>
       )}
     </section>
-  );
+  )
 }
