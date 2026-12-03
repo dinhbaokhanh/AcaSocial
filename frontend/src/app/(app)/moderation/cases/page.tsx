@@ -1,7 +1,7 @@
 "use client";
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ReviewIcon } from '@/components/ui/ReviewIcon';
@@ -13,7 +13,11 @@ import { useConfirm } from '@/lib/confirm/context';
 import styles from './cases.module.css';
 
 const caseStatuses = { open: 'Chưa nhận', claimed: 'Đã nhận', resolved: 'Đã xử lý' };
-const statusOptions = Object.entries(caseStatuses).map(([value, label]) => ({ value, label }));
+const caseStatusKeys = ['open', 'claimed', 'resolved'] as const;
+const statusIcons = { open: 'flag', claimed: 'clock', resolved: 'check' } as const;
+/** Khớp MODERATION_PAGE_SIZE mặc định của discussion-service. */
+const PAGE_SIZE = 30;
+const listDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const reasonOptions = [{ value: '', label: 'Tất cả lý do' }, ...REPORT_REASONS];
 const reasonLabels = new Map(REPORT_REASONS.map(({ value, label }) => [value, label]));
 const aiStates: Record<string, string> = {
@@ -43,6 +47,8 @@ interface Case {
   contentVersion: number;
   reportCount: number;
   status: keyof typeof caseStatuses;
+  assignedTo: string | null;
+  createdAt: string;
   post: {
     title: string;
     content: string;
@@ -74,18 +80,43 @@ export default function CasesPage() {
   );
 }
 
-function CasesRoute() {
-  const caseId = useSearchParams().get('case');
-  return <Cases key={caseId ?? 'list'} caseId={caseId} />;
+type CaseStatus = keyof typeof caseStatuses;
+type CaseFilters = { status: CaseStatus; reason: string; page: number };
+
+function readCaseFilters(params: Pick<URLSearchParams, 'get'>): CaseFilters {
+  const status = params.get('status');
+  const reason = params.get('reason');
+  const page = Number(params.get('page'));
+  return {
+    status: status && status in caseStatuses ? status as CaseStatus : 'open',
+    reason: reason && reasonLabels.has(reason) ? reason : '',
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+  };
 }
 
-function Cases({ caseId }: { caseId: string | null }) {
+/** Bộ lọc nằm trên URL để mở chi tiết rồi quay lại vẫn giữ đúng danh sách. */
+function casesHref({ status, reason, page }: CaseFilters, caseId?: string) {
+  const params = new URLSearchParams();
+  if (caseId) params.set('case', caseId);
+  if (status !== 'open') params.set('status', status);
+  if (reason) params.set('reason', reason);
+  if (page > 1) params.set('page', String(page));
+  const query = params.toString();
+  return query ? `/moderation/cases?${query}` : '/moderation/cases';
+}
+
+function CasesRoute() {
+  const params = useSearchParams();
+  const caseId = params.get('case');
+  return <Cases key={caseId ?? 'list'} caseId={caseId} filters={readCaseFilters(params)} />;
+}
+
+function Cases({ caseId, filters }: { caseId: string | null; filters: CaseFilters }) {
   const { user, isLoading } = useAuth();
   const confirm = useConfirm();
+  const router = useRouter();
   const canReview = user?.role === 'admin' || user?.role === 'moderator';
-  const [status, setStatus] = useState('open');
-  const [page, setPage] = useState(1);
-  const [reason, setReason] = useState('');
+  const { status, page, reason } = filters;
   const [reload, setReload] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: Case[]; error?: string }>();
   const [message, setMessage] = useState('');
@@ -117,17 +148,30 @@ function Cases({ caseId }: { caseId: string | null }) {
     setReload((value) => value + 1);
   }
 
+  function changeFilters(changes: Partial<CaseFilters>) {
+    setMessage('');
+    router.replace(casesHref({ ...filters, page: 1, ...changes }), { scroll: false });
+  }
+
   async function act(action: () => Promise<unknown>) {
     setBusy(true);
     setMessage('');
     try {
       await action();
       reloadCases();
+      return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Không thể thực hiện thao tác.');
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  const claim = (item: Case) => act(() => apiPost(`/api/moderation/cases/${item.id}/claim`, {}, true));
+
+  async function claimAndOpen(item: Case) {
+    if (await claim(item)) router.push(casesHref(filters, item.id));
   }
 
   async function review(item: Case, decision: 'allow' | 'hide') {
@@ -146,16 +190,21 @@ function Cases({ caseId }: { caseId: string | null }) {
     }, decision, note));
   }
 
+  const withAction = status === 'open';
+
   return (
     <section className={styles.page}>
       <header className={styles.header}>
         <div>
           {canReview && (
-            <Link className={styles.back} href={caseId === null ? '/moderation' : '/moderation/cases'}>
+            <Link className={styles.back} href={caseId === null ? '/moderation' : casesHref(filters)}>
               <span aria-hidden="true">←</span> {caseId === null ? 'Duyệt bài viết' : 'Tất cả hồ sơ'}
             </Link>
           )}
-          <h1>Hồ sơ kiểm duyệt bài viết</h1>
+          <h1>Hồ sơ báo cáo</h1>
+          {caseId === null && (
+            <p className={styles.muted}>Bài viết bị người dùng báo cáo hoặc được AI đánh dấu cần xem xét.</p>
+          )}
         </div>
         {canReview && (
           <Button variant="outline" size="sm" iconLeft={<ReviewIcon kind="refresh" />} onClick={reloadCases} disabled={loading || busy}>
@@ -163,38 +212,155 @@ function Cases({ caseId }: { caseId: string | null }) {
           </Button>
         )}
       </header>
-      {canReview && caseId === null && (
-        <div className={styles.filters}>
-          <Select id="case-status" label="Trạng thái" options={statusOptions} value={status} disabled={busy}
-            onChange={(event) => { setStatus(event.target.value); setPage(1); setMessage(''); }} />
-          <Select id="case-reason" label="Lý do báo cáo" options={reasonOptions} value={reason} disabled={busy}
-            onChange={(event) => { setReason(event.target.value); setPage(1); setMessage(''); }} />
-        </div>
-      )}
       {!loading && !canReview && <p className={styles.feedback} role="alert">Tài khoản của bạn không có quyền xem hồ sơ kiểm duyệt.</p>}
-      {message && <p className={styles.feedback} role="alert">{message}</p>}
-      {canReview && current?.error && <p className={styles.feedback} role="alert">{current.error}</p>}
-      {loading && <p className={styles.feedback} role="status">Đang tải hồ sơ…</p>}
-      {canReview && !loading && !current?.error && items.length === 0 && (
-        <p className={styles.feedback}>{caseId === null ? 'Không có hồ sơ trong danh sách này.' : 'Hồ sơ không còn khả dụng.'}</p>
+      {canReview && caseId !== null && (
+        <>
+          {message && <p className={styles.feedback} role="alert">{message}</p>}
+          {current?.error && <p className={styles.feedback} role="alert">{current.error}</p>}
+          {loading && <p className={styles.feedback} role="status">Đang tải hồ sơ…</p>}
+          {!loading && !current?.error && items.length === 0 && (
+            <p className={styles.feedback}>Hồ sơ không còn khả dụng.</p>
+          )}
+          {items.map((item) => (
+            <CaseCard
+              key={item.id}
+              item={item}
+              busy={busy}
+              onClaim={() => void claim(item)}
+              onReview={(decision) => void review(item, decision)}
+            />
+          ))}
+        </>
       )}
-      {canReview && items.map((item) => (
-        <CaseCard
-          key={item.id}
-          item={item}
-          busy={busy}
-          onClaim={() => void act(() => apiPost(`/api/moderation/cases/${item.id}/claim`, {}, true))}
-          onReview={(decision) => void review(item, decision)}
-        />
-      ))}
-      {canReview && caseId === null && (page > 1 || items.length === 30) && (
-        <nav className={styles.pagination} aria-label="Phân trang hồ sơ">
-          <Button size="sm" variant="outline" disabled={page === 1 || busy || loading} onClick={() => setPage(page - 1)}>Trang trước</Button>
-          <span>Trang {page}</span>
-          <Button size="sm" variant="outline" disabled={items.length < 30 || busy || loading} onClick={() => setPage(page + 1)}>Trang sau</Button>
-        </nav>
+      {canReview && caseId === null && (
+        <>
+          <div className={styles.tabs} role="group" aria-label="Trạng thái hồ sơ">
+            {caseStatusKeys.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={styles.tab}
+                data-status={key}
+                aria-pressed={status === key}
+                disabled={busy}
+                onClick={() => changeFilters({ status: key })}
+              >
+                <span className={styles.tabIcon}><ReviewIcon kind={statusIcons[key]} /></span>
+                {caseStatuses[key]}
+              </button>
+            ))}
+          </div>
+          <div className={styles.filters}>
+            <Select id="case-reason" label="Lý do báo cáo" options={reasonOptions} value={reason} disabled={busy}
+              onChange={(event) => changeFilters({ reason: event.target.value })} />
+          </div>
+          {message && <p className={styles.feedback} role="alert">{message}</p>}
+          <section className={styles.list} aria-label="Danh sách hồ sơ báo cáo" aria-busy={loading}>
+            <div className={`${styles.listHead} ${withAction ? styles.withAction : ''}`}>
+              <span>Trạng thái</span>
+              <span><strong>{caseStatuses[status]}</strong> · Trang {page}</span>
+              <span className={styles.countHeading}>Báo cáo</span>
+              <span className={styles.dateHeading}>Ngày mở</span>
+              {withAction && <span aria-hidden="true" />}
+            </div>
+            {loading ? (
+              <div className={styles.empty} role="status">
+                <ReviewIcon kind="clock" />
+                <p>Đang tải hồ sơ…</p>
+              </div>
+            ) : current?.error ? (
+              <div className={styles.empty} role="alert">
+                <h2>Không tải được danh sách</h2>
+                <p className={styles.muted}>{current.error}</p>
+                <Button variant="outline" size="sm" onClick={reloadCases}>Thử lại</Button>
+              </div>
+            ) : items.length === 0 ? (
+              <div className={styles.empty}>
+                <ReviewIcon kind="check" />
+                <h2>Không có hồ sơ</h2>
+                {reason ? (
+                  <>
+                    <p className={styles.muted}>Không có hồ sơ phù hợp với bộ lọc hiện tại.</p>
+                    <Button variant="outline" size="sm" onClick={() => changeFilters({ reason: '' })}>Xóa bộ lọc</Button>
+                  </>
+                ) : (
+                  <p className={styles.muted}>Chưa có hồ sơ ở trạng thái này.</p>
+                )}
+              </div>
+            ) : (
+              <ul className={styles.rows} role="list">
+                {items.map((item) => (
+                  <CaseRow
+                    key={item.id}
+                    item={item}
+                    href={casesHref(filters, item.id)}
+                    userId={user?.id}
+                    busy={busy}
+                    onClaim={() => void claimAndOpen(item)}
+                  />
+                ))}
+              </ul>
+            )}
+            {(page > 1 || items.length === PAGE_SIZE) && (
+              <nav className={styles.pagination} aria-label="Phân trang hồ sơ">
+                <Button size="sm" variant="ghost" disabled={page === 1 || busy || loading} onClick={() => changeFilters({ page: page - 1 })}>← Trước</Button>
+                <span>Trang {page}</span>
+                <Button size="sm" variant="ghost" disabled={items.length < PAGE_SIZE || busy || loading} onClick={() => changeFilters({ page: page + 1 })}>Sau →</Button>
+              </nav>
+            )}
+          </section>
+        </>
       )}
     </section>
+  );
+}
+
+/** Lý do được báo cáo nhiều nhất, kèm số lý do khác. */
+function summarizeReasons(reports: Case['reports']) {
+  if (!reports.length) return 'Do AI mở hồ sơ';
+  const counts = new Map<string, number>();
+  for (const { reason } of reports) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  const [[top, count], ...rest] = [...counts].sort((a, b) => b[1] - a[1]);
+  const label = reasonLabels.get(top) ?? top;
+  return `${label}${count > 1 ? ` ×${count}` : ''}${rest.length ? ` · +${rest.length} lý do khác` : ''}`;
+}
+
+function CaseRow({ item, href, userId, busy, onClaim }: {
+  item: Case;
+  href: string;
+  userId?: string;
+  busy: boolean;
+  onClaim: () => void;
+}) {
+  const step7 = item.ai?.state === 'succeeded' ? item.ai.step7 : null;
+  const statusLabel = item.status === 'claimed'
+    ? item.assignedTo === userId ? 'Bạn đang xử lý' : 'Người khác xử lý'
+    : caseStatuses[item.status];
+  const canClaim = item.status === 'open';
+
+  return (
+    <li className={`${styles.entry} ${canClaim ? styles.withAction : ''}`}>
+      <Link href={href} className={styles.row}>
+        <span className={`${styles.status} ${styles[item.status]}`}>{statusLabel}</span>
+        <span className={styles.post}>
+          <strong>{item.post.title}</strong>
+          <span className={styles.meta}>
+            {summarizeReasons(item.reports)}
+            {step7 && ` · AI: ${step7Routes[step7.route]} ${(step7.violation_score * 100).toFixed(0)}%`}
+            {item.post.deleted && ' · Bài viết đã xóa'}
+          </span>
+        </span>
+        <span className={styles.count} aria-label={`${item.reportCount} báo cáo`}>
+          <ReviewIcon kind="flag" /> {item.reportCount}
+        </span>
+        <time className={styles.date} dateTime={item.createdAt}>{listDate.format(new Date(item.createdAt))}</time>
+      </Link>
+      {canClaim && (
+        <div className={styles.rowAction}>
+          <Button size="sm" variant="outline" disabled={busy} onClick={onClaim}>Nhận</Button>
+        </div>
+      )}
+    </li>
   );
 }
 

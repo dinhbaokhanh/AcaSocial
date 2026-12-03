@@ -73,6 +73,141 @@
 .actions { justify-content: flex-end; }
 .pagination { justify-content: center; font-size: 13px; }
 
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+.tab[aria-pressed="true"] {
+  border-color: var(--color-primary-500);
+  box-shadow: 0 0 0 2px var(--color-primary-100);
+}
+.tabIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--color-warning-100);
+  color: var(--color-warning-800);
+}
+.tab[data-status="claimed"] .tabIcon { background: var(--color-neutral-100); color: var(--color-text-primary); }
+.tab[data-status="resolved"] .tabIcon { background: #e3f4eb; color: #176040; }
+
+.list {
+  container: case-list / inline-size;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 14px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.listHead,
+.row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) 4.5rem 6.25rem;
+  align-items: center;
+  column-gap: 14px;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+.listHead {
+  border-bottom: 1px solid var(--color-neutral-200);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.listHead strong { color: var(--color-text-primary); }
+.listHead.withAction { grid-template-columns: 9rem minmax(0, 1fr) 4.5rem 6.25rem 4.5rem; }
+.countHeading, .dateHeading { text-align: right; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows > li + li { border-top: 1px solid var(--color-neutral-200); }
+.entry.withAction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  align-items: center;
+}
+.entry.withAction .row { padding-right: 0; }
+.rowAction { padding-right: 16px; justify-self: end; }
+.row {
+  min-height: 52px;
+  color: var(--color-text-primary);
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+.row:hover,
+.row:focus-visible { background: var(--color-primary-50); }
+.row:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: -2px; }
+.row .status { justify-self: start; }
+.post { display: grid; gap: 2px; min-width: 0; }
+.post strong,
+.meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta { color: var(--color-text-secondary); font-size: 12px; }
+.count {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.count svg { width: 14px; height: 14px; color: var(--color-text-secondary); }
+.date {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 16px;
+  text-align: center;
+}
+.empty h2 { margin: 0; font-size: 16px; }
+.empty p { margin: 0; }
+.empty > svg { color: var(--color-text-secondary); }
+.list .pagination { padding: 10px 16px; border-top: 1px solid var(--color-neutral-200); }
+
+@container case-list (max-width: 560px) {
+  .listHead { display: none; }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+    padding-inline: 12px;
+  }
+  .post { grid-column: 1 / -1; grid-row: 2; }
+  .post strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .count { grid-column: 2; grid-row: 1; }
+  .date { grid-column: 1 / -1; grid-row: 3; text-align: left; }
+  .rowAction { padding-right: 12px; }
+}
+
+@media (max-width: 480px) {
+  .tabs { gap: 8px; }
+  .tab { flex-direction: column; gap: 6px; padding: 10px 6px; font-size: 12px; text-align: center; }
+}
+
 @media (max-width: 480px) {
   .cardHeader,
   .cardSection,
