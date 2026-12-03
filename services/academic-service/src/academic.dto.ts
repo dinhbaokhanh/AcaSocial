@@ -1,7 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
-  IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -13,7 +13,8 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { CatalogStatus } from './entities';
+import { ACADEMIC_LIMITS as L, CatalogStatus, CourseType } from './domain/academic.constants';
+import { valuesOf } from './domain/enum.util';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -26,16 +27,16 @@ export class ListDto {
 }
 
 export class CatalogDto {
-  @Transform(code) @IsString() @Length(1, 40) @Matches(/^[A-Z0-9_-]+$/) code: string;
-  @Transform(trim) @IsString() @Length(2, 200) name: string;
+  @Transform(code) @IsString() @Length(1, L.CATALOG_CODE_MAX) @Matches(/^[A-Z0-9_-]+$/) code: string;
+  @Transform(trim) @IsString() @Length(2, L.CATALOG_NAME_MAX) name: string;
   @IsOptional() @Transform(trim) @IsString() @Length(0, 10000) description?: string;
-  @IsOptional() @IsEnum(CatalogStatus) status?: CatalogStatus;
+  @IsOptional() @IsIn(valuesOf(CatalogStatus)) status?: CatalogStatus;
 }
 
 export class MajorCourseDto {
   @IsUUID() majorId: string;
   @IsUUID() courseId: string;
-  @IsEnum(['required', 'elective']) courseType: 'required' | 'elective';
+  @IsIn(valuesOf(CourseType)) courseType: CourseType;
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsInt() @Min(1) @Max(20) recommendedSemester?: number | null;
   @IsOptional() @IsInt() @Min(0) displayOrder?: number;
@@ -44,11 +45,11 @@ export class MajorCourseDto {
 }
 
 export class TopicDto {
-  @Transform(code) @IsString() @Length(1, 80) @Matches(/^[A-Z0-9_-]+$/) code: string;
-  @Transform(trim) @IsString() @Length(2, 160) name: string;
+  @Transform(code) @IsString() @Length(1, L.TOPIC_CODE_MAX) @Matches(/^[A-Z0-9_-]+$/) code: string;
+  @Transform(trim) @IsString() @Length(2, L.TOPIC_NAME_MAX) name: string;
   @IsOptional() @Transform(trim) @IsString() @Length(0, 10000) description?: string;
   @ValidateIf((_, value) => value !== undefined && value !== null) @IsUUID() parentTopicId?: string | null;
-  @IsOptional() @IsEnum(CatalogStatus) status?: CatalogStatus;
+  @IsOptional() @IsIn(valuesOf(CatalogStatus)) status?: CatalogStatus;
 }
 
 export class CourseTopicItemDto {
@@ -61,9 +62,9 @@ export class SetCourseTopicsDto {
 }
 
 export class UpdateCatalogDto {
-  @IsOptional() @Transform(trim) @IsString() @Length(2, 200) name?: string;
+  @IsOptional() @Transform(trim) @IsString() @Length(2, L.CATALOG_NAME_MAX) name?: string;
   @IsOptional() @Transform(trim) @IsString() @Length(0, 10000) description?: string;
-  @IsOptional() @IsEnum(CatalogStatus) status?: CatalogStatus;
+  @IsOptional() @IsIn(valuesOf(CatalogStatus)) status?: CatalogStatus;
 }
 
 export class UpdateTopicDto extends UpdateCatalogDto {
@@ -73,6 +74,6 @@ export class UpdateTopicDto extends UpdateCatalogDto {
 
 export class UpdateCourseDto {
   @IsInt() @Min(1) expectedVersion: number;
-  @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString() @Length(2, 200) name?: string;
+  @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString() @Length(2, L.CATALOG_NAME_MAX) name?: string;
   @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString() @Length(0, 10000) description?: string;
 }

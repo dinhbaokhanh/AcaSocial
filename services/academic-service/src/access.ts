@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Role } from './domain/academic.constants';
 
 export interface AcademicUser {
   id: string | null;
@@ -21,7 +22,7 @@ export function userFromRequest(request: { headers: Record<string, string | unde
 
 export function requireAdmin(user: AcademicUser): string {
   if (!user.id) throw new UnauthorizedException('Authentication required');
-  if (user.role !== 'admin') throw new ForbiddenException('Admin role required');
+  if (user.role !== Role.ADMIN) throw new ForbiddenException('Admin role required');
   return user.id;
 }
 

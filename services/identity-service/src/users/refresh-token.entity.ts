@@ -1,45 +1,49 @@
 import {
-  Entity,
-  PrimaryGeneratedColumn,
   Column,
-  ManyToOne,
-  JoinColumn,
   CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
 } from 'typeorm';
 import { User } from './user.entity';
 
 /**
- * RefreshToken lưu trữ các token dùng để cấp lại access token mới khi hết hạn.
- *
- * Lý do không lưu token thô (raw):
- * Nếu DB bị lộ, kẻ tấn công không thể dùng hash để giả mạo token.
- * Token thô chỉ tồn tại trên client (cookie/localStorage), DB chỉ lưu SHA-256 hash.
+ * ERD Identity 2 — RefreshToken: mỗi thiết bị đăng nhập một token.
+ * Chỉ lưu SHA-256 của token; token gốc chỉ nằm ở client.
  */
-@Entity('refresh_tokens')
+@Entity('RefreshToken')
+@Unique('UQ_RefreshToken_token_hash', ['tokenHash'])
+@Index('IDX_RefreshToken_user_id', ['userId'])
 export class RefreshToken {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', {
+    primaryKeyConstraintName: 'PK_RefreshToken',
+  })
   id: string;
 
-  // SHA-256 hash của refresh token thực — không lưu token gốc vào DB
-  @Column({ name: 'token_hash', unique: true })
+  @Column({ name: 'token_hash', type: 'varchar', length: 255 })
   tokenHash: string;
 
-  // Thời điểm hết hạn — timestamptz bao gồm timezone để tránh lệch giờ
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt: Date;
 
-  // true = token đã bị vô hiệu hóa (logout, đổi mật khẩu, xóa tài khoản)
-  @Column({ default: false })
+  /** true khi đăng xuất, đổi mật khẩu hoặc bị đổi vai trò. */
+  @Column({ type: 'boolean', default: false })
   revoked: boolean;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
-  // Khi user bị xóa, toàn bộ refresh token liên quan cũng tự xóa theo (CASCADE)
-  @ManyToOne(() => User, (user) => user.refreshTokens, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user: User;
-
-  @Column({ name: 'user_id' })
+  @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
+
+  /** Xóa cứng người dùng thì xóa luôn token (ON DELETE CASCADE). */
+  @ManyToOne(() => User, (user) => user.refreshTokens, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'user_id',
+    foreignKeyConstraintName: 'FK_RefreshToken_user_id',
+  })
+  user: User;
 }

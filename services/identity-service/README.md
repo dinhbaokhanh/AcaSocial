@@ -28,8 +28,9 @@ src/
 │   └── auth.module.ts
 ├── users/
 │   ├── dto/                  # Validate input cho các endpoint profile
-│   ├── user.entity.ts        # Bảng users
-│   ├── refresh-token.entity.ts # Bảng refresh_tokens
+│   ├── user.entity.ts        # Bảng "User"
+│   ├── refresh-token.entity.ts # Bảng "RefreshToken"
+│   ├── role-audit.entity.ts  # Bảng "UserRoleAudit"
 │   ├── users.controller.ts
 │   ├── users.service.ts
 │   └── users.module.ts
@@ -129,7 +130,7 @@ Identity Service quản lý role gắn với tài khoản, không phụ thuộc 
 | `moderator` | Kiểm duyệt nội dung toàn platform. Do admin bổ nhiệm |
 | `admin` | Toàn quyền quản trị hệ thống |
 
-Role được lưu trong bảng `users` và nhúng vào JWT payload khi đăng nhập:
+Role được lưu trong bảng `"User"` và nhúng vào JWT payload khi đăng nhập:
 
 ```json
 {
@@ -167,4 +168,9 @@ Ví dụ: một `teacher` tạo nhóm sẽ có `role = 'owner'` trong `group_mem
 
 ## Lưu ý khi phát triển
 
-`synchronize: true` trong cấu hình TypeORM chỉ dùng trong môi trường development. Khi chuyển sang production cần tắt và dùng migration thay thế.
+### Lược đồ theo ERD
+
+- Bảng `"User"`, `"RefreshToken"`, `"UserRoleAudit"`: tên bảng PascalCase (luôn đặt trong ngoặc kép khi viết SQL, `User` là từ khóa của PostgreSQL), cột snake_case, ràng buộc đặt tên `PK_/FK_/UQ_/IDX_<Bảng>_<cột>`, thời gian `timestamptz`.
+- `role` và `privacy` là `varchar(25)`; tập giá trị khai báo một lần ở `src/domain/user.constants.ts` (DTO dùng `@IsIn(valuesOf(...))`), không dùng ENUM của PostgreSQL.
+- `UserRoleAudit.user_id`/`changed_by` là tham chiếu logic, không có khóa ngoại, để nhật ký còn nguyên khi tài khoản bị xóa.
+- Lược đồ do migration quản lý (`src/database/`), tự chạy khi khởi động; `synchronize` tắt (chỉ bật khi đặt `DB_SYNCHRONIZE=true` lúc thử nghiệm cục bộ). Migration `IdentityErd1792500000000` chép dữ liệu từ các bảng cũ do synchronize tạo (`users`, `refresh_tokens`, `user_role_audits`) rồi xóa chúng; không có `down()`, cần sao lưu DB trước khi chạy trên dữ liệu thật.

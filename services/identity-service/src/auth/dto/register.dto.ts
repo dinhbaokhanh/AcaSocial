@@ -9,6 +9,7 @@ import {
   MaxLength,
   Matches,
 } from 'class-validator';
+import { USER_LIMITS } from '../../domain/user.constants';
 
 export class RegisterDto {
   @ApiProperty({ example: 'Nguyễn Văn A', description: 'Họ và tên đầy đủ' })
@@ -20,16 +21,23 @@ export class RegisterDto {
   @MaxLength(100)
   fullName: string;
 
-  @ApiPropertyOptional({ example: '2000-01-15', description: 'Ngày sinh (ISO 8601)' })
+  @ApiPropertyOptional({
+    example: '2000-01-15',
+    description: 'Ngày sinh (ISO 8601)',
+  })
   @IsOptional()
   @IsDateString()
   dateOfBirth?: string;
 
   @ApiProperty({ example: 'john@example.com' })
   @IsEmail()
+  @MaxLength(USER_LIMITS.EMAIL_MAX)
   email: string;
 
-  @ApiProperty({ example: 'Password123', description: 'Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số' })
+  @ApiProperty({
+    example: 'Password123',
+    description: 'Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số',
+  })
   @MinLength(8)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, {
     message: 'Password must contain uppercase, lowercase and number',
