@@ -7,7 +7,7 @@
 // Chạy lại nhiều lần an toàn: mọi INSERT đều ON CONFLICT (code) DO NOTHING, dòng đã có giữ nguyên.
 // Cần: container Postgres đang chạy, academic-service đã chạy migration một lần.
 //
-// Toàn bộ là dữ liệu MÔ PHỎNG (provenance SIMULATED), không gắn trường nào (university_id NULL).
+// Toàn bộ là dữ liệu MÔ PHỎNG. Bảng theo ERD: "Major", "Course" (tên bảng PascalCase, cần ngoặc kép).
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -60,21 +60,22 @@ function psql(sql) {
 const codesIn = (table) => new Set(psql(`SELECT code FROM ${table} WHERE code IS NOT NULL;`).map(([code]) => code));
 const missing = (rows, existing) => rows.map(([code]) => code).filter((code) => !existing.has(code));
 
-const newMajors = missing(majors, codesIn('majors'));
-const newCourses = missing(courses, codesIn('courses'));
+const newMajors = missing(majors, codesIn('"Major"'));
+const newCourses = missing(courses, codesIn('"Course"'));
 if (!values.apply) {
   console.log('Kế hoạch (chưa ghi DB, thêm --apply để ghi):', { majors: newMajors, courses: newCourses });
   process.exit(0);
 }
 
 const sql = ['BEGIN;'];
-for (const [table, rows] of [['majors', majors], ['courses', courses]])
+// Khóa id giữ như seed cũ (majors:/courses:) để chạy lại không sinh id khác cho cùng mã.
+for (const [table, key, rows] of [['"Major"', 'majors', majors], ['"Course"', 'courses', courses]])
   for (const [code, name, description] of rows)
-    sql.push(`INSERT INTO ${table} (id, code, name, description, provenance)
-      VALUES (${q(id(`${table}:${code}`))}, ${q(code)}, ${q(name)}, ${q(description)}, 'SIMULATED')
+    sql.push(`INSERT INTO ${table} (id, code, name, description)
+      VALUES (${q(id(`${key}:${code}`))}, ${q(code)}, ${q(name)}, ${q(description)})
       ON CONFLICT (code) DO NOTHING;`);
 sql.push('COMMIT;');
 psql(sql.join('\n'));
 
-const [[majorCount, courseCount]] = psql('SELECT (SELECT count(*) FROM majors) AS majors, (SELECT count(*) FROM courses) AS courses;');
+const [[majorCount, courseCount]] = psql('SELECT (SELECT count(*) FROM "Major") AS majors, (SELECT count(*) FROM "Course") AS courses;');
 console.log(`Đã seed. Thêm ${newMajors.length} ngành, ${newCourses.length} môn. Hiện có ${majorCount} ngành, ${courseCount} môn.`);

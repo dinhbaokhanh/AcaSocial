@@ -4,9 +4,9 @@
 //   node scripts/seed-rooms-tags.mjs --apply   # ghi vào DB
 //
 // Chạy lại nhiều lần an toàn: id room sinh tất định, tag cập nhật theo tên (UQ_Tag_name).
-// Cần: container Postgres đang chạy, academic_db đã có majors/courses (scripts/seed-academic.mjs), identity DB có một admin.
+// Cần: container Postgres đang chạy, academic_db đã có "Major"/"Course" (scripts/seed-academic.mjs), identity DB có một admin.
 //
-// - academic_db.major_courses: gán môn vào ngành (MÔ PHỎNG, provenance SIMULATED).
+// - academic_db."MajorCourse": gán môn vào ngành (MÔ PHỎNG).
 // - discussion_db."Tag": 30 nhãn trong services/ai-service/taxonomy.json + tag Marketing.
 // - discussion_db."DiscussionRoom" (+ DiscussionRoomConfig, RoomAcademicBinding): 1 room/ngành, 1 room con/môn, 1 diễn đàn chung.
 import { createHash } from 'node:crypto';
@@ -75,23 +75,23 @@ function psql(db, sql) {
 // ---- Đọc dữ liệu tham chiếu ----
 const [[adminId] = []] = psql(
   values['identity-db'],
-  "SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at LIMIT 1;",
+  `SELECT id FROM "User" WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at LIMIT 1;`,
 );
 if (!adminId) throw new Error('Không tìm thấy tài khoản admin trong identity DB');
 
-const majors = new Map(psql('academic_db', 'SELECT code, id, name FROM majors;').map(([c, i, n]) => [c, { id: i, name: n }]));
-const courses = new Map(psql('academic_db', 'SELECT code, id, name FROM courses WHERE code IS NOT NULL;').map(([c, i, n]) => [c, { id: i, name: n }]));
+const majors = new Map(psql('academic_db', 'SELECT code, id, name FROM "Major";').map(([c, i, n]) => [c, { id: i, name: n }]));
+const courses = new Map(psql('academic_db', 'SELECT code, id, name FROM "Course" WHERE code IS NOT NULL;').map(([c, i, n]) => [c, { id: i, name: n }]));
 for (const [major, list] of Object.entries(majorCourses)) {
   if (!majors.has(major)) throw new Error(`academic_db thiếu ngành ${major}`);
   for (const [course] of list) if (!courses.has(course)) throw new Error(`academic_db thiếu môn ${course}`);
 }
 
-// ---- academic_db: major_courses ----
+// ---- academic_db: "MajorCourse" ----
 const academicSql = ['BEGIN;'];
 for (const [major, list] of Object.entries(majorCourses))
   list.forEach(([course, semester, credits, type], i) =>
-    academicSql.push(`INSERT INTO major_courses (id, major_id, course_id, course_type, recommended_semester, display_order, credits, provenance)
-      VALUES (${q(id(`major-course:${major}:${course}`))}, ${q(majors.get(major).id)}, ${q(courses.get(course).id)}, ${q(type)}, ${semester}, ${i}, ${credits}, 'SIMULATED')
+    academicSql.push(`INSERT INTO "MajorCourse" (id, major_id, course_id, course_type, recommended_semester, display_order, credits)
+      VALUES (${q(id(`major-course:${major}:${course}`))}, ${q(majors.get(major).id)}, ${q(courses.get(course).id)}, ${q(type)}, ${semester}, ${i}, ${credits})
       ON CONFLICT (major_id, course_id) DO NOTHING;`));
 academicSql.push('COMMIT;');
 
@@ -109,8 +109,8 @@ psql('academic_db', academicSql.join('\n'));
 
 // Đọc lại id thật: major_course có thể đã tồn tại từ trước với id khác.
 const mcIds = new Map(
-  psql('academic_db', `SELECT m.code, c.code, mc.id FROM major_courses mc
-    JOIN majors m ON m.id = mc.major_id JOIN courses c ON c.id = mc.course_id;`).map(([m, c, i]) => [`${m}:${c}`, i]),
+  psql('academic_db', `SELECT m.code, c.code, mc.id FROM "MajorCourse" mc
+    JOIN "Major" m ON m.id = mc.major_id JOIN "Course" c ON c.id = mc.course_id;`).map(([m, c, i]) => [`${m}:${c}`, i]),
 );
 
 // ---- discussion_db: Tag + DiscussionRoom (bảng theo ERD) ----

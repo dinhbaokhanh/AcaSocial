@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsUrl } from 'class-validator';
+import { IsUrl, MaxLength } from 'class-validator';
+import { USER_LIMITS } from '../../domain/user.constants';
 
 /**
  * Whitelist domain được phép làm avatarUrl.
@@ -11,10 +12,10 @@ import { IsUrl } from 'class-validator';
  * Khi deploy thật, thêm domain CDN thực vào danh sách này.
  */
 const ALLOWED_AVATAR_HOSTS = [
-  'res.cloudinary.com',   // Cloudinary CDN
+  'res.cloudinary.com', // Cloudinary CDN
   'storage.googleapis.com', // Google Cloud Storage
-  'localhost',            // media-service local dev (port được validate bởi IsUrl)
-  '127.0.0.1',            // media-service local dev
+  'localhost', // media-service local dev (port được validate bởi IsUrl)
+  '127.0.0.1', // media-service local dev
 ];
 
 export class UpdateAvatarDto {
@@ -30,5 +31,6 @@ export class UpdateAvatarDto {
     },
     { message: `avatarUrl phải là URL hợp lệ từ CDN được cho phép` },
   )
+  @MaxLength(USER_LIMITS.URL_MAX)
   avatarUrl: string;
 }
