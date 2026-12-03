@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import styles from './auth-layout.module.css';
 import { SITE_NAME } from '@/lib/constants';
 import Link from 'next/link';
+import { GuestOnly } from '@/components/layout/GuestOnly';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -13,7 +14,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </Link>
       </header>
       <main className={styles.main} id="main-content">
-        {children}
+        <GuestOnly>{children}</GuestOnly>
       </main>
       <footer className={styles.footer}>
         <p>© {new Date().getFullYear()} {SITE_NAME}. Cộng đồng học tập và trao đổi kiến thức.</p>
