@@ -15,7 +15,7 @@ export function TopicChip({ tag, variant = 'link', size = 'md' }: TopicChipProps
 
   if (variant === 'link') {
     return (
-      <Link href={ROUTES.TAG(tag.slug)} className={className}>
+      <Link href={ROUTES.TAG(tag.id)} className={className}>
         {tag.name}
       </Link>
     );

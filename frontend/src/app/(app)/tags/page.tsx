@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { tagsApi } from "@/lib/api/tags";
+import { ROUTES } from "@/lib/constants";
 import { useAuth } from "@/lib/auth/context";
 import { useConfirm } from "@/lib/confirm/context";
 import { Button } from "@/components/ui/Button";
@@ -141,7 +142,7 @@ export default function TagsPage() {
               borderBottom: "1px solid var(--color-border)",
             }}
           >
-            <Link href={"/tags/" + encodeURIComponent(t.slug)}>
+            <Link href={ROUTES.TAG(t.id)}>
               <strong>#{t.name}</strong>
             </Link>
             <p>{t.description}</p>

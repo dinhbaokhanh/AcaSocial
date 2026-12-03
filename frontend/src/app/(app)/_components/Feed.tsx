@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { discussionsApi } from '@/lib/api/discussions'
+import { tagsApi } from '@/lib/api/tags'
 import { useAuth } from '@/lib/auth/context'
 import { KnowledgePostCard } from '@/components/academic/KnowledgePostCard'
 import { LoadingState } from '@/components/shared/LoadingState'
@@ -23,7 +24,7 @@ import { useRoom } from '@/lib/rooms/context'
 import { RoomChooser } from '@/components/rooms/RoomChooser'
 
 interface FeedProps {
-  /** Pre-filter by tag slug (for /tags/[slug] route) */
+  /** Lọc sẵn theo id tag (route /tags/[id]) */
   fixedTag?: string
   /** Tiêu đề trang (dùng cho metadata của trang gọi); feed hiển thị tên room đang chọn. */
   title: string
@@ -46,7 +47,16 @@ export function Feed({ fixedTag, description }: FeedProps) {
 
   // Read filter state from URL
   const search = searchParams.get('search') ?? ''
+  // Tham số `tag` là id tag (ERD không có slug); tên hiển thị được nạp riêng.
   const tag = fixedTag ?? searchParams.get('tag') ?? ''
+  const [tagNames, setTagNames] = useState<Record<string, string>>({})
+  const tagName = tag ? tagNames[tag] : undefined
+  useEffect(() => {
+    if (!tag || tagNames[tag]) return
+    let active = true
+    tagsApi.get(tag).then((t) => { if (active) setTagNames((names) => ({ ...names, [t.id]: t.name })) }).catch(() => {})
+    return () => { active = false }
+  }, [tag, tagNames])
   const sort = (searchParams.get('sort') ?? 'newest') as SortBy
   const status = (searchParams.get('status') ?? '') as PostStatus | ''
   const requestedPage = Number(searchParams.get('page') ?? '1')
@@ -63,9 +73,9 @@ export function Feed({ fixedTag, description }: FeedProps) {
     const controller = new AbortController()
     const { signal } = controller
     void discussionsApi.list({
-      roomId,
+      discussionRoomId: roomId,
       search: search || undefined,
-      tag: tag || undefined,
+      tagIds: tag ? [tag] : undefined,
       sort,
       status: status || undefined,
       page,
@@ -109,7 +119,7 @@ export function Feed({ fixedTag, description }: FeedProps) {
     },
     tag && {
       key: 'tag',
-      label: `Tag: ${tag}`,
+      label: `Tag: ${tagName ?? '…'}`,
       onRemove: () => updateParam('tag', ''),
     },
     status && {

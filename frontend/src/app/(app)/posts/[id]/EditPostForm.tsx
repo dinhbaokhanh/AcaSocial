@@ -16,13 +16,13 @@ export function EditPostForm({ post, busy, onSave, onCancel }: {
   onSave: (payload: EditFields) => void;
   onCancel: () => void;
 }) {
-  const [title, setTitle] = useState(post.pendingRevision?.title ?? post.title);
-  const [content, setContent] = useState(post.pendingRevision?.content ?? post.content);
-  const [initialTags] = useState(() => (post.pendingRevision?.tagIds ?? post.tags.map((tag) => tag.id)).map((id) => ({
+  const [title, setTitle] = useState(post.pendingDraft?.title ?? post.title);
+  const [content, setContent] = useState(post.pendingDraft?.content ?? post.content);
+  const [initialTags] = useState(() => (post.pendingDraft?.tagIds ?? post.tags.map((tag) => tag.id)).map((id) => ({
     id,
     name: post.tags.find((tag) => tag.id === id)?.name,
   })));
-  const [initialMedia] = useState(() => post.pendingRevision?.mediaIds ?? post.media?.map((file) => file.mediaId) ?? []);
+  const [initialMedia] = useState(() => post.media?.map((file) => file.mediaId) ?? []);
   const [tags, setTags] = useState(initialTags);
   const [tagSearch, setTagSearch] = useState("");
   const [tagOptions, setTagOptions] = useState<Tag[]>([]);

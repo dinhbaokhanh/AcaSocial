@@ -14,7 +14,11 @@ export type VoteType = "upvote" | "downvote";
 export type TargetType = "discussion" | "comment";
 export type SortBy = "newest" | "oldest" | "most_votes" | "most_comments";
 export type RoomType = "major" | "course" | "event" | "forum";
-export type PostingPolicy = "anyone" | "staff_only";
+export type CreatingPolicy = "anyone" | "staff_only";
+export type ReviewPolicy = "direct" | "approval";
+export type RoomStatus = "draft" | "active" | "read_only" | "archived";
+/** Trạng thái kiểm duyệt bài viết; pending/approved hiển thị công khai, held/hidden thì ẩn. */
+export type ModerationStatus = "pending" | "approved" | "held" | "hidden";
 
 // --------------------------------------------------------------------------
 // User
@@ -51,33 +55,32 @@ export interface UserRef {
 export interface Tag {
   id: string;
   name: string;
-  slug: string;
   description: string | null;
   usageCount: number;
   createdAt: string;
 }
 
 export interface RoomAcademicBinding {
-  roomId: string;
+  discussionRoomId: string;
   majorId: string;
-  courseId: string | null;
   majorCourseId: string | null;
 }
 
 export interface Room {
-  metadataVersion: number;
-  reviewPolicy: 'direct' | 'approval';
-  effectivePostPermission?: 'direct' | 'approval' | 'blocked';
-  canManage?: boolean;
-  canConfigurePolicy?: boolean;
   id: string;
-  slug: string;
   name: string;
   description: string;
   roomType: RoomType;
-  parentRoomId: string | null;
-  postingPolicy: PostingPolicy;
-  status: "draft" | "active" | "read_only" | "archived";
+  parentDiscussionRoomId: string | null;
+  status: RoomStatus;
+  startAt: string | null;
+  endAt: string | null;
+  /** Lấy từ DiscussionRoomConfig. */
+  creatingPolicy: CreatingPolicy;
+  reviewPolicy: ReviewPolicy;
+  effectivePostPermission?: 'direct' | 'approval' | 'blocked';
+  canManage?: boolean;
+  canConfigurePolicy?: boolean;
   academicBinding: RoomAcademicBinding | null;
   /** Số bài đang hiển thị trong room. */
   postCount?: number;
@@ -89,8 +92,11 @@ export interface Room {
 
 export interface Discussion {
   canInteract?: boolean;
-  pendingRevision?: { title: string; content: string; isAnonymous: boolean; tagIds: string[]; mediaIds: string[] } | null;
-  moderationNote?: string;
+  /** Có bản sửa đang chờ duyệt. */
+  pendingRevision?: boolean;
+  /** Nội dung bản sửa chờ duyệt; chỉ trả cho tác giả và kiểm duyệt viên. */
+  pendingDraft?: { contentVersion: number; title: string; content: string; tagIds: string[] } | null;
+  moderationNote?: string | null;
   isMine?: boolean;
   canManage?: boolean;
   canVote?: boolean;
@@ -109,10 +115,11 @@ export interface Discussion {
   downvoteCount: number;
   commentCount: number;
   viewCount: number;
-  roomId?: string | null;
+  discussionRoomId?: string;
   contentVersion?: number;
-  moderationStatus?: 'pending' | 'approved' | 'hidden';
-  visibility?: 'visible' | 'held' | 'hidden';
+  moderationStatus?: ModerationStatus;
+  /** true khi bài đang hiển thị công khai (suy ra từ moderationStatus). */
+  visibility?: boolean;
   commentsLockReason?: string | null;
   tags: Tag[];
   createdAt: string;
@@ -142,8 +149,6 @@ export interface CommentHelpful {
 }
 
 export interface Comment {
-  moderationStatus?: 'pending' | 'approved' | 'hidden';
-  visibility?: 'visible' | 'held' | 'hidden';
   isMine?: boolean;
   canManage?: boolean;
   canVote?: boolean;
@@ -246,9 +251,9 @@ export interface ResetPasswordRequest {
 // --------------------------------------------------------------------------
 
 export interface DiscussionFilterParams {
-  roomId?: string;
+  discussionRoomId?: string;
   status?: PostStatus | "";
-  tag?: string;
+  tagIds?: string[];
   authorId?: string;
   sort?: SortBy;
   search?: string;
@@ -261,11 +266,13 @@ export interface DiscussionFilterParams {
 // --------------------------------------------------------------------------
 
 export interface CreateDiscussionPayload {
-  roomId: string;
+  discussionRoomId: string;
   majorCourseId?: string;
   title: string;
   content: string;
   tagIds?: string[];
+  /** Tag người dùng chọn từ gợi ý AI (lưu nguồn ai + topic). */
+  aiTags?: { tagId: string; topicId: string }[];
   mediaIds?: string[];
   isAnonymous?: boolean;
 }
@@ -281,6 +288,7 @@ export interface MajorCourse {
 
 export interface TagSuggestion {
   tag: Tag;
+  topicId: string;
   score: number;
   source: 'embedding' | 'keyword';
 }

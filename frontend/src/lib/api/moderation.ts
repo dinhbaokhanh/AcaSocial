@@ -1,4 +1,5 @@
 import { apiFetch, apiPatch } from "./client";
+import type { ModerationStatus } from "@/types";
 export type ReviewDecision = "allow" | "hide" | "hold";
 
 export const REPORT_REASONS = [
@@ -34,12 +35,12 @@ export interface PendingContent {
   author?: { fullName: string; avatarUrl?: string };
   authorId: string | null;
   isAnonymous: boolean;
-  roomId: string | null;
+  discussionRoomId: string;
   roomName: string;
-  moderationStatus: "pending" | "approved" | "hidden";
-  visibility: "visible" | "held" | "hidden";
+  moderationStatus: ModerationStatus;
+  visibility: boolean;
   isRevision: boolean;
-  moderationNote: string;
+  moderationNote: string | null;
   aiAnalysis?: {
     state: "pending" | "processing" | "succeeded" | "failed";
     step7: Step7AnalysisResult | null;
@@ -62,9 +63,10 @@ export interface ModerationQueue {
 type ReviewTarget = Pick<PendingContent, "id" | "entityType" | "moderationStatus" | "contentVersion" | "content">;
 
 export const moderationApi = {
-  pending: (status = "pending", page = 1, roomId = "", search = "", signal?: AbortSignal) =>
+  /** status "pending" gồm cả bài pending và held. */
+  pending: (status = "pending", page = 1, discussionRoomId = "", search = "", signal?: AbortSignal) =>
     apiFetch<ModerationQueue>(
-      `/api/moderation/pending?${new URLSearchParams({ status, page: String(page), ...(roomId ? { roomId } : {}), ...(search ? { search } : {}) })}`,
+      `/api/moderation/pending?${new URLSearchParams({ status, page: String(page), ...(discussionRoomId ? { discussionRoomId } : {}), ...(search ? { search } : {}) })}`,
       { method: "GET", auth: true, signal },
     ),
   review: (item: ReviewTarget, decision: ReviewDecision | "delete", note: string) =>

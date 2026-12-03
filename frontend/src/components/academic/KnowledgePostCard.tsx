@@ -108,8 +108,8 @@ export function KnowledgePostCard({
         {/* Type + status badges */}
         <div className={styles.headerRow}>
           <StatusBadge status={status} />
-          {discussion.visibility === 'hidden' && <span className={styles.visibility}>Đã ẩn</span>}
-          {discussion.visibility === 'held' && <span className={styles.visibility}>Chờ duyệt</span>}
+          {discussion.moderationStatus === 'hidden' && <span className={styles.visibility}>Đã ẩn</span>}
+          {discussion.moderationStatus === 'held' && <span className={styles.visibility}>Chờ duyệt</span>}
         </div>
 
         {/* Title */}

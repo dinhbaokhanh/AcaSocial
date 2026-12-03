@@ -103,7 +103,7 @@ export default function PostDetailPage() {
   const roomWritable = post.canInteract !== false;
   const canChangeStatus = roomWritable && (user?.role === "admin" || user?.role === "moderator");
   const statusInfo = STATUS_META[post.status] ?? STATUS_META.open;
-  const canReply = isAuthenticated && roomWritable && post.status !== "closed" && ['pending', 'approved'].includes(post.moderationStatus ?? '') && post.visibility === 'visible';
+  const canReply = isAuthenticated && roomWritable && post.status !== "closed" && post.visibility === true;
 
   return (
     <>
@@ -146,8 +146,8 @@ export default function PostDetailPage() {
           </div>
         )}
 
-        {(post.visibility === 'held' || post.visibility === 'hidden' || (post.isMine && post.pendingRevision)) && <div className={styles.statusBanner} role="status">
-          {post.pendingRevision ? (post.moderationStatus === 'pending' ? 'Bản sửa đang chờ duyệt. Bản đã đăng vẫn hiển thị.' : 'Bản sửa chưa được duyệt. Bạn có thể chỉnh sửa và gửi lại.') : post.visibility === 'held' ? 'Bài viết đang chờ duyệt. Chỉ bạn và kiểm duyệt viên có thể xem.' : 'Bài viết chưa được duyệt hoặc đã bị ẩn.'}
+        {(post.visibility === false || (post.isMine && post.pendingRevision)) && <div className={styles.statusBanner} role="status">
+          {post.pendingRevision ? (post.moderationStatus === 'pending' ? 'Bản sửa đang chờ duyệt. Bản đã đăng vẫn hiển thị.' : 'Bản sửa chưa được duyệt. Bạn có thể chỉnh sửa và gửi lại.') : post.moderationStatus === 'held' ? 'Bài viết đang chờ duyệt. Chỉ bạn và kiểm duyệt viên có thể xem.' : 'Bài viết chưa được duyệt hoặc đã bị ẩn.'}
           {post.moderationNote && <p>Lý do: {post.moderationNote}</p>}
         </div>}
         {/* ── Post body ── */}
