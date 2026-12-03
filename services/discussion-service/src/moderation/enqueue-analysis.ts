@@ -1,18 +1,31 @@
 import type { EntityManager } from 'typeorm';
+import { ModerationCase } from './entities/moderation-case.entity';
+import { AIModerationJob } from './entities/ai-moderation-job.entity';
+import { CaseStatus } from '../domain/moderation.constants';
 
+/**
+ * Mở hồ sơ kiểm duyệt cho một phiên bản bài viết và xếp tác vụ AI vào hàng đợi.
+ * case_id và moderation_case_id của AIModerationJob luôn cùng giá trị (giữ đúng ERD).
+ */
 export async function enqueueDiscussionAnalysis(
-  manager: EntityManager,
+  m: EntityManager,
   post: { id: string; contentVersion: number; title: string; content: string },
-): Promise<{ id: string }> {
-  const [item] = await manager.query(
-    `INSERT INTO moderation_cases (entity_type, entity_id, content_version, report_count)
-     VALUES ('discussion', $1, $2, 0) RETURNING id`,
-    [post.id, post.contentVersion],
-  );
-  await manager.query(
-    `INSERT INTO ai_moderation_jobs (case_id, content_version, title, content)
-     VALUES ($1, $2, $3, $4)`,
-    [item.id, post.contentVersion, post.title, post.content],
-  );
+  policyVersion: string,
+): Promise<ModerationCase> {
+  const item = await m.save(ModerationCase, m.create(ModerationCase, {
+    entityId: post.id,
+    discussionId: post.id,
+    contentVersion: post.contentVersion,
+    status: CaseStatus.OPEN,
+    reportCount: 0,
+  }));
+  await m.insert(AIModerationJob, {
+    caseId: item.id,
+    moderationCaseId: item.id,
+    contentVersion: post.contentVersion,
+    policyVersion,
+    title: post.title,
+    content: post.content,
+  });
   return item;
 }

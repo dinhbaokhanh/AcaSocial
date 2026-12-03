@@ -1,14 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Vote } from './entities/vote.entity';
-import { Discussion } from '../discussions/entities/discussion.entity';
-import { Comment } from '../comments/entities/comment.entity';
+import { DiscussionVote } from './entities/discussion-vote.entity';
+import { CommentVote } from './entities/comment-vote.entity';
 import { VotesController } from './votes.controller';
 import { VotesService } from './votes.service';
-import { RoomsModule } from '../rooms/rooms.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Vote, Discussion, Comment]), RoomsModule],
+  imports: [TypeOrmModule.forFeature([DiscussionVote, CommentVote])],
   controllers: [VotesController],
   providers: [VotesService],
 })

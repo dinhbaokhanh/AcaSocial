@@ -1,19 +1,18 @@
-import {
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-} from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { DiscussionMedia } from './entities/discussion-media.entity';
+
+/** API nội bộ cho Media Service: tệp còn được bài viết chưa xóa sử dụng hay không. */
 @Controller('internal/attachments')
 export class InternalAttachmentsController {
   constructor(private readonly db: DataSource) {}
+
   @Get(':id/usage')
   async usage(@Param('id', ParseUUIDPipe) id: string) {
-    const rows = await this.db.query(
-      `SELECT ((SELECT count(*) FROM discussion_media dm JOIN discussions d ON d.id=dm.discussion_id WHERE dm.media_id=$1 AND d.deleted_at IS NULL) + (SELECT count(*) FROM discussions WHERE deleted_at IS NULL AND pending_revision->'mediaIds' @> to_jsonb(ARRAY[$1::text])))::int AS count`,
-      [id],
-    );
-    return { count: rows[0].count };
+    const count = await this.db.getRepository(DiscussionMedia).createQueryBuilder('dm')
+      .innerJoin('dm.discussion', 'd')
+      .where('dm.mediaId = :id', { id })
+      .getCount();
+    return { count };
   }
 }
