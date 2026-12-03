@@ -25,8 +25,7 @@ export function RoomAdmin() {
     [courses, setCourses] = useState<MajorCourse[]>([]);
   const [editing, setEditing] = useState<Room | null>(null),
     [showForm, setShowForm] = useState(false);
-  const [slug, setSlug] = useState(""),
-    [name, setName] = useState(""),
+  const [name, setName] = useState(""),
     [description, setDescription] = useState("");
   const [roomType, setRoomType] = useState<RoomType>("forum"),
     [majorId, setMajorId] = useState(""),
@@ -75,11 +74,10 @@ export function RoomAdmin() {
   }, [roomType, parentMajor]);
   function form(room: Room | null) {
     setEditing(room);
-    setSlug(room?.slug ?? "");
     setName(room?.name ?? "");
     setDescription(room?.description ?? "");
     setRoomType(room?.roomType ?? "forum");
-    setParentId(room?.parentRoomId ?? "");
+    setParentId(room?.parentDiscussionRoomId ?? "");
     setMajorId(room?.academicBinding?.majorId ?? "");
     setContextId(room?.academicBinding?.majorCourseId ?? "");
     setShowForm(true);
@@ -96,17 +94,15 @@ export function RoomAdmin() {
         await roomsApi.update(editing.id, {
           name: name.trim(),
           description: description.trim(),
-          expectedVersion: editing.metadataVersion,
         });
       else
         await roomsApi.create({
-          slug: slug.trim().toLowerCase(),
           name: name.trim(),
           description: description.trim(),
           roomType,
           ...(roomType === "major" ? { majorId } : {}),
           ...(roomType === "course"
-            ? { parentRoomId: parentId, majorCourseId: contextId }
+            ? { parentDiscussionRoomId: parentId, majorCourseId: contextId }
             : {}),
         });
       setShowForm(false);
@@ -138,7 +134,6 @@ export function RoomAdmin() {
       await roomsApi.status(
           lifecycleRoom.id,
           action,
-          lifecycleRoom.metadataVersion,
           reason.trim(),
         );
       setLifecycleRoom(null);
@@ -199,18 +194,6 @@ export function RoomAdmin() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={busy}
-            />
-          </label>
-          <label>
-            Đường dẫn (slug)
-            <input
-              required
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              minLength={3}
-              maxLength={100}
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              disabled={busy || !!editing}
             />
           </label>
           <label>
@@ -311,7 +294,7 @@ export function RoomAdmin() {
           </label>
           {editing && (
             <p>
-              Giữ nguyên slug, loại phòng và liên kết học thuật để bảo toàn nội
+              Giữ nguyên loại phòng và liên kết học thuật để bảo toàn nội
               dung.
             </p>
           )}
@@ -338,7 +321,7 @@ export function RoomAdmin() {
             xóa.
           </p>
           {rooms.some(
-            (r) => r.parentRoomId === lifecycleRoom.id && r.status === "active",
+            (r) => r.parentDiscussionRoomId === lifecycleRoom.id && r.status === "active",
           ) && (
             <p className={styles.notice}>
               Phòng này có phòng con đang hoạt động. Đóng phòng cha không tự đóng
@@ -432,7 +415,6 @@ export function RoomAdmin() {
                 <p>
                   {ROOM_TYPE_LABELS[room.roomType]} · {statusLabels[room.status]}
                 </p>
-                <small>/{room.slug}</small>
               </div>
               <div className={styles.actions}>
                 <Button

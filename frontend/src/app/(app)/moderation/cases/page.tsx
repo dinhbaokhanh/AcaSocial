@@ -38,27 +38,32 @@ const actionLabels: Record<string, string> = {
 
 interface Case {
   id: string;
-  entity_id: string;
-  content_version: number;
-  current_version: number;
-  title: string;
-  content: string;
-  report_count: number;
+  entityId: string;
+  discussionId: string;
+  contentVersion: number;
+  reportCount: number;
   status: keyof typeof caseStatuses;
-  ai_state: string | null;
-  analyzed_title: string | null;
-  analyzed_content: string | null;
-  moderation_status: PendingContent['moderationStatus'];
-  post_deleted?: boolean;
-  pending_revision?: { content: string };
-  resolution_action: string | null;
-  resolution_note: string | null;
-  reports: { reason: string; details: string }[] | null;
-  ai_result?: {
-    recommendedAction: string;
-    categories: { code: string; explanation: string; evidence: string }[];
-    step7?: Step7AnalysisResult;
+  post: {
+    title: string;
+    content: string;
+    moderationStatus: PendingContent['moderationStatus'];
+    pendingRevision: boolean;
+    currentVersion: number;
+    deleted: boolean;
+    draft: { title: string; content: string } | null;
   };
+  ai: {
+    state: string;
+    /** Hành động AI đề xuất (AIModerationJob.result). */
+    result: string | null;
+    errorCode: string | null;
+    analyzedTitle: string;
+    analyzedContent: string;
+    step7: Step7AnalysisResult | null;
+    categories: { code: string; explanation: string; evidence: string }[];
+  } | null;
+  reports: { reason: string; details: string; createdAt: string }[];
+  resolution: { decision: string; note: string } | null;
 }
 
 export default function CasesPage() {
@@ -133,11 +138,11 @@ function Cases({ caseId }: { caseId: string | null }) {
     });
     if (note === null || getSessionVersion() !== session) return;
     await act(() => moderationApi.review({
-      id: item.entity_id,
+      id: item.discussionId,
       entityType: 'discussion',
-      contentVersion: item.current_version,
-      moderationStatus: item.moderation_status,
-      content: item.moderation_status === 'pending' ? (item.pending_revision?.content ?? item.content) : item.content,
+      contentVersion: item.post.currentVersion,
+      moderationStatus: item.post.moderationStatus,
+      content: item.post.draft?.content ?? item.post.content,
     }, decision, note));
   }
 
@@ -199,28 +204,28 @@ function CaseCard({ item, busy, onClaim, onReview }: {
   onClaim: () => void;
   onReview: (decision: 'allow' | 'hide') => void;
 }) {
-  const isCurrent = item.current_version === item.content_version;
+  const isCurrent = item.post.currentVersion === item.contentVersion;
   const canClaim = item.status === 'open';
   const canDecide = item.status !== 'resolved' && isCurrent;
-  const step7 = item.ai_result?.step7;
+  const step7 = item.ai?.step7;
   const label = step7 && getModerationLabel(step7);
 
   return (
     <article className={styles.card}>
       <div className={styles.cardHeader}>
         <div>
-          <h2>{item.post_deleted ? item.title : <Link href={`/posts/${item.entity_id}`}>{item.title}</Link>}</h2>
+          <h2>{item.post.deleted ? item.post.title : <Link href={`/posts/${item.discussionId}`}>{item.post.title}</Link>}</h2>
           <p className={styles.version}>
-            Phiên bản hồ sơ {item.content_version}{!isCurrent && ` · Phiên bản hiện tại ${item.current_version}`}
-            {item.post_deleted && ' · Bài viết đã xóa'}
+            Phiên bản hồ sơ {item.contentVersion}{!isCurrent && ` · Phiên bản hiện tại ${item.post.currentVersion}`}
+            {item.post.deleted && ' · Bài viết đã xóa'}
           </p>
         </div>
         <span className={`${styles.status} ${styles[item.status]}`}>{caseStatuses[item.status]}</span>
       </div>
 
       <section className={styles.cardSection} aria-label="Báo cáo vi phạm">
-        <h3 className={styles.sectionTitle}><ReviewIcon kind="flag" /> Báo cáo vi phạm <span>{item.report_count}</span></h3>
-        {item.reports?.length ? (
+        <h3 className={styles.sectionTitle}><ReviewIcon kind="flag" /> Báo cáo vi phạm <span>{item.reportCount}</span></h3>
+        {item.reports.length ? (
           <ul className={styles.reports}>
             {item.reports.map((report, index) => (
               <li key={index}>
@@ -232,37 +237,37 @@ function CaseCard({ item, busy, onClaim, onReview }: {
         ) : <p className={styles.muted}>Chưa có báo cáo từ người dùng.</p>}
       </section>
 
-      {item.status === 'resolved' && item.resolution_action && (
+      {item.status === 'resolved' && item.resolution && (
         <section className={styles.cardSection}>
-          <h3 className={styles.sectionTitle}><ReviewIcon kind="check" /> {actionLabels[item.resolution_action] ?? item.resolution_action}</h3>
-          {item.resolution_note && <p className={styles.preserved}>{item.resolution_note}</p>}
+          <h3 className={styles.sectionTitle}><ReviewIcon kind="check" /> {actionLabels[item.resolution.decision] ?? item.resolution.decision}</h3>
+          {item.resolution.note && <p className={styles.preserved}>{item.resolution.note}</p>}
         </section>
       )}
 
       <details className={styles.analysis}>
-        <summary>Phân tích AI <span>{aiStates[item.ai_state ?? ''] ?? 'Chưa có kết quả'}</span></summary>
-        {item.ai_state === 'failed' && <p>Kiểm duyệt viên có thể xử lý hồ sơ khi AI chưa trả kết quả.</p>}
+        <summary>Phân tích AI <span>{aiStates[item.ai?.state ?? ''] ?? 'Chưa có kết quả'}</span></summary>
+        {item.ai?.state === 'failed' && <p>Kiểm duyệt viên có thể xử lý hồ sơ khi AI chưa trả kết quả.</p>}
         {!isCurrent && <p>Phiên bản hiện tại đã thay đổi. Hãy xem bài viết để duyệt phiên bản mới.</p>}
-        {isCurrent && item.ai_state === 'succeeded' && item.ai_result && (
+        {isCurrent && item.ai?.state === 'succeeded' && (
           <>
             {step7 ? (
               <p>{step7Routes[step7.route]}{label && <> · {step7.label_source ? 'Nhãn theo quy tắc ' : 'Nhãn dự đoán '}<strong>{label}</strong></>}
                 {' · Điểm rủi ro '}{(step7.violation_score * 100).toFixed(1)}%
               </p>
-            ) : <p>Gợi ý {actionLabels[item.ai_result.recommendedAction] ?? item.ai_result.recommendedAction}</p>}
-            {item.ai_result.categories.length > 0 && (
+            ) : item.ai.result && <p>Gợi ý {actionLabels[item.ai.result] ?? item.ai.result}</p>}
+            {item.ai.categories.length > 0 && (
               <ul className={styles.reports}>
-                {item.ai_result.categories.map((category, index) => (
+                {item.ai.categories.map((category, index) => (
                   <li key={index}><strong>{category.code}</strong><p>{category.explanation}</p><blockquote>{category.evidence}</blockquote></li>
                 ))}
               </ul>
             )}
           </>
         )}
-        {(item.analyzed_title || item.analyzed_content) && (
+        {item.ai && (item.ai.analyzedTitle || item.ai.analyzedContent) && (
           <details className={styles.snapshot}>
             <summary>Nội dung gửi phân tích</summary>
-            <p className={styles.preserved}>{item.analyzed_title}{'\n'}{item.analyzed_content}</p>
+            <p className={styles.preserved}>{item.ai.analyzedTitle}{'\n'}{item.ai.analyzedContent}</p>
           </details>
         )}
       </details>

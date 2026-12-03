@@ -1,10 +1,10 @@
 import { apiGet, apiPost, apiPatch } from "./client";
-import type { PostingPolicy, Room, RoomType } from "@/types";
+import type { CreatingPolicy, ReviewPolicy, Room, RoomType } from "@/types";
 
-function query(type?: RoomType, parentRoomId?: string) {
+function query(type?: RoomType, parentDiscussionRoomId?: string) {
   const params = new URLSearchParams();
   if (type) params.set("type", type);
-  if (parentRoomId) params.set("parentRoomId", parentRoomId);
+  if (parentDiscussionRoomId) params.set("parentDiscussionRoomId", parentDiscussionRoomId);
   const value = params.toString();
   return value ? `?${value}` : "";
 }
@@ -16,18 +16,26 @@ export type PolicyAudit = {
   after: Record<string, unknown>;
   created_at: string;
 };
-export interface CreateRoomInput { slug: string; name: string; description: string; roomType: RoomType; parentRoomId?: string; majorId?: string; majorCourseId?: string; }
+export interface CreateRoomInput {
+  name: string;
+  description: string;
+  roomType: RoomType;
+  parentDiscussionRoomId?: string;
+  majorId?: string;
+  majorCourseId?: string;
+  creatingPolicy?: CreatingPolicy;
+  reviewPolicy?: ReviewPolicy;
+}
 export const roomsApi = {
   create: (body: CreateRoomInput) => apiPost<Room>('/api/rooms', body, true),
-  update: (id: string, body: { name: string; description: string; expectedVersion: number }) => apiPatch<Room>(`/api/rooms/${id}`, body),
-  status: (id: string, status: Room['status'], expectedVersion: number, reason: string) => apiPatch<Room>(`/api/rooms/${id}/status`, { status, expectedVersion, reason }),
+  update: (id: string, body: { name: string; description: string }) => apiPatch<Room>(`/api/rooms/${id}`, body),
+  status: (id: string, status: Room['status'], reason: string) => apiPatch<Room>(`/api/rooms/${id}/status`, { status, reason }),
   policyHistory: (id: string) =>
     apiGet<PolicyAudit[]>(`/api/rooms/${id}/policy-history`, true),
-  policy: (
-    id: string,
-    body: { reviewPolicy?: Room["reviewPolicy"]; postingPolicy?: PostingPolicy },
-  ) => apiPatch<Room>(`/api/rooms/${id}/policy`, body),
-  list: (type?: RoomType, parentRoomId?: string) =>
-    apiGet<Room[]>(`/api/rooms${query(type, parentRoomId)}`),
-  get: (idOrSlug: string) => apiGet<Room>(`/api/rooms/${idOrSlug}`),
+  /** Cập nhật DiscussionRoomConfig của phòng. */
+  config: (id: string, body: { reviewPolicy?: ReviewPolicy; creatingPolicy?: CreatingPolicy }) =>
+    apiPatch<Room>(`/api/rooms/${id}/config`, body),
+  list: (type?: RoomType, parentDiscussionRoomId?: string) =>
+    apiGet<Room[]>(`/api/rooms${query(type, parentDiscussionRoomId)}`),
+  get: (id: string) => apiGet<Room>(`/api/rooms/${id}`),
 };

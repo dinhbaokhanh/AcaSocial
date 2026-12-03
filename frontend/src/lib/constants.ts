@@ -15,7 +15,7 @@ export const ROUTES = {
   // Main
   HOME:       '/',
   TAGS:       '/tags',
-  TAG:        (slug: string) => `/tags/${slug}`,
+  TAG:        (id: string) => `/tags/${id}`,
 
   // Posts
   POST:        (id: string) => `/posts/${id}`,

@@ -27,7 +27,6 @@ export function ReportPost({ id, version }: { id: string; version: number }) {
     setError('');
     try {
       await apiPost('/api/content-reports', {
-        entityType: 'discussion',
         entityId: id,
         contentVersion: version,
         reasonCode: reason,
