@@ -1,10 +1,13 @@
 import { createHmac } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
-import { Vote } from '../votes/entities/vote.entity';
-import { TargetType } from '../votes/enums/target-type.enum';
+import { DiscussionVote } from '../votes/entities/discussion-vote.entity';
+import { CommentVote } from '../votes/entities/comment-vote.entity';
+import { Discussion } from '../discussions/entities/discussion.entity';
+import { ContentKind } from '../domain/discussion.constants';
+import { RoomStatus } from '../domain/room.constants';
 import { GatewayUser } from './decorators/current-user.decorator';
-import { canManage } from './content-policy';
+import { canManage, isStaff } from './content-policy';
 import { ConfigService } from '@nestjs/config';
 import { AnonymousAlias } from './anonymous-alias.entity';
 
@@ -21,31 +24,29 @@ export class ContentPresenter {
   async many<
     T extends {
       id: string;
-      authorId: string;
+      authorId: string | null;
       discussionId?: string;
       isAnonymous: boolean;
       deletedAt?: Date | null;
-      moderationStatus?: string;
-      visibility?: string;
-      pendingRevision?: unknown;
-      moderationNote?: string;
+      visibility?: boolean;
+      moderationNote?: string | null;
     },
-  >(items: T[], user: GatewayUser, type: TargetType) {
-    const votes =
+  >(items: T[], user: GatewayUser, kind: ContentKind) {
+    const itemIds = items.map((i) => i.id);
+    const votes: { targetId: string; voteType: string }[] =
       user.id && items.length
-        ? await this.db
-            .getRepository(Vote)
-            .findBy({
-              userId: user.id,
-              targetType: type,
-              targetId: In(items.map((i) => i.id)),
-            })
+        ? kind === ContentKind.DISCUSSION
+          ? (await this.db.getRepository(DiscussionVote).findBy({ userId: user.id, discussionId: In(itemIds) }))
+              .map((v) => ({ targetId: v.discussionId, voteType: v.voteType }))
+          : (await this.db.getRepository(CommentVote).findBy({ userId: user.id, commentId: In(itemIds) }))
+              .map((v) => ({ targetId: v.commentId, voteType: v.voteType }))
         : [];
     const ids = [
       ...new Set(
         items
           .filter((i) => !i.isAnonymous && !i.deletedAt)
-          .map((i) => i.authorId),
+          .map((i) => i.authorId)
+          .filter((id): id is string => !!id),
       ),
     ];
     let profiles: { id: string; fullName: string }[] = [];
@@ -77,7 +78,7 @@ export class ContentPresenter {
     // Khoá ổn định theo (người dùng, bài) để frontend đặt cùng một nickname ẩn danh
     // trong một bài mà không lộ authorId; HMAC ngăn dò ngược từ danh sách user id.
     const threadOf = (item: T) =>
-      type === TargetType.DISCUSSION ? item.id : item.discussionId;
+      kind === ContentKind.DISCUSSION ? item.id : item.discussionId;
     const anonymousKey = (item: T) =>
       createHmac('sha256', aliasSecret)
         .update(`${item.authorId}:${threadOf(item)}`)
@@ -85,22 +86,28 @@ export class ContentPresenter {
         .slice(0, 16);
     const anonymousSeqs = await this.anonymousSeqs(
       items
-        .filter((i) => i.isAnonymous && !i.deletedAt && threadOf(i))
-        .map((i) => ({ discussionId: threadOf(i)!, authorId: i.authorId })),
+        .filter((i) => i.isAnonymous && !i.deletedAt && threadOf(i) && i.authorId)
+        .map((i) => ({ discussionId: threadOf(i)!, authorId: i.authorId! })),
     );
     const anonymousNumber = (item: T) => {
       const seq = anonymousSeqs.get(`${threadOf(item)}:${item.authorId}`);
       return seq === undefined ? undefined : ((seq - 1) % MAX_ANONYMOUS_NUMBER) + 1;
     };
-    const threadIds = [...new Set(items.map(item => type === TargetType.DISCUSSION ? item.id : item.discussionId).filter(Boolean))];
-    type RoomContentState = { id: string; writable: boolean };
-    const roomStates = threadIds.length ? await this.db.query<RoomContentState[]>(`SELECT d.id, (r.id IS NULL OR r.status='active') AS writable FROM discussions d LEFT JOIN rooms r ON r.id=d.room_id WHERE d.id=ANY($1::uuid[])`, [threadIds]) : [];
-    const statesByThread = new Map(roomStates.map(state => [state.id, state]));
-    const stateOf = (item: T) => statesByThread.get(type === TargetType.DISCUSSION ? item.id : item.discussionId ?? '');
+    const threadIds = [...new Set(items.map(threadOf).filter((id): id is string => !!id))];
+    // Phòng không còn hoạt động thì nội dung bên trong chỉ đọc.
+    const roomStates = threadIds.length
+      ? await this.db.getRepository(Discussion).createQueryBuilder('d')
+          .innerJoin('d.discussionRoom', 'room')
+          .select('d.id', 'id').addSelect('room.status', 'status')
+          .where('d.id IN (:...threadIds)', { threadIds })
+          .withDeleted()
+          .getRawMany<{ id: string; status: RoomStatus }>()
+      : [];
+    const writable = new Map(roomStates.map((state) => [state.id, state.status === RoomStatus.ACTIVE]));
+    const canWrite = (item: T) => writable.get(threadOf(item) ?? '') !== false;
     return items.map((item) => ({
       ...item,
-      pendingRevision: item.authorId === user.id ? item.pendingRevision : undefined,
-      moderationNote: item.authorId === user.id || ['admin', 'moderator'].includes(user.role ?? '') ? item.moderationNote : undefined,
+      moderationNote: item.authorId === user.id || isStaff(user) ? item.moderationNote : undefined,
       authorId: item.isAnonymous || item.deletedAt ? null : item.authorId,
       author:
         item.isAnonymous || item.deletedAt
@@ -111,9 +118,12 @@ export class ContentPresenter {
       anonymousNumber:
         item.isAnonymous && !item.deletedAt ? anonymousNumber(item) : undefined,
       isMine: !!user.id && item.authorId === user.id,
-      canInteract: stateOf(item)?.writable !== false,
-      canManage: stateOf(item)?.writable !== false && !item.deletedAt && canManage(item.authorId, user),
-      canVote: stateOf(item)?.writable !== false && (type !== TargetType.DISCUSSION || (['pending', 'approved'].includes(item.moderationStatus ?? '') && item.visibility === 'visible')) && !!user.id && item.authorId !== user.id && !item.deletedAt,
+      canInteract: canWrite(item),
+      canManage: canWrite(item) && !item.deletedAt && canManage(item.authorId, user),
+      canVote:
+        canWrite(item) &&
+        (kind !== ContentKind.DISCUSSION || item.visibility === true) &&
+        !!user.id && item.authorId !== user.id && !item.deletedAt,
       myVote: votes.find((v) => v.targetId === item.id)?.voteType ?? null,
       ...(item.deletedAt
         ? { content: '[Bình luận đã xóa]', isAnonymous: true }

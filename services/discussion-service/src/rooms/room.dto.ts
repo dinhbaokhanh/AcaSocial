@@ -1,78 +1,72 @@
 import { Transform, Type } from 'class-transformer';
-import {
-  IsDate,
-  IsEnum,
-  IsOptional,
-  IsString,
-  IsUUID,
-  IsInt,
-  Min,
-  Max,
-  Length,
-  Matches,
-  ValidateIf,
-} from 'class-validator';
-import { PostingPolicy, RoomType } from './room.entity';
+import { IsDate, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateIf } from 'class-validator';
+import { valuesOf } from '../domain/enum.util';
+import { CreatingPolicy, ReviewPolicy, RoomStatus, RoomType } from '../domain/room.constants';
+import { LIMITS } from '../domain/content-limits';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class CreateRoomDto {
-  @IsOptional() @IsEnum(['direct', 'approval']) reviewPolicy?:
-    'direct' | 'approval';
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
-  @IsString()
-  @Length(3, 100)
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  slug: string;
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @Length(3, 200)
+  @Transform(trim) @IsString() @Length(LIMITS.ROOM_NAME.min, LIMITS.ROOM_NAME.max)
   name: string;
-  @IsOptional() @IsString() @Length(0, 10000) description?: string;
-  @IsEnum(RoomType) roomType: RoomType;
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsUUID()
-  parentRoomId?: string | null;
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsUUID()
+
+  @IsOptional() @IsString() @MaxLength(LIMITS.ROOM_DESCRIPTION_MAX)
+  description?: string;
+
+  @IsIn(valuesOf(RoomType))
+  roomType: RoomType;
+
+  @ValidateIf((_, value) => value !== undefined && value !== null) @IsUUID()
+  parentDiscussionRoomId?: string | null;
+
+  @ValidateIf((_, value) => value !== undefined && value !== null) @IsUUID()
   majorId?: string | null;
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsUUID()
+
+  @ValidateIf((_, value) => value !== undefined && value !== null) @IsUUID()
   majorCourseId?: string | null;
-  @IsOptional() @IsEnum(PostingPolicy) postingPolicy?: PostingPolicy;
-  @IsOptional() @Type(() => Date) @IsDate() startAt?: Date;
-  @IsOptional() @Type(() => Date) @IsDate() endAt?: Date;
+
+  @IsOptional() @IsIn(valuesOf(CreatingPolicy))
+  creatingPolicy?: CreatingPolicy;
+
+  @IsOptional() @IsIn(valuesOf(ReviewPolicy))
+  reviewPolicy?: ReviewPolicy;
+
+  @IsOptional() @Type(() => Date) @IsDate()
+  startAt?: Date;
+
+  @IsOptional() @Type(() => Date) @IsDate()
+  endAt?: Date;
 }
 
-export class CreateRoomRuleDto {
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toUpperCase() : value,
-  )
-  @IsString()
-  @Length(2, 40)
-  @Matches(/^[A-Z0-9_-]+$/)
-  ruleCode: string;
-  @IsString() @Length(3, 160) title: string;
-  @IsString() @Length(10, 5000) description: string;
-  @IsEnum(['low', 'medium', 'high']) severity: 'low' | 'medium' | 'high';
-}
+export class UpdateRoomConfigDto {
+  @IsOptional() @IsIn(valuesOf(CreatingPolicy))
+  creatingPolicy?: CreatingPolicy;
 
-export class UpdateRoomPolicyDto {
-  @IsOptional() @IsEnum(['direct', 'approval']) reviewPolicy?: 'direct' | 'approval';
-  @IsOptional() @IsEnum(PostingPolicy) postingPolicy?: PostingPolicy;
+  @IsOptional() @IsIn(valuesOf(ReviewPolicy))
+  reviewPolicy?: ReviewPolicy;
 }
 
 export class UpdateRoomStatusDto {
-  @IsInt() @Min(1) expectedVersion: number;
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
-  @IsString() @Length(3, 1000) reason: string;
-  @IsEnum(['active', 'read_only', 'archived']) status:
-    'active' | 'read_only' | 'archived';
+  @Transform(trim) @IsString() @Length(LIMITS.ROOM_STATUS_REASON.min, LIMITS.ROOM_STATUS_REASON.max)
+  reason: string;
+
+  @IsIn(valuesOf(RoomStatus))
+  status: RoomStatus;
 }
 
 export class UpdateRoomDto {
-  @IsInt() @Min(1) expectedVersion: number;
-  @ValidateIf((_, v) => v !== undefined) @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
-  @IsString() @Length(3, 200) name?: string;
-  @ValidateIf((_, v) => v !== undefined) @IsString() @Length(0, 10000) description?: string;
+  @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString()
+  @Length(LIMITS.ROOM_NAME.min, LIMITS.ROOM_NAME.max)
+  name?: string;
+
+  @ValidateIf((_, v) => v !== undefined) @IsString() @MaxLength(LIMITS.ROOM_DESCRIPTION_MAX)
+  description?: string;
+}
+
+export class ListRoomsQueryDto {
+  @IsOptional() @IsIn(valuesOf(RoomType))
+  type?: RoomType;
+
+  @IsOptional() @IsUUID()
+  parentDiscussionRoomId?: string;
 }

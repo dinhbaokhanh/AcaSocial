@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 
 export interface AiTagSuggestion {
   slug: string;
+  /** Id của Tag trong discussion_db (taxonomy.json của ai-service giữ đúng id này). */
+  tagId: string | null;
+  /** Id chủ đề trong Academic Service, ghi vào DiscussionTagAssignment.topic_id. */
+  topicId: string | null;
   score: number;
   source: string;
 }

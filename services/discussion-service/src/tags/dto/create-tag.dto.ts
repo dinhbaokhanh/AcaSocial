@@ -1,17 +1,13 @@
 import { Transform } from 'class-transformer';
-import { IsString, Length, Matches, ValidateIf } from 'class-validator';
+import { IsString, Length, MaxLength, ValidateIf } from 'class-validator';
+import { LIMITS } from '../../domain/content-limits';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
 export class CreateTagDto {
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @Length(1, 100)
+  @Transform(trim) @IsString() @Length(LIMITS.TAG_NAME.min, LIMITS.TAG_NAME.max)
   name: string;
-  @ValidateIf((_, v) => v !== undefined)
-  @IsString()
-  @Length(1, 120)
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  slug?: string;
-  @ValidateIf((_, v) => v !== undefined)
-  @IsString()
-  @Length(0, 2000)
+
+  @ValidateIf((_, v) => v !== undefined) @IsString() @MaxLength(LIMITS.TAG_DESCRIPTION_MAX)
   description?: string;
 }
