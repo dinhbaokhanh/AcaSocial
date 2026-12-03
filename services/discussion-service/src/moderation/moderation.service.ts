@@ -1,287 +1,182 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
-import { authenticated, lockPost } from '../common/content-policy';
+import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import { Brackets, DataSource, EntityManager, In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { lockPost, requireStaff } from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
 import { Discussion } from '../discussions/entities/discussion.entity';
-import { DiscussionsService } from '../discussions/discussions.service';
+import { DiscussionRevision } from '../discussions/entities/discussion-revision.entity';
 import { DiscussionMedia } from '../discussions/entities/discussion-media.entity';
-import { Tag } from '../tags/entities/tag.entity';
-import { ReviewContentDto } from './moderation.dto';
-import { ModerationReview } from './moderation.entity';
-import type { Step7Result } from './step7-client';
-import { RoomsService } from '../rooms/rooms.service';
-import { Room } from '../rooms/room.entity';
+import { DiscussionsService } from '../discussions/discussions.service';
+import { DiscussionRoom } from '../rooms/entities/discussion-room.entity';
+import { closePendingRevisions, latestPendingRevision } from '../discussions/revisions';
+import { acceptProposedTags, rejectProposedTags } from '../tags/tag-assignments';
 import { MediaReferenceService } from '../common/media-reference.service';
 import { ContentPresenter } from '../common/content-presenter';
-import { TargetType } from '../votes/enums/target-type.enum';
+import { ReviewContentDto, ReviewQueueQueryDto } from './moderation.dto';
+import { ModerationReview } from './entities/moderation-review.entity';
+import { AIModerationJob } from './entities/ai-moderation-job.entity';
+import { inferenceResults } from './ai-inference-runs';
+import { audit, openCaseFor, resolveCases } from './moderation-cases';
+import { moderationConfig, type ModerationConfig } from '../config/moderation.config';
+import {
+  AWAITING_REVIEW_STATUSES, ContentKind, ModerationStatus, RevisionType, visibilityOf,
+} from '../domain/discussion.constants';
+import { AuditAction, ModerationDecision, ReviewQueueFilter } from '../domain/moderation.constants';
+import { valuesOf } from '../domain/enum.util';
+import { LIMITS } from '../domain/content-limits';
 
-export type ReviewTarget = 'discussion';
+/** Bộ lọc hàng đợi → các trạng thái kiểm duyệt của bài viết. */
+const QUEUE_STATUSES: Record<ReviewQueueFilter, readonly ModerationStatus[]> = {
+  [ReviewQueueFilter.PENDING]: AWAITING_REVIEW_STATUSES,
+  [ReviewQueueFilter.APPROVED]: [ModerationStatus.APPROVED],
+  [ReviewQueueFilter.HIDDEN]: [ModerationStatus.HIDDEN],
+};
 
-type AiAnalysis = {
-  state: 'pending' | 'processing' | 'succeeded' | 'failed';
-  step7: Step7Result | null;
+/** Trạng thái bài viết sau quyết định của kiểm duyệt viên (khi không có bản sửa chờ duyệt). */
+const STATUS_AFTER_DECISION: Record<Exclude<ModerationDecision, typeof ModerationDecision.DELETE>, ModerationStatus> = {
+  [ModerationDecision.ALLOW]: ModerationStatus.APPROVED,
+  [ModerationDecision.HOLD]: ModerationStatus.HELD,
+  [ModerationDecision.HIDE]: ModerationStatus.HIDDEN,
 };
 
 @Injectable()
 export class ModerationService {
   constructor(
     private readonly db: DataSource,
-    private readonly rooms: RoomsService,
     private readonly media: MediaReferenceService,
     private readonly presenter: ContentPresenter,
     private readonly discussions: DiscussionsService,
+    @Inject(moderationConfig.KEY) private readonly config: ModerationConfig,
   ) {}
 
-  private async scope(user: GatewayUser) {
-    authenticated(user);
-    // Kiểm duyệt do kiểm duyệt viên và quản trị viên thực hiện trên mọi room.
-    if (['admin', 'moderator'].includes(user.role ?? '')) return null as string[] | null;
-    throw new ForbiddenException('Moderator or admin role required');
-  }
+  async queue(user: GatewayUser, query: ReviewQueueQueryDto) {
+    requireStaff(user);
+    const { status, page, discussionRoomId } = query;
+    const size = this.config.pageSize;
+    const qb = this.db.getRepository(Discussion).createQueryBuilder('post').leftJoinAndSelect('post.media', 'media');
+    if (discussionRoomId) qb.andWhere('post.discussionRoomId = :roomId', { roomId: discussionRoomId });
+    const search = query.search?.trim().slice(0, LIMITS.SEARCH_MAX);
+    if (search)
+      qb.andWhere(new Brackets((w) => w
+        .where('post.title ILIKE :search')
+        .orWhere('CAST(post.authorId AS text) ILIKE :search')
+        .orWhere((sub: SelectQueryBuilder<ObjectLiteral>) => `EXISTS ${sub.subQuery().select('1').from(DiscussionRevision, 'r')
+          .where('r.discussionId = post.id').andWhere('r.revisionType = :pendingType')
+          .andWhere('r.title ILIKE :search').getQuery()}`)), { search: `%${search}%`, pendingType: RevisionType.PENDING });
 
-  async queue(
-    user: GatewayUser,
-    status = 'pending',
-    page = 1,
-    roomId?: string,
-    search = '',
-  ) {
-    const scope = await this.scope(user);
-    if (!['pending', 'approved', 'hidden'].includes(status))
-      throw new BadRequestException('Invalid status');
-    const qb = this.db
-      .getRepository(Discussion)
-      .createQueryBuilder('post')
-      .leftJoinAndSelect('post.media', 'media');
-    if (scope) qb.andWhere('post.roomId IN (:...scope)', { scope });
-    if (roomId) qb.andWhere('post.roomId = :roomId', { roomId });
-    if (search.trim())
-      qb.andWhere(
-        "(post.title ILIKE :search OR post.pending_revision->>'title' ILIKE :search OR CAST(post.author_id AS text) ILIKE :search)",
-        { search: '%' + search.trim().slice(0, 200) + '%' },
-      );
-    const counts: Record<string, number> = {};
-    for (const state of ['pending', 'approved', 'hidden'])
-      counts[state] = await qb
-        .clone()
-        .andWhere('post.moderationStatus = :state', { state })
-        .getCount();
+    const counts = Object.fromEntries(await Promise.all(valuesOf(ReviewQueueFilter).map(async (filter) =>
+      [filter, await qb.clone().andWhere('post.moderationStatus IN (:...states)', { states: QUEUE_STATUSES[filter] }).getCount()],
+    )));
     const [posts, total] = await qb
-      .andWhere('post.moderationStatus = :status', { status })
-      .orderBy('post.createdAt', 'DESC')
-      .addOrderBy('post.id', 'ASC')
-      .skip((page - 1) * 30)
-      .take(30)
+      .andWhere('post.moderationStatus IN (:...states)', { states: QUEUE_STATUSES[status] })
+      .orderBy('post.createdAt', 'DESC').addOrderBy('post.id', 'ASC')
+      .skip((page - 1) * size).take(size)
       .getManyAndCount();
-    const rooms = posts.length
-      ? await this.db
-          .getRepository(Room)
-          .findBy({
-            id: In([
-              ...new Set(
-                posts.map((p) => p.roomId).filter((id): id is string => !!id),
-              ),
-            ]),
-          })
-      : [];
-    const reviews = posts.length
-      ? await this.db
-          .getRepository(ModerationReview)
-          .find({
-            where: {
-              entityType: 'discussion',
-              entityId: In(posts.map((p) => p.id)),
-            },
-            order: { createdAt: 'DESC' },
-          })
-      : [];
-    const analyses = posts.length
-      ? await this.db.query<(AiAnalysis & { postId: string })[]>(
-          `SELECT DISTINCT ON (c.entity_id) c.entity_id AS "postId", j.state,
-                    j.result->'step7' AS step7
-             FROM unnest($1::uuid[], $2::integer[]) AS page(id, version)
-             JOIN discussions p ON p.id = page.id AND p.content_version = page.version
-               AND p.moderation_status = $3 AND p.deleted_at IS NULL
-             JOIN moderation_cases c ON c.entity_id = page.id
-               AND c.content_version = page.version AND c.entity_type = 'discussion'
-             JOIN ai_moderation_jobs j ON j.case_id = c.id
-               AND j.content_version = page.version
-             WHERE j.title = CASE WHEN $3 = 'pending'
-                 THEN COALESCE(p.pending_revision->>'title', p.title) ELSE p.title END
-               AND j.content = CASE WHEN $3 = 'pending'
-                 THEN COALESCE(p.pending_revision->>'content', p.content) ELSE p.content END
-               AND (j.state IN ('succeeded', 'failed') OR
-                 (j.state IN ('pending', 'processing') AND c.status IN ('open', 'claimed')))
-             ORDER BY c.entity_id, j.created_at DESC, j.id DESC`,
-          [posts.map((p) => p.id), posts.map((p) => p.contentVersion), status],
-        )
-      : [];
-    const analysisByPost = new Map(
-      analyses.map(({ postId, ...analysis }) => [postId, analysis]),
-    );
-    const presented = await this.presenter.many(
-      posts,
-      user,
-      TargetType.DISCUSSION,
-    );
+    const ids = posts.map((p) => p.id);
+    const m = this.db.manager;
+    const [rooms, reviews, analyses, presented, drafts] = await Promise.all([
+      ids.length ? m.findBy(DiscussionRoom, { id: In([...new Set(posts.map((p) => p.discussionRoomId))]) }) : ([] as DiscussionRoom[]),
+      ids.length ? m.find(ModerationReview, { where: { entityId: In(ids) }, order: { createdAt: 'DESC' } }) : ([] as ModerationReview[]),
+      this.latestAnalyses(m, posts),
+      this.presenter.many(posts, user, ContentKind.DISCUSSION),
+      Promise.all(posts.map((p) => (p.pendingRevision ? latestPendingRevision(m, p.id) : null))),
+    ]);
     return {
       data: posts.map((post, index) => ({
         id: post.id,
-        entityType: 'discussion',
-        title:
-          post.moderationStatus === 'pending'
-            ? (post.pendingRevision?.title ?? post.title)
-            : post.title,
-        content:
-          post.moderationStatus === 'pending'
-            ? (post.pendingRevision?.content ?? post.content)
-            : post.content,
+        entityType: ContentKind.DISCUSSION,
+        title: drafts[index]?.title ?? post.title,
+        content: drafts[index]?.content ?? post.content,
         contentVersion: post.contentVersion,
         createdAt: post.createdAt,
         updatedAt: post.updatedAt,
         author: presented[index].author,
-        authorId: post.isAnonymous ? null : post.authorId,
+        authorId: presented[index].authorId,
         isAnonymous: post.isAnonymous,
-        roomId: post.roomId,
-        roomName: rooms.find((r) => r.id === post.roomId)?.name ?? 'Room cũ',
+        discussionRoomId: post.discussionRoomId,
+        roomName: rooms.find((r) => r.id === post.discussionRoomId)?.name ?? '',
         moderationStatus: post.moderationStatus,
         visibility: post.visibility,
-        isRevision:
-          post.moderationStatus === 'pending' && !!post.pendingRevision,
+        isRevision: post.pendingRevision,
         moderationNote: post.moderationNote,
-        aiAnalysis: analysisByPost.get(post.id) ?? null,
-        media:
-          post.moderationStatus === 'pending' && post.pendingRevision
-            ? post.pendingRevision.mediaIds.map((mediaId) => ({ mediaId }))
-            : post.media,
+        aiAnalysis: analyses.get(post.id) ?? null,
+        media: post.media ?? [],
         reviews: reviews.filter((r) => r.entityId === post.id),
       })),
       counts,
-      meta: { page, totalItems: total, totalPages: Math.ceil(total / 30) },
+      meta: { page, totalItems: total, totalPages: Math.ceil(total / size) },
     };
   }
 
-  async review(
-    type: ReviewTarget,
-    id: string,
-    dto: ReviewContentDto,
-    user: GatewayUser,
-  ) {
-    const actor = authenticated(user);
-    const scope = await this.scope(user);
-    if (type !== 'discussion')
-      throw new BadRequestException('Only posts require approval');
+  /** Kết quả AI mới nhất cho phiên bản hiện tại của từng bài viết. */
+  private async latestAnalyses(m: EntityManager, posts: Discussion[]) {
+    const result = new Map<string, { state: string; step7: unknown }>();
+    if (!posts.length) return result;
+    const jobs = await m.createQueryBuilder(AIModerationJob, 'j')
+      .innerJoinAndSelect('j.moderationCase', 'c')
+      .where('c.discussionId IN (:...ids)', { ids: posts.map((p) => p.id) })
+      .orderBy('j.createdAt', 'DESC').addOrderBy('j.id', 'DESC')
+      .getMany();
+    const raw = await inferenceResults(m, jobs.map((j) => j.id));
+    for (const post of posts) {
+      const job = jobs.find((j) => j.moderationCase!.discussionId === post.id && j.contentVersion === post.contentVersion);
+      if (job) result.set(post.id, { state: job.state, step7: raw.get(job.id)?.step7 ?? null });
+    }
+    return result;
+  }
+
+  async review(type: string, id: string, dto: ReviewContentDto, user: GatewayUser) {
+    requireStaff(user);
+    const actor = user.id!;
+    if (type !== ContentKind.DISCUSSION) throw new BadRequestException('Only posts require approval');
     const note = dto.note?.trim() ?? '';
-    if (dto.decision !== 'allow' && !note)
-      throw new BadRequestException('Vui lòng nhập lý do xử lý');
-    return this.db.transaction(async (manager) => {
-      const post = await lockPost(manager, id, dto.decision === 'allow');
-      if (scope && (!post.roomId || !scope.includes(post.roomId)))
-        throw new ForbiddenException('Room manager role required');
+    if (dto.decision !== ModerationDecision.ALLOW && !note) throw new BadRequestException('Vui lòng nhập lý do xử lý');
+    return this.db.transaction(async (m) => {
+      const post = await lockPost(m, id, dto.decision === ModerationDecision.ALLOW);
+      const draft = post.pendingRevision ? await latestPendingRevision(m, id) : null;
       if (
-        post.moderationStatus !== (dto.expectedModerationStatus ?? 'pending') ||
+        (dto.expectedModerationStatus !== undefined && post.moderationStatus !== dto.expectedModerationStatus) ||
         post.contentVersion !== dto.expectedVersion ||
-        (post.moderationStatus === 'pending'
-          ? (post.pendingRevision?.content ?? post.content)
-          : post.content) !== dto.expectedContent
+        (draft?.content ?? post.content) !== dto.expectedContent
       )
         throw new ConflictException('Content changed; reload before reviewing');
-      const draft =
-        post.moderationStatus === 'pending' ? post.pendingRevision : null;
-      if (dto.decision === 'delete') {
-        await this.discussions.deleteLockedPost(manager, post);
-      } else if (dto.decision === 'allow') {
-        const attachments = draft
-          ? draft.mediaIds
-          : (await manager.findBy(DiscussionMedia, { discussionId: id })).map(
-              (a) => a.mediaId,
-            );
-        await this.media.validate(attachments);
-        if (draft) {
-          const tags = await manager.findBy(Tag, { id: In(draft.tagIds) });
-          if (
-            tags.length !== draft.tagIds.length ||
-            tags.some((t) => t.status !== 'active')
-          )
-            throw new BadRequestException('Thẻ chủ đề không còn khả dụng');
-          const full = await manager.findOneOrFail(Discussion, {
-            where: { id },
-            relations: ['tags'],
-          });
-          const affected = [
-            ...new Set([...full.tags.map((t) => t.id), ...draft.tagIds]),
-          ].sort();
-          if (affected.length)
-            await manager.query(
-              'SELECT id FROM tags WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
-              [affected],
-            );
-          for (const tagId of affected) {
-            const delta =
-              Number(draft.tagIds.includes(tagId)) -
-              Number(full.tags.some((t) => t.id === tagId));
-            if (delta)
-              await manager.query(
-                'UPDATE tags SET usage_count = GREATEST(usage_count + $1, 0) WHERE id = $2',
-                [delta, tagId],
-              );
-          }
-          post.title = draft.title;
-          post.content = draft.content;
-          post.isAnonymous = draft.isAnonymous;
-          post.tags = tags;
-          await manager.delete(DiscussionMedia, { discussionId: id });
-          if (attachments.length)
-            await manager.insert(
-              DiscussionMedia,
-              attachments.map((mediaId, sortOrder) => ({
-                discussionId: id,
-                mediaId,
-                sortOrder,
-              })),
-            );
-          post.pendingRevision = null;
-        }
-        post.moderationStatus = 'approved';
-        post.visibility = 'visible';
-      } else if (draft && post.visibility === 'visible') {
-        // Rejection affects the proposed revision; the published version remains readable.
-        post.moderationStatus = 'approved';
+
+      const item = await openCaseFor(m, id, post.contentVersion);
+      if (dto.decision === ModerationDecision.DELETE) {
+        await this.discussions.deleteLockedPost(m, post);
       } else {
-        post.moderationStatus = 'hidden';
-        post.visibility = 'hidden';
+        if (dto.decision === ModerationDecision.ALLOW) {
+          await this.media.validate((await m.findBy(DiscussionMedia, { discussionId: id })).map((a) => a.mediaId));
+          if (draft) {
+            post.title = draft.title;
+            post.content = draft.content;
+            await acceptProposedTags(m, id, draft.contentVersion, actor);
+            await closePendingRevisions(m, id, RevisionType.PUBLISHED);
+            post.pendingRevision = false;
+          }
+          post.moderationStatus = STATUS_AFTER_DECISION[dto.decision];
+        } else if (draft && post.visibility) {
+          // Từ chối bản sửa: bản đã đăng vẫn hiển thị.
+          await rejectProposedTags(m, id, actor);
+          await closePendingRevisions(m, id, RevisionType.REJECTED);
+          post.pendingRevision = false;
+          post.moderationStatus = ModerationStatus.APPROVED;
+        } else {
+          post.moderationStatus = STATUS_AFTER_DECISION[dto.decision];
+        }
+        post.visibility = visibilityOf(post.moderationStatus);
+        post.moderationNote = note || null;
+        await m.save(post);
       }
-      if (dto.decision !== 'delete') {
-        post.moderationNote = note;
-        await manager.save(post);
-      }
-      const [aiRun] = await manager.query(`SELECT r.id FROM ai_inference_runs r JOIN ai_moderation_jobs j ON j.id=r.id
-        WHERE r.entity_id=$1 AND r.content_version=$2 AND j.state='succeeded' ORDER BY r.created_at DESC LIMIT 1`, [id, post.contentVersion]);
-      await manager.save(
-        ModerationReview,
-        manager.create(ModerationReview, {
-          entityType: 'discussion',
-          entityId: id,
-          contentVersion: post.contentVersion,
-          decision: dto.decision,
-          reasonCodes: [],
-          note,
-          reviewerId: actor,
-          relatedAiRunId: aiRun?.id ?? null,
-        }),
-      );
-      await manager.query(`UPDATE moderation_cases SET status='resolved',resolved_at=now(),resolution_action=$3,resolution_note=$4
-        WHERE entity_type='discussion' AND entity_id=$1 AND (content_version=$2 OR $3='delete')
-          AND status IN ('open','claimed')`, [id, post.contentVersion, dto.decision, note]);
-      await manager.query(`UPDATE content_reports SET status='resolved' WHERE case_id IN
-        (SELECT id FROM moderation_cases WHERE entity_type='discussion' AND entity_id=$1
-          AND (content_version=$2 OR $3::boolean) AND status='resolved')`, [id, post.contentVersion, dto.decision === 'delete']);
-      return dto.decision === 'delete' ? { id, deleted: true } : { id, moderationStatus: post.moderationStatus };
+      await m.insert(ModerationReview, {
+        moderationCaseId: item.id, entityId: id, contentVersion: post.contentVersion,
+        decision: dto.decision, note, reviewerId: actor,
+      });
+      const resolved = await resolveCases(m, id, dto.decision === ModerationDecision.DELETE ? null : post.contentVersion);
+      for (const c of resolved)
+        await audit(m, { moderationCaseId: c.id, entityId: id, actorId: actor, action: AuditAction.CONTENT_REVIEWED, note: dto.decision });
+      return dto.decision === ModerationDecision.DELETE
+        ? { id, deleted: true }
+        : { id, moderationStatus: post.moderationStatus };
     });
   }
 }

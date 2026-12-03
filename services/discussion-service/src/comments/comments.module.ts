@@ -10,7 +10,7 @@ import { NatsModule } from '../common/nats/nats.module';
 import { RoomsModule } from '../rooms/rooms.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Comment, Discussion, CommentHelpfulMark, CommentRevision]), NatsModule, RoomsModule],
+  imports: [TypeOrmModule.forFeature([Comment, CommentRevision, CommentHelpfulMark, Discussion]), NatsModule, RoomsModule],
   controllers: [CommentsController],
   providers: [CommentsService],
 })

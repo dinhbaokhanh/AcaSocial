@@ -1,25 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { GatewayUser } from '../common/decorators/current-user.decorator';
 import { GatewayAuthGuard } from '../common/guards/gateway-auth.guard';
-import {
-  UpdateRoomDto,
-  CreateRoomDto,
-  CreateRoomRuleDto,
-  UpdateRoomStatusDto,
-  UpdateRoomPolicyDto,
-} from './room.dto';
-import { RoomType } from './room.entity';
+import { CreateRoomDto, ListRoomsQueryDto, UpdateRoomConfigDto, UpdateRoomDto, UpdateRoomStatusDto } from './room.dto';
 import { RoomsService } from './rooms.service';
 
 @Controller('rooms')
@@ -27,17 +10,13 @@ export class RoomsController {
   constructor(private readonly rooms: RoomsService) {}
 
   @Get()
-  list(
-    @CurrentUser() user: GatewayUser,
-    @Query('type') type?: RoomType,
-    @Query('parentRoomId') parentRoomId?: string,
-  ) {
-    return this.rooms.list(type, parentRoomId, user);
+  list(@CurrentUser() user: GatewayUser, @Query() query: ListRoomsQueryDto) {
+    return this.rooms.list(query, user);
   }
 
-  @Get(':idOrSlug')
-  findOne(@Param('idOrSlug') idOrSlug: string) {
-    return this.rooms.findOne(idOrSlug);
+  @Get(':id')
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: GatewayUser) {
+    return this.rooms.findOne(id, user);
   }
 
   @Post()
@@ -52,42 +31,22 @@ export class RoomsController {
     return this.rooms.update(id, dto, user);
   }
 
-  @Post(':id/rules')
-  @UseGuards(GatewayAuthGuard)
-  addRule(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CreateRoomRuleDto,
-    @CurrentUser() user: GatewayUser,
-  ) {
-    return this.rooms.addRule(id, dto, user);
-  }
-
   @Get(':id/policy-history')
   @UseGuards(GatewayAuthGuard)
-  policyHistory(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: GatewayUser,
-  ) {
+  policyHistory(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: GatewayUser) {
     return this.rooms.policyHistory(id, user);
   }
 
-  @Patch(':id/policy')
+  /** Cập nhật DiscussionRoomConfig (creatingPolicy, reviewPolicy). */
+  @Patch(':id/config')
   @UseGuards(GatewayAuthGuard)
-  policy(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateRoomPolicyDto,
-    @CurrentUser() user: GatewayUser,
-  ) {
-    return this.rooms.updatePolicy(id, dto, user);
+  updateConfig(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRoomConfigDto, @CurrentUser() user: GatewayUser) {
+    return this.rooms.updateConfig(id, dto, user);
   }
 
   @Patch(':id/status')
   @UseGuards(GatewayAuthGuard)
-  updateStatus(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateRoomStatusDto,
-    @CurrentUser() user: GatewayUser,
-  ) {
+  updateStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRoomStatusDto, @CurrentUser() user: GatewayUser) {
     return this.rooms.updateStatus(id, dto, user);
   }
 }

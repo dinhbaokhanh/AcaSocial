@@ -1,13 +1,9 @@
-import { IsEnum } from 'class-validator';
-import { VoteType } from '../enums/vote-type.enum';
+import { IsIn } from 'class-validator';
+import { valuesOf } from '../../domain/enum.util';
+import { VoteType } from '../../domain/discussion.constants';
 
-/**
- * DTO cho POST vote endpoint.
- * Chỉ cần voteType — targetType và targetId lấy từ URL params.
- *
- * Ví dụ: POST /discussions/uuid/vote  { "voteType": "upvote" }
- */
+/** POST /discussions/:id/vote hoặc /comments/:id/vote — { "voteType": "upvote" } */
 export class CastVoteDto {
-  @IsEnum(VoteType, { message: 'voteType phải là upvote hoặc downvote' })
+  @IsIn(valuesOf(VoteType), { message: 'voteType phải là upvote hoặc downvote' })
   voteType: VoteType;
 }

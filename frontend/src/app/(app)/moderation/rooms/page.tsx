@@ -5,10 +5,10 @@ import { useRoom } from "@/lib/rooms/context";
 import { roomsApi, type PolicyAudit } from "@/lib/api/rooms";
 import { Button } from "@/components/ui/Button";
 import { ReviewIcon } from "@/components/ui/ReviewIcon";
-import type { PostingPolicy, Room } from "@/types";
+import type { CreatingPolicy, Room } from "@/types";
 import styles from "../moderation.module.css";
 
-const postingPolicies: Record<PostingPolicy, { label: string; hint: string }> = {
+const creatingPolicies: Record<CreatingPolicy, { label: string; hint: string }> = {
   anyone: {
     label: "Mọi người dùng",
     hint: "Mọi người dùng đã đăng nhập đều có thể tạo bài viết trong phòng.",
@@ -76,7 +76,7 @@ export default function RoomPoliciesPage() {
             </label>
           </div>
           <RoomPolicy
-            key={`${selected.id}:${selected.reviewPolicy}:${selected.postingPolicy}`}
+            key={`${selected.id}:${selected.reviewPolicy}:${selected.creatingPolicy}`}
             room={selected}
             onSaved={refresh}
           />
@@ -94,7 +94,7 @@ function RoomPolicy({
   onSaved: () => Promise<void>;
 }) {
   const [review, setReview] = useState(room.reviewPolicy);
-  const [posting, setPosting] = useState(room.postingPolicy);
+  const [posting, setPosting] = useState(room.creatingPolicy);
   const [history, setHistory] = useState<PolicyAudit[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -115,13 +115,13 @@ function RoomPolicy({
     };
   }, [room.id, reload]);
   const readOnly = !room.canConfigurePolicy;
-  const unchanged = review === room.reviewPolicy && posting === room.postingPolicy;
+  const unchanged = review === room.reviewPolicy && posting === room.creatingPolicy;
   async function savePolicy() {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await roomsApi.policy(room.id, { reviewPolicy: review, postingPolicy: posting });
+      await roomsApi.config(room.id, { reviewPolicy: review, creatingPolicy: posting });
       setNotice("Đã lưu cấu hình phòng thảo luận.");
       await onSaved();
     } catch (e) {
@@ -156,7 +156,7 @@ function RoomPolicy({
           <h2>Ai được tạo bài viết</h2>
         </div>
         <div className={styles.policyOptions}>
-          {(Object.keys(postingPolicies) as PostingPolicy[]).map((value) => (
+          {(Object.keys(creatingPolicies) as CreatingPolicy[]).map((value) => (
             <label className={styles.policyOption} key={value}>
               <input
                 type="radio"
@@ -166,8 +166,8 @@ function RoomPolicy({
                 onChange={() => setPosting(value)}
               />
               <span>
-                <strong>{postingPolicies[value].label}</strong>
-                <span className={styles.muted}>{postingPolicies[value].hint}</span>
+                <strong>{creatingPolicies[value].label}</strong>
+                <span className={styles.muted}>{creatingPolicies[value].hint}</span>
               </span>
             </label>
           ))}
@@ -226,13 +226,15 @@ function RoomPolicy({
 function describe(value: Record<string, unknown>) {
   const keys: Record<string, string> = {
     reviewPolicy: "Duyệt bài viết",
+    creatingPolicy: "Ai được tạo bài viết",
+    // Bản ghi lịch sử trước khi chuyển sang DiscussionRoomConfig.
     postingPolicy: "Ai được tạo bài viết",
   };
   const labels: Record<string, string> = {
     direct: reviewPolicies.direct.label,
     approval: reviewPolicies.approval.label,
-    anyone: postingPolicies.anyone.label,
-    staff_only: postingPolicies.staff_only.label,
+    anyone: creatingPolicies.anyone.label,
+    staff_only: creatingPolicies.staff_only.label,
   };
   return Object.entries(value)
     .filter(([key]) => key in keys)

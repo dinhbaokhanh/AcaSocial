@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import { ReviewIcon } from "@/components/ui/ReviewIcon";
 import { AttachmentList } from "@/components/academic/Attachments";
+import type { ModerationStatus } from "@/types";
 import styles from "./moderation.module.css";
 
 const statuses = {
@@ -31,6 +32,13 @@ const statuses = {
   hidden: { label: "Đã ẩn", icon: "block" },
 } as const;
 const statusKeys = ["pending", "approved", "hidden"] as const;
+/** Nhãn trạng thái của từng bài; bộ lọc "Chờ duyệt" gồm cả pending và held. */
+const moderationStatusLabels: Record<ModerationStatus, string> = {
+  pending: "Chờ duyệt",
+  held: "Đang tạm giữ",
+  approved: "Đã duyệt",
+  hidden: "Đã ẩn",
+};
 const decisionLabels = {
   allow: "Đã duyệt",
   hold: "Yêu cầu sửa",
@@ -77,7 +85,7 @@ function readQueueFilters(params: Pick<URLSearchParams, "get">) {
   const page = Number(params.get("page"));
   return {
     status: status === "approved" || status === "hidden" ? status : "pending",
-    room: params.get("roomId") ?? "",
+    room: params.get("discussionRoomId") ?? "",
     query: params.get("search")?.trim() ?? "",
     page: Number.isSafeInteger(page) && page > 0 && page <= 100000 ? page : 1,
   } as const;
@@ -220,7 +228,7 @@ function ModerationWorkspace() {
 
   function clearFilters() {
     setSearchInput({ query, value: "" });
-    updateQueueUrl({ search: null, roomId: null, page: null, post: null });
+    updateQueueUrl({ search: null, discussionRoomId: null, page: null, post: null });
   }
 
   function openPost(postId: string) {
@@ -384,7 +392,7 @@ function ModerationWorkspace() {
           <select
             value={room}
             disabled={busy}
-            onChange={(e) => updateQueueUrl({ roomId: e.target.value, page: null, post: null })}
+            onChange={(e) => updateQueueUrl({ discussionRoomId: e.target.value, page: null, post: null })}
           >
             <option value="">Tất cả phòng thảo luận được quản lý</option>
             {rooms
@@ -704,7 +712,7 @@ function ReviewDetail({
         <div className={styles.tags}>
           <span className={styles.badge}>{item.roomName}</span>
           <span className={styles.badge} data-moderation-status={item.moderationStatus}>
-            {statuses[item.moderationStatus].label}
+            {moderationStatusLabels[item.moderationStatus]}
           </span>
           {item.isRevision && <span className={styles.badge}>Bản chỉnh sửa</span>}
         </div>

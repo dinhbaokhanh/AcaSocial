@@ -1,33 +1,29 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
-import { authenticated } from '../common/content-policy';
+import { authenticated, isStaff, requireAdmin, requireStaff } from '../common/content-policy';
 import { AcademicReferenceService } from '../common/academic-reference.service';
 import { OutboxService } from '../events/outbox.service';
+import { CatalogAuditAction, policyHistory, recordCatalogAudit, recordPolicyAudit } from '../common/infra-audit';
+import { CreateRoomDto, ListRoomsQueryDto, UpdateRoomConfigDto, UpdateRoomDto, UpdateRoomStatusDto } from './room.dto';
+import { DiscussionRoom } from './entities/discussion-room.entity';
+import { DiscussionRoomConfig } from './entities/discussion-room-config.entity';
+import { RoomAcademicBinding } from './entities/room-academic-binding.entity';
+import { Discussion } from '../discussions/entities/discussion.entity';
 import {
-  UpdateRoomDto,
-  CreateRoomDto,
-  CreateRoomRuleDto,
-  UpdateRoomStatusDto,
-  UpdateRoomPolicyDto,
-} from './room.dto';
-import {
-  PostingPolicy,
-  Room,
-  RoomAcademicBinding,
-  RoomRule,
-  RoomStatus,
-  RoomType,
-} from './room.entity';
+  ACADEMIC_ROOM_TYPES, CreatingPolicy, DEFAULT_ROOM_CONFIG, PostPermission, ReviewPolicy,
+  ROOM_STATUS_TRANSITIONS, RoomStatus, RoomType,
+} from '../domain/room.constants';
+import { isOneOf } from '../domain/enum.util';
 
-function isStaff(user: GatewayUser): boolean {
-  return !!user.id && ['admin', 'moderator'].includes(user.role ?? '');
+type RoomPolicy = Pick<DiscussionRoomConfig, 'creatingPolicy' | 'reviewPolicy'>;
+
+/** Quyền đăng bài hiệu lực: tra bảng theo (trạng thái phòng, vai trò, chính sách) thay vì rải điều kiện. */
+export function postPermission(room: Pick<DiscussionRoom, 'status'>, config: RoomPolicy, user: GatewayUser): PostPermission {
+  if (!user.id || room.status !== RoomStatus.ACTIVE) return PostPermission.BLOCKED;
+  if (isStaff(user)) return PostPermission.DIRECT;
+  if (config.creatingPolicy === CreatingPolicy.STAFF_ONLY) return PostPermission.BLOCKED;
+  return config.reviewPolicy === ReviewPolicy.APPROVAL ? PostPermission.APPROVAL : PostPermission.DIRECT;
 }
 
 @Injectable()
@@ -39,380 +35,201 @@ export class RoomsService {
   ) {}
 
   async create(dto: CreateRoomDto, user: GatewayUser) {
-    const actor = authenticated(user);
-    if (user.role !== 'admin')
-      throw new ForbiddenException('Admin role required');
+    requireAdmin(user);
+    const actor = user.id!;
     if (dto.startAt && dto.endAt && dto.endAt <= dto.startAt)
       throw new BadRequestException('endAt must be after startAt');
-
-    const parent = dto.parentRoomId
-      ? await this.db.getRepository(Room).findOneBy({ id: dto.parentRoomId })
+    const parent = dto.parentDiscussionRoomId
+      ? await this.db.getRepository(DiscussionRoom).findOneBy({ id: dto.parentDiscussionRoomId })
       : null;
-    if (dto.parentRoomId && !parent)
-      throw new BadRequestException('Parent room not found');
-    if (dto.roomType === RoomType.COURSE && parent?.roomType !== RoomType.MAJOR)
-      throw new BadRequestException(
-        'Course room must be a child of a major room',
-      );
+    if (dto.parentDiscussionRoomId && !parent) throw new BadRequestException('Parent room not found');
+    const binding = await this.resolveBinding(dto, parent);
 
-    let context: Awaited<
-      ReturnType<AcademicReferenceService['context']>
-    > | null = null;
-    if (dto.roomType === RoomType.COURSE) {
-      if (!dto.majorCourseId)
-        throw new BadRequestException('Course room requires majorCourseId');
-      context = await this.academic.context(dto.majorCourseId);
-      const parentBinding = await this.binding(parent!.id);
-      if (!parentBinding || parentBinding.majorId !== context.majorId)
-        throw new BadRequestException(
-          'Course does not belong to the parent major room',
-        );
-    }
-    if (dto.roomType === RoomType.MAJOR && !dto.majorId)
-      throw new BadRequestException('Major room requires majorId');
-    if (dto.roomType === RoomType.MAJOR)
-      await this.academic.major(dto.majorId!);
-    if (dto.roomType === RoomType.MAJOR) {
-      const existing = await this.db
-        .getRepository(RoomAcademicBinding)
-        .createQueryBuilder('binding')
-        .innerJoin(Room, 'room', 'room.id = binding.roomId')
-        .where('binding.majorId = :majorId', { majorId: dto.majorId })
-        .andWhere('room.roomType = :type', { type: RoomType.MAJOR })
-        .getOne();
-      if (existing)
-        throw new ConflictException('Canonical major room already exists');
-    }
-    if (dto.roomType === RoomType.COURSE) {
-      const existing = await this.db
-        .getRepository(RoomAcademicBinding)
-        .createQueryBuilder('binding')
-        .innerJoin(Room, 'room', 'room.id = binding.roomId')
-        .where('binding.majorCourseId = :id', {
-          id: dto.majorCourseId,
-        })
-        .andWhere('room.roomType = :type', { type: RoomType.COURSE })
-        .getOne();
-      if (existing)
-        throw new ConflictException('Canonical course room already exists');
-    }
-
-    try {
-      const roomId = await this.db.transaction(async (manager) => {
-        if ([RoomType.MAJOR, RoomType.COURSE].includes(dto.roomType)) {
-          const key = dto.roomType === RoomType.MAJOR ? dto.majorId : dto.majorCourseId;
-          await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`canonical:${dto.roomType}:${key}`]);
-          const existing = await manager.query(`SELECT r.id FROM rooms r JOIN room_academic_bindings b ON b.room_id = r.id WHERE r.room_type = $1 AND ${dto.roomType === RoomType.MAJOR ? 'b.major_id' : 'b.major_course_id'} = $2`, [dto.roomType, key]);
-          if (existing.length) throw new ConflictException('Canonical room already exists');
-        }
-        const room = await manager.save(
-          Room,
-          manager.create(Room, {
-            slug: dto.slug,
-            name: dto.name,
-            description: dto.description ?? '',
-            roomType: dto.roomType,
-            parentRoomId: dto.parentRoomId ?? null,
-            postingPolicy: dto.postingPolicy ?? PostingPolicy.ANYONE,
-            reviewPolicy: dto.reviewPolicy ?? 'direct',
-            status:
-              dto.roomType === RoomType.EVENT &&
-              dto.startAt &&
-              dto.startAt > new Date()
-                ? RoomStatus.DRAFT
-                : RoomStatus.ACTIVE,
-            createdBy: actor,
-            startAt: dto.startAt ?? null,
-            endAt: dto.endAt ?? null,
-          }),
-        );
-        let binding: Partial<RoomAcademicBinding> | null = null;
-        if (dto.roomType === RoomType.MAJOR)
-          binding = {
-            roomId: room.id,
-            majorId: dto.majorId!,
-            courseId: null,
-            majorCourseId: null,
-          };
-        else if (context)
-          binding = {
-            roomId: room.id,
-            majorId: context.majorId,
-            courseId: context.courseId,
-            majorCourseId: context.majorCourseId,
-          };
-        else if (parent) {
-          const inherited = await manager.findOneBy(RoomAcademicBinding, {
-            roomId: parent.id,
-          });
-          if (inherited)
-            binding = {
-              roomId: room.id,
-              majorId: inherited.majorId,
-              courseId: inherited.courseId,
-              majorCourseId: inherited.majorCourseId,
-            };
-        }
-        if (binding)
-          await manager.save(
-            RoomAcademicBinding,
-            manager.create(RoomAcademicBinding, binding),
-          );
-        await manager.query('INSERT INTO catalog_audits(entity_id,actor_id,action,after) VALUES($1,$2,$3,$4)', [room.id, actor, 'room.created', JSON.stringify(room)]);
-        await this.outbox.event(manager, 'room.created', {
-          roomId: room.id,
-          roomType: room.roomType,
-        });
-        return room.id;
+    const roomId = await this.db.transaction(async (m) => {
+      if (isOneOf(ACADEMIC_ROOM_TYPES, dto.roomType)) await this.assertCanonicalFree(m, dto.roomType, binding!);
+      const room = await m.save(DiscussionRoom, m.create(DiscussionRoom, {
+        name: dto.name,
+        description: dto.description ?? '',
+        roomType: dto.roomType,
+        parentDiscussionRoomId: parent?.id ?? null,
+        // Phòng sự kiện có lịch bắt đầu trong tương lai được tạo ở trạng thái nháp.
+        status: dto.roomType === RoomType.EVENT && dto.startAt && dto.startAt > new Date()
+          ? RoomStatus.DRAFT : RoomStatus.ACTIVE,
+        createdBy: actor,
+        startAt: dto.startAt ?? null,
+        endAt: dto.endAt ?? null,
+      }));
+      await m.insert(DiscussionRoomConfig, {
+        discussionRoomId: room.id,
+        creatingPolicy: dto.creatingPolicy ?? DEFAULT_ROOM_CONFIG.creatingPolicy,
+        reviewPolicy: dto.reviewPolicy ?? DEFAULT_ROOM_CONFIG.reviewPolicy,
       });
-      return this.findOne(roomId);
-    } catch (error) {
-      if ((error as { code?: string }).code === '23505')
-        throw new ConflictException(
-          'Room slug or academic binding already exists',
-        );
-      throw error;
+      if (binding) await m.insert(RoomAcademicBinding, { ...binding, discussionRoomId: room.id });
+      await recordCatalogAudit(m, { entityId: room.id, actorId: actor, action: CatalogAuditAction.ROOM_CREATED, after: room });
+      await this.outbox.event(m, 'room.created', { roomId: room.id, roomType: room.roomType });
+      return room.id;
+    });
+    return this.findOne(roomId);
+  }
+
+  /** Liên kết học thuật của phòng mới: phòng ngành tự khai báo, phòng môn lấy từ ngữ cảnh ngành–môn, phòng khác kế thừa từ phòng cha. */
+  private async resolveBinding(dto: CreateRoomDto, parent: DiscussionRoom | null) {
+    if (dto.roomType === RoomType.MAJOR) {
+      if (!dto.majorId) throw new BadRequestException('Major room requires majorId');
+      await this.academic.major(dto.majorId);
+      return { majorId: dto.majorId, majorCourseId: null };
     }
+    if (dto.roomType === RoomType.COURSE) {
+      if (parent?.roomType !== RoomType.MAJOR)
+        throw new BadRequestException('Course room must be a child of a major room');
+      if (!dto.majorCourseId) throw new BadRequestException('Course room requires majorCourseId');
+      const context = await this.academic.context(dto.majorCourseId);
+      const parentBinding = await this.binding(parent.id);
+      if (!parentBinding || parentBinding.majorId !== context.majorId)
+        throw new BadRequestException('Course does not belong to the parent major room');
+      return { majorId: context.majorId, majorCourseId: context.majorCourseId };
+    }
+    const inherited = parent ? await this.binding(parent.id) : null;
+    return inherited ? { majorId: inherited.majorId, majorCourseId: inherited.majorCourseId } : null;
+  }
+
+  /** Mỗi ngành/môn chỉ có một phòng chính thức; khóa tư vấn tránh hai admin tạo trùng cùng lúc. */
+  private async assertCanonicalFree(
+    m: EntityManager,
+    roomType: RoomType,
+    binding: { majorId: string; majorCourseId: string | null },
+  ) {
+    const key = roomType === RoomType.MAJOR ? binding.majorId : binding.majorCourseId;
+    await m.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`canonical:${roomType}:${key}`]);
+    const qb = m.createQueryBuilder(RoomAcademicBinding, 'b')
+      .innerJoin('b.discussionRoom', 'room')
+      .where('room.roomType = :roomType', { roomType });
+    if (roomType === RoomType.MAJOR) qb.andWhere('b.majorId = :key', { key });
+    else qb.andWhere('b.majorCourseId = :key', { key });
+    if (await qb.getExists()) throw new ConflictException('Canonical room already exists');
   }
 
   async update(id: string, dto: UpdateRoomDto, user: GatewayUser) {
-    const actor = authenticated(user);
-    if (user.role !== 'admin') throw new ForbiddenException('Admin role required');
+    requireAdmin(user);
     if (dto.name === undefined && dto.description === undefined) throw new BadRequestException('No changes supplied');
-    await this.db.transaction(async m => {
-      const before = await m.findOne(Room, { where: { id }, lock: { mode: 'pessimistic_write' } });
-      if (!before) throw new NotFoundException('Room not found');
-      const changes = { ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.description !== undefined ? { description: dto.description } : {}) };
-      const result = await m.createQueryBuilder().update(Room).set({ ...changes, metadataVersion: () => 'metadata_version + 1' }).where('id = :id AND metadata_version = :version', { id, version: dto.expectedVersion }).execute();
-      if (!result.affected) throw new ConflictException('Content changed; reload before editing');
-      await m.query('INSERT INTO catalog_audits(entity_id,actor_id,action,before,after) VALUES($1,$2,$3,$4,$5)', [id, actor, 'room.updated', JSON.stringify(before), JSON.stringify({ ...before, ...changes, metadataVersion: before.metadataVersion + 1 })]);
+    await this.db.transaction(async (m) => {
+      const room = await m.findOne(DiscussionRoom, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!room) throw new NotFoundException('Room not found');
+      const before = { ...room };
+      if (dto.name !== undefined) room.name = dto.name;
+      if (dto.description !== undefined) room.description = dto.description;
+      await m.save(room);
+      await recordCatalogAudit(m, { entityId: id, actorId: user.id!, action: CatalogAuditAction.ROOM_UPDATED, before, after: room });
     });
     return this.findOne(id);
   }
 
-  async list(
-    type?: RoomType,
-    parentRoomId?: string,
-    user: GatewayUser = { id: null, role: null },
-  ) {
-    const qb = this.db.getRepository(Room).createQueryBuilder('room');
-    if (type) qb.andWhere('room.roomType = :type', { type });
-    if (parentRoomId)
-      qb.andWhere('room.parentRoomId = :parentRoomId', { parentRoomId });
-    const rooms = await qb.orderBy('room.name', 'ASC').getMany();
-    const bindings = rooms.length
-      ? await this.db
-          .getRepository(RoomAcademicBinding)
-          .createQueryBuilder('b')
-          .where('b.roomId IN (:...ids)', { ids: rooms.map((room) => room.id) })
-          .getMany()
-      : [];
-    // Số bài đang hiển thị trong room, để client sắp xếp room theo mức độ hoạt động.
-    const postCounts = new Map<string, number>(
-      rooms.length
-        ? (
-            await this.db.query(
-              `SELECT room_id, count(*)::int AS count FROM discussions
-               WHERE room_id = ANY($1::uuid[]) AND deleted_at IS NULL AND visibility = 'visible'
-               GROUP BY room_id`,
-              [rooms.map((room) => room.id)],
-            )
-          ).map((row: { room_id: string; count: number }) => [row.room_id, row.count])
-        : [],
-    );
-    const staff = isStaff(user);
-    return rooms.map((room) => ({
-      ...room,
-      effectivePostPermission: user.id ? this.postPermission(room, user) : 'blocked',
-      canManage: staff,
-      canConfigurePolicy: staff,
-      academicBinding: bindings.find((b) => b.roomId === room.id) ?? null,
-      postCount: postCounts.get(room.id) ?? 0,
-    }));
+  async updateStatus(id: string, dto: UpdateRoomStatusDto, user: GatewayUser) {
+    requireAdmin(user);
+    await this.db.transaction(async (m) => {
+      const room = await m.findOne(DiscussionRoom, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!room) throw new NotFoundException('Room not found');
+      if (!ROOM_STATUS_TRANSITIONS[room.status]?.includes(dto.status))
+        throw new BadRequestException('Invalid room status transition');
+      const before = { ...room };
+      room.status = dto.status;
+      await m.save(room);
+      await recordCatalogAudit(m, {
+        entityId: id, actorId: user.id!, action: CatalogAuditAction.ROOM_STATUS_CHANGED,
+        before, after: { ...room, reason: dto.reason },
+      });
+    });
+    return this.findOne(id);
   }
 
-  async findOne(idOrSlug: string) {
-    const repo = this.db.getRepository(Room);
-    const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        idOrSlug,
-      );
-    const room = await repo.findOne({
-      where: isUuid ? { id: idOrSlug } : { slug: idOrSlug },
-    });
+  async list(query: ListRoomsQueryDto, user: GatewayUser) {
+    const qb = this.db.getRepository(DiscussionRoom).createQueryBuilder('room');
+    if (query.type) qb.andWhere('room.roomType = :type', { type: query.type });
+    if (query.parentDiscussionRoomId)
+      qb.andWhere('room.parentDiscussionRoomId = :parent', { parent: query.parentDiscussionRoomId });
+    const rooms = await qb.orderBy('room.name', 'ASC').getMany();
+    const ids = rooms.map((room) => room.id);
+    const [configs, bindings, counts] = await Promise.all([
+      this.configs(ids),
+      ids.length ? this.db.getRepository(RoomAcademicBinding).findBy({ discussionRoomId: In(ids) }) : ([] as RoomAcademicBinding[]),
+      // Số bài đang hiển thị trong phòng, để client sắp xếp phòng theo mức độ hoạt động.
+      ids.length
+        ? this.db.getRepository(Discussion).createQueryBuilder('d')
+            .select('d.discussionRoomId', 'roomId').addSelect('count(*)::int', 'count')
+            .where('d.discussionRoomId IN (:...ids)', { ids }).andWhere('d.visibility = true')
+            .groupBy('d.discussionRoomId').getRawMany<{ roomId: string; count: number }>()
+        : ([] as { roomId: string; count: number }[]),
+    ]);
+    return rooms.map((room) => this.present(room, configs.get(room.id)!, bindings.find((b) => b.discussionRoomId === room.id) ?? null, user, counts.find((c) => c.roomId === room.id)?.count ?? 0));
+  }
+
+  async findOne(id: string, user: GatewayUser = { id: null, role: null }) {
+    const room = await this.db.getRepository(DiscussionRoom).findOneBy({ id });
     if (!room) throw new NotFoundException('Room not found');
-    return { ...room, academicBinding: await this.binding(room.id) };
+    const [configs, binding] = await Promise.all([this.configs([id]), this.binding(id)]);
+    return this.present(room, configs.get(id)!, binding, user);
+  }
+
+  private present(room: DiscussionRoom, config: RoomPolicy, binding: RoomAcademicBinding | null, user: GatewayUser, postCount?: number) {
+    const staff = isStaff(user);
+    return {
+      ...room,
+      creatingPolicy: config.creatingPolicy,
+      reviewPolicy: config.reviewPolicy,
+      academicBinding: binding,
+      effectivePostPermission: postPermission(room, config, user),
+      canManage: staff,
+      canConfigurePolicy: staff,
+      ...(postCount === undefined ? {} : { postCount }),
+    };
+  }
+
+  /** Cấu hình hiệu lực của từng phòng (bản ghi DiscussionRoomConfig mới nhất, hoặc mặc định). */
+  async configs(roomIds: string[], m: EntityManager = this.db.manager) {
+    const rows = roomIds.length ? await m.findBy(DiscussionRoomConfig, { discussionRoomId: In(roomIds) }) : [];
+    return new Map<string, RoomPolicy>(roomIds.map((id) => {
+      const row = rows.filter((r) => r.discussionRoomId === id).at(-1);
+      return [id, row ?? { ...DEFAULT_ROOM_CONFIG }];
+    }));
   }
 
   async assertCanPost(roomId: string, user: GatewayUser) {
     authenticated(user);
-    const room = await this.db.getRepository(Room).findOneBy({ id: roomId });
+    const room = await this.db.getRepository(DiscussionRoom).findOneBy({ id: roomId });
     if (!room) throw new NotFoundException('Room not found');
-    const permission = this.postPermission(room, user);
-    if (permission === 'blocked')
-      throw new ForbiddenException(
-        room.status !== RoomStatus.ACTIVE
-          ? 'Room is not accepting new posts'
-          : 'Only moderators and admins can post in this room',
-      );
-    return {
-      room,
-      binding: await this.binding(roomId),
-      requiresApproval: permission === 'approval',
-    };
-  }
-
-  requireStaff(user: GatewayUser) {
-    authenticated(user);
-    if (!isStaff(user))
-      throw new ForbiddenException('Moderator or admin role required');
-  }
-
-  async addRule(roomId: string, dto: CreateRoomRuleDto, user: GatewayUser) {
-    this.requireStaff(user);
-    return this.db.transaction(async (manager) => {
-      const room = await manager.findOne(Room, {
-        where: { id: roomId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!room) throw new NotFoundException('Room not found');
-      const previous = await manager.getRepository(RoomRule).findOne({
-        where: { roomId, ruleCode: dto.ruleCode, active: true },
-        order: { version: 'DESC' },
-      });
-      if (previous) {
-        previous.active = false;
-        await manager.save(previous);
-      }
-      const rule = await manager.save(
-        RoomRule,
-        manager.create(RoomRule, {
-          roomId,
-          ...dto,
-          version: (previous?.version ?? 0) + 1,
-          active: true,
-        }),
-      );
-      room.rulesVersion += 1;
-      await manager.save(room);
-      await this.outbox.event(manager, 'room.rules.changed', {
-        roomId,
-        rulesVersion: room.rulesVersion,
-      });
-      return rule;
-    });
-  }
-
-  async updateStatus(
-    roomId: string,
-    dto: UpdateRoomStatusDto,
-    user: GatewayUser,
-  ) {
-    const actor = authenticated(user);
-    if (user.role !== 'admin') throw new ForbiddenException('Admin role required');
-    return this.db.transaction(async m => {
-      const room = await m.findOne(Room, { where: { id: roomId }, lock: { mode: 'pessimistic_write' } });
-      if (!room) throw new NotFoundException('Room not found');
-      if (room.metadataVersion !== dto.expectedVersion) throw new ConflictException('Content changed; reload before editing');
-      const allowed: Record<string, string[]> = { draft: ['active'], active: ['read_only'], read_only: ['active', 'archived'], archived: ['active'] };
-      if (!allowed[room.status]?.includes(dto.status)) throw new BadRequestException('Invalid room status transition');
-      const before = { ...room };
-      room.status = dto.status as RoomStatus;
-      room.metadataVersion += 1;
-      await m.save(Room, room);
-      await m.query('INSERT INTO catalog_audits(entity_id,actor_id,action,before,after) VALUES($1,$2,$3,$4,$5)', [roomId, actor, 'room.status.changed', JSON.stringify(before), JSON.stringify({ ...room, reason: dto.reason })]);
-      return room;
-    });
-  }
-
-  /** Quyền đăng bài của người dùng trong room: đăng trực tiếp, chờ duyệt hoặc bị chặn. */
-  postPermission(
-    room: Room,
-    user: GatewayUser,
-  ): 'direct' | 'approval' | 'blocked' {
-    if (room.status !== RoomStatus.ACTIVE) return 'blocked';
-    if (isStaff(user)) return 'direct';
-    if (room.postingPolicy === PostingPolicy.STAFF_ONLY) return 'blocked';
-    return room.reviewPolicy === 'approval' ? 'approval' : 'direct';
+    const config = (await this.configs([roomId])).get(roomId)!;
+    const permission = postPermission(room, config, user);
+    if (permission === PostPermission.BLOCKED)
+      throw new ForbiddenException(room.status !== RoomStatus.ACTIVE
+        ? 'Room is not accepting new posts'
+        : 'Only moderators and admins can post in this room');
+    return { room, binding: await this.binding(roomId), requiresApproval: permission === PostPermission.APPROVAL };
   }
 
   async policyHistory(roomId: string, user: GatewayUser) {
-    this.requireStaff(user);
-    return this.db.query(
-      'SELECT * FROM room_policy_audits WHERE room_id = $1 ORDER BY created_at DESC LIMIT 50',
-      [roomId],
-    );
+    requireStaff(user);
+    return policyHistory(this.db.manager, roomId);
   }
 
-  async updatePolicy(
-    roomId: string,
-    dto: UpdateRoomPolicyDto,
-    user: GatewayUser,
-  ) {
-    const actor = authenticated(user);
-    this.requireStaff(user);
-    if (dto.reviewPolicy === undefined && dto.postingPolicy === undefined)
+  async updateConfig(roomId: string, dto: UpdateRoomConfigDto, user: GatewayUser) {
+    requireStaff(user);
+    if (dto.creatingPolicy === undefined && dto.reviewPolicy === undefined)
       throw new BadRequestException('No changes supplied');
-    return this.db.transaction(async (m) => {
-      const room = await m.findOne(Room, {
-        where: { id: roomId },
-        lock: { mode: 'pessimistic_write' },
-      });
+    await this.db.transaction(async (m) => {
+      const room = await m.findOne(DiscussionRoom, { where: { id: roomId }, lock: { mode: 'pessimistic_write' } });
       if (!room) throw new NotFoundException('Room not found');
-      const before = {
-        reviewPolicy: room.reviewPolicy,
-        postingPolicy: room.postingPolicy,
-      };
-      if (dto.reviewPolicy !== undefined) room.reviewPolicy = dto.reviewPolicy;
-      if (dto.postingPolicy !== undefined) room.postingPolicy = dto.postingPolicy;
-      await m.query(
-        'INSERT INTO room_policy_audits (room_id, actor_id, before, after) VALUES ($1,$2,$3,$4)',
-        [roomId, actor, JSON.stringify(before), JSON.stringify(dto)],
-      );
-      return m.save(Room, room);
+      let config = (await m.find(DiscussionRoomConfig, { where: { discussionRoomId: roomId } })).at(-1);
+      config ??= m.create(DiscussionRoomConfig, { discussionRoomId: roomId, ...DEFAULT_ROOM_CONFIG });
+      const before = { creatingPolicy: config.creatingPolicy, reviewPolicy: config.reviewPolicy };
+      if (dto.creatingPolicy !== undefined) config.creatingPolicy = dto.creatingPolicy;
+      if (dto.reviewPolicy !== undefined) config.reviewPolicy = dto.reviewPolicy;
+      await m.save(config);
+      await recordPolicyAudit(m, { roomId, actorId: user.id!, before, after: dto });
     });
+    return this.findOne(roomId, user);
   }
 
   binding(roomId: string) {
-    return this.db.getRepository(RoomAcademicBinding).findOneBy({ roomId });
-  }
-
-  /**
-   * Tìm canonical room cho một academic context.
-   * Ưu tiên: course room (majorCourseId) → major room (majorId).
-   * Trả về null nếu không tìm thấy room nào phù hợp.
-   */
-  async findCanonicalRoom(
-    majorCourseId: string | null,
-    majorId: string | null,
-  ): Promise<Room | null> {
-    const bindingRepo = this.db.getRepository(RoomAcademicBinding);
-    const roomRepo = this.db.getRepository(Room);
-
-    if (majorCourseId) {
-      const binding = await bindingRepo
-        .createQueryBuilder('b')
-        .innerJoin(Room, 'room', 'room.id = b.roomId')
-        .where('b.majorCourseId = :majorCourseId', { majorCourseId })
-        .andWhere('room.roomType = :type', { type: RoomType.COURSE })
-        .andWhere('room.status = :status', { status: RoomStatus.ACTIVE })
-        .select('b.roomId', 'roomId')
-        .getRawOne<{ roomId: string }>();
-      if (binding) return roomRepo.findOneBy({ id: binding.roomId });
-    }
-
-    if (majorId) {
-      const binding = await bindingRepo
-        .createQueryBuilder('b')
-        .innerJoin(Room, 'room', 'room.id = b.roomId')
-        .where('b.majorId = :majorId', { majorId })
-        .andWhere('room.roomType = :type', { type: RoomType.MAJOR })
-        .andWhere('room.status = :status', { status: RoomStatus.ACTIVE })
-        .select('b.roomId', 'roomId')
-        .getRawOne<{ roomId: string }>();
-      if (binding) return roomRepo.findOneBy({ id: binding.roomId });
-    }
-
-    return null;
+    return this.db.getRepository(RoomAcademicBinding).findOneBy({ discussionRoomId: roomId });
   }
 }

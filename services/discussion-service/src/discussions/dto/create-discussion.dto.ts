@@ -1,39 +1,42 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
-  IsArray,
-  ArrayMaxSize,
-  ArrayUnique,
-  IsString,
-  Length,
-  IsUUID,
-  IsBoolean,
-  ValidateIf,
+  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsString, IsUUID, Length, ValidateIf, ValidateNested,
 } from 'class-validator';
+import { LIMITS } from '../../domain/content-limits';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/** Tag người dùng chọn từ gợi ý của AI: lưu với source = ai và topic_id do AI trả về. */
+export class AiTagChoiceDto {
+  @IsUUID('all') tagId: string;
+  @ValidateIf((_, v) => v !== undefined && v !== null) @IsUUID('all') topicId?: string | null;
+}
+
 export class CreateDiscussionDto {
   @IsUUID('all')
-  roomId: string;
-  @ValidateIf((_, v) => v !== undefined)
-  @IsUUID('all')
+  discussionRoomId: string;
+
+  @ValidateIf((_, v) => v !== undefined) @IsUUID('all')
   majorCourseId?: string;
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @Length(10, 300)
+
+  @Transform(trim) @IsString() @Length(LIMITS.DISCUSSION_TITLE.min, LIMITS.DISCUSSION_TITLE.max)
   title: string;
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @Length(20, 100000)
+
+  @Transform(trim) @IsString() @Length(LIMITS.DISCUSSION_CONTENT.min, LIMITS.DISCUSSION_CONTENT.max)
   content: string;
+
   @ValidateIf((_, v) => v !== undefined)
-  @IsArray()
-  @ArrayMaxSize(5)
-  @ArrayUnique()
-  @IsUUID('all', { each: true })
+  @IsArray() @ArrayMaxSize(LIMITS.TAGS_PER_DISCUSSION.max) @ArrayUnique() @IsUUID('all', { each: true })
   tagIds?: string[];
+
   @ValidateIf((_, v) => v !== undefined)
-  @IsArray()
-  @ArrayMaxSize(10)
-  @ArrayUnique()
-  @IsUUID('all', { each: true })
+  @IsArray() @ArrayMaxSize(LIMITS.TAGS_PER_DISCUSSION.max) @ValidateNested({ each: true }) @Type(() => AiTagChoiceDto)
+  aiTags?: AiTagChoiceDto[];
+
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray() @ArrayMaxSize(LIMITS.MEDIA_PER_DISCUSSION_MAX) @ArrayUnique() @IsUUID('all', { each: true })
   mediaIds?: string[];
-  @ValidateIf((_, v) => v !== undefined) @IsBoolean() isAnonymous?: boolean;
+
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean()
+  isAnonymous?: boolean;
 }

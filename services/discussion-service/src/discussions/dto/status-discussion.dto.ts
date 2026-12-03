@@ -1,6 +1,8 @@
 import { IsIn } from 'class-validator';
-import { PostStatus } from '../enums/post-status.enum';
+import { valuesOf } from '../../domain/enum.util';
+import { PostStatus } from '../../domain/discussion.constants';
+
 export class StatusDiscussionDto {
-  @IsIn([PostStatus.OPEN, PostStatus.CLOSED])
+  @IsIn(valuesOf(PostStatus))
   status: PostStatus;
 }

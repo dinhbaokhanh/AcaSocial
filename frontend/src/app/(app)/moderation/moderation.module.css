@@ -380,7 +380,8 @@
   background: #ffe9eb;
   color: #ad304a;
 }
-.badge[data-moderation-status="pending"] {
+.badge[data-moderation-status="pending"],
+.badge[data-moderation-status="held"] {
   background: #fff3d6;
   color: #875800;
 }
