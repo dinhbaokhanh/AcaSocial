@@ -1,99 +1,92 @@
 import {
-  Entity,
-  PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
-  UpdateDateColumn,
   DeleteDateColumn,
+  Entity,
   OneToMany,
+  PrimaryGeneratedColumn,
+  Unique,
+  UpdateDateColumn,
 } from 'typeorm';
 import { RefreshToken } from './refresh-token.entity';
+import { Privacy, Role, USER_LIMITS } from '../domain/user.constants';
 
-export enum Privacy {
-  PUBLIC = 'public',
-  PRIVATE = 'private',
-}
+// Giữ đường import cũ cho các module đang dùng.
+export { Privacy, Role } from '../domain/user.constants';
 
-/**
- * Role của user trong hệ thống.
- * - student   : người dùng thông thường, mặc định khi đăng ký
- * - teacher   : giảng viên, có thể tạo khóa học và đăng tài liệu
- * - moderator : kiểm duyệt nội dung toàn hệ thống, do admin bổ nhiệm
- * - admin     : toàn quyền quản trị
- */
-export enum Role {
-  STUDENT = 'student',
-  TEACHER = 'teacher',
-  MODERATOR = 'moderator',
-  ADMIN = 'admin',
-}
-
-/**
- * User là entity chính, ánh xạ tới bảng "users" trong PostgreSQL.
- */
-@Entity('users')
+/** ERD Identity 1 — User: thông tin đăng nhập, hồ sơ, vai trò và trạng thái tài khoản. */
+@Entity('User')
+@Unique('UQ_User_username', ['username'])
+@Unique('UQ_User_email', ['email'])
 export class User {
-  // UUID tự sinh — dùng chuỗi
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_User' })
   id: string;
 
-  @Column({ unique: true, length: 100, nullable: true })
+  /** Chỉ được gán khi người dùng xác minh tài khoản bằng OTP. */
+  @Column({ type: 'varchar', length: USER_LIMITS.USERNAME_MAX, nullable: true })
   username: string | null;
 
-  @Column({ name: 'full_name', length: 100 })
+  @Column({
+    name: 'full_name',
+    type: 'varchar',
+    length: USER_LIMITS.FULL_NAME_MAX,
+  })
   fullName: string;
 
   @Column({ name: 'date_of_birth', type: 'date', nullable: true })
-  dateOfBirth: Date;
+  dateOfBirth: Date | null;
 
-  @Column({ unique: true, length: 255 })
+  @Column({ type: 'varchar', length: USER_LIMITS.EMAIL_MAX })
   email: string;
 
-  @Column({ name: 'password_hash' })
+  @Column({ name: 'password_hash', type: 'varchar', length: 255 })
   passwordHash: string;
 
-  @Column({ name: 'avatar_url', nullable: true })
-  avatarUrl: string;
+  @Column({
+    name: 'avatar_url',
+    type: 'varchar',
+    length: USER_LIMITS.URL_MAX,
+    nullable: true,
+  })
+  avatarUrl: string | null;
 
-  @Column({ type: 'enum', enum: Privacy, default: Privacy.PUBLIC })
+  @Column({
+    type: 'varchar',
+    length: USER_LIMITS.ROLE_MAX,
+    default: Privacy.PUBLIC,
+  })
   privacy: Privacy;
 
-  @Column({ name: 'is_verified', default: false })
+  @Column({ name: 'is_verified', type: 'boolean', default: false })
   isVerified: boolean;
 
-  @Column({ type: 'enum', enum: Role, default: Role.STUDENT })
+  @Column({
+    type: 'varchar',
+    length: USER_LIMITS.ROLE_MAX,
+    default: Role.STUDENT,
+  })
   role: Role;
 
   /**
-   * Ghi lại thời điểm mật khẩu được thay đổi lần cuối.
-   * JwtStrategy dùng field này để từ chối access token được phát hành TRƯỚC khi đổi mật khẩu.
-   * Ví dụ: user đổi mật khẩu lúc 10:00, token phát hành lúc 9:50 → bị từ chối dù chưa hết hạn.
-   * Áp dụng cho cả resetPassword (quên mật khẩu) lẫn changePassword (đổi chủ động).
-   * Nullable vì các tài khoản cũ chưa từng đổi mật khẩu sẽ không có giá trị này.
+   * Thời điểm đổi mật khẩu hoặc vai trò gần nhất. JwtStrategy từ chối access token
+   * phát hành trước thời điểm này.
    */
   @Column({ name: 'password_changed_at', type: 'timestamptz', nullable: true })
   passwordChangedAt: Date | null;
 
-  /**
-   * Ghi lại thời điểm đăng nhập thành công gần nhất.
-   * Dùng để hiển thị trong UI ("Đăng nhập lần cuối: ...") và hỗ trợ audit bảo mật
-   * (phát hiện đăng nhập bất thường từ địa điểm/thời gian lạ).
-   * Nullable vì tài khoản mới chưa từng đăng nhập sẽ không có giá trị này.
-   */
   @Column({ name: 'last_login_at', type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 
-  // Soft delete: không xóa bản ghi khỏi DB, chỉ ghi thời điểm xóa.
-  @DeleteDateColumn({ name: 'deleted_at', nullable: true })
-  deletedAt: Date;
+  /** Xóa mềm: bản ghi vẫn được giữ trong database. */
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
 
-  // Một user có thể có nhiều refresh token (đăng nhập từ nhiều thiết bị)
   @OneToMany(() => RefreshToken, (token) => token.user)
   refreshTokens: RefreshToken[];
 }

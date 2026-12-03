@@ -14,7 +14,7 @@ import { MailService } from '../mail/mail.service';
 import { OtpService } from '../otp/otp.service';
 import { RefreshToken } from './refresh-token.entity';
 import { User } from './user.entity';
-import { Role } from './user.entity';
+import { Role } from '../domain/user.constants';
 import { UserRoleAudit } from './role-audit.entity';
 import { TokenRevocationService } from '../common/token-revocation.service';
 import { AdminUserListDto, ChangeUserRoleDto } from './dto/admin-users.dto';

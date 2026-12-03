@@ -23,6 +23,7 @@ import {
   UpdateCatalogDto,
   UpdateTopicDto,
 } from './academic.dto';
+import { CatalogAuditAction, recordCatalogAudit } from './catalog-audits';
 
 @Injectable()
 export class AcademicService {
@@ -81,7 +82,7 @@ export class AcademicService {
     try {
       return await this.db.transaction(async m => {
         const course = await m.save(Course, m.create(Course, { code: dto.code, name: dto.name, description: dto.description ?? '', status: CatalogStatus.ACTIVE }));
-        await m.query('INSERT INTO catalog_audits(entity_id,actor_id,action,after) VALUES($1,$2,$3,$4)', [course.id, actor, 'course.created', JSON.stringify(course)]);
+        await recordCatalogAudit(m, { entityId: course.id, actorId: actor, action: CatalogAuditAction.COURSE_CREATED, after: course });
         return course;
       });
     } catch (error) {
@@ -99,7 +100,7 @@ export class AcademicService {
       const result = await m.createQueryBuilder().update(Course).set({ ...changes, metadataVersion: () => 'metadata_version + 1' }).where('id = :id AND metadata_version = :version', { id, version: dto.expectedVersion }).execute();
       if (!result.affected) throw new ConflictException('Content changed; reload before editing');
       const after = await m.findOneByOrFail(Course, { id });
-      await m.query('INSERT INTO catalog_audits(entity_id,actor_id,action,before,after) VALUES($1,$2,$3,$4,$5)', [id, actor, 'course.updated', JSON.stringify(before), JSON.stringify(after)]);
+      await recordCatalogAudit(m, { entityId: id, actorId: actor, action: CatalogAuditAction.COURSE_UPDATED, before, after });
       return after;
     });
   }
@@ -115,8 +116,7 @@ export class AcademicService {
   async updateTopic(id: string, dto: UpdateTopicDto) {
     const topic = await this.db.getRepository(Topic).findOneBy({ id });
     if (!topic) throw new NotFoundException('Topic not found');
-    if (dto.parentTopicId === id) throw new BadRequestException('Topic cannot be its own parent');
-    if (dto.parentTopicId) await this.exists(Topic, dto.parentTopicId, 'Parent topic');
+    if (dto.parentTopicId) await this.assertNoCycle(id, dto.parentTopicId);
     Object.assign(topic, dto);
     return this.db.getRepository(Topic).save(topic);
   }
@@ -203,6 +203,17 @@ export class AcademicService {
     if (!major || major.status !== CatalogStatus.ACTIVE)
       throw new NotFoundException('Active major not found');
     return major;
+  }
+
+  /** Chủ đề cha mới không được là chính nó hoặc một chủ đề con cháu của nó. */
+  private async assertNoCycle(id: string, parentId: string) {
+    const repo = this.db.getRepository(Topic);
+    for (let current: string | null = parentId, depth = 0; current; depth++) {
+      if (current === id || depth > 1000) throw new BadRequestException('Topic cannot be its own ancestor');
+      const node = await repo.findOne({ where: { id: current }, select: { id: true, parentTopicId: true } });
+      if (!node) throw new NotFoundException('Parent topic not found');
+      current = node.parentTopicId;
+    }
   }
 
   private async exists<T extends ObjectLiteral>(entity: EntityTarget<T>, id: string, label: string) {
