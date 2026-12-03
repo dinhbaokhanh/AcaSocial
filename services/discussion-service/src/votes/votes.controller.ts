@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { VotesService } from './votes.service';
 import { CastVoteDto } from './dto/cast-vote.dto';
-import { TargetType } from './enums/target-type.enum';
+import { ContentKind } from '../domain/discussion.constants';
 import { GatewayAuthGuard } from '../common/guards/gateway-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { GatewayUser } from '../common/decorators/current-user.decorator';
@@ -31,7 +31,7 @@ export class VotesController {
     @CurrentUser() user: GatewayUser,
     @Body() dto: CastVoteDto,
   ) {
-    return this.votesService.castVote(TargetType.DISCUSSION, id, user, dto);
+    return this.votesService.castVote(ContentKind.DISCUSSION, id, user, dto);
   }
 
   @Delete('discussions/:id/vote')
@@ -40,7 +40,7 @@ export class VotesController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: GatewayUser,
   ) {
-    return this.votesService.removeVote(TargetType.DISCUSSION, id, user);
+    return this.votesService.removeVote(ContentKind.DISCUSSION, id, user);
   }
 
   // ===== VOTE CHO BÌNH LUẬN =====
@@ -52,7 +52,7 @@ export class VotesController {
     @CurrentUser() user: GatewayUser,
     @Body() dto: CastVoteDto,
   ) {
-    return this.votesService.castVote(TargetType.COMMENT, id, user, dto);
+    return this.votesService.castVote(ContentKind.COMMENT, id, user, dto);
   }
 
   @Delete('comments/:id/vote')
@@ -61,6 +61,6 @@ export class VotesController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: GatewayUser,
   ) {
-    return this.votesService.removeVote(TargetType.COMMENT, id, user);
+    return this.votesService.removeVote(ContentKind.COMMENT, id, user);
   }
 }

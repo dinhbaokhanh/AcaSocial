@@ -98,38 +98,42 @@ Service chạy tại `http://localhost:8084`. Tuy nhiên, để hoạt động c
 2. **Toàn vẹn Dữ liệu (Data Integrity):**
    Các thay đổi nội dung, bộ đếm và sự kiện outbox cùng nằm trong transaction. Mutation khóa bài viết trước khi xử lý bình luận/vote; tag được khóa theo thứ tự ID nhất quán.
 
-3. **Polymorphic Voting (Bình chọn đa hình):**
-   Bảng `votes` lưu chung cả lượt vote của bài viết lẫn bình luận, phân biệt qua `targetType` (DISCUSSION / COMMENT) và `targetId`.
+3. **Bình chọn tách bảng theo ERD:**
+   `DiscussionVote` (UQ `user_id, discussion_id`) và `CommentVote` (UQ `user_id, comment_id`). `votes.service.ts` dùng một bảng chiến lược theo `ContentKind` nên không lặp logic giữa hai loại.
 
 4. **Quản lý Xóa an toàn (Safe Soft Delete):**
-   - Bài viết (`discussions`) và bình luận (`comments`) được **xóa mềm (Soft Delete)**.
-   - Khi xóa mềm bài viết, hệ thống không tự động xóa Tag.
-   - Khi xóa hẳn một Tag (Hard Delete), hệ thống sẽ chủ động ngắt các liên kết mồ côi (orphaned links) trong bảng trung gian `discussion_tags` để tránh lỗi Foreign Key Constraint từ cơ sở dữ liệu.
+   - Bài viết (`Discussion`) và bình luận (`Comment`) được **xóa mềm** (`deleted_at`). Bình luận vi phạm do người có quyền xóa tay, không có trạng thái kiểm duyệt riêng.
+   - Không xóa được tag còn được bài đang hoạt động gắn (kiểm tra `DiscussionTagAssignment` thật, không chỉ tin `usage_count`).
 
 ---
 
-## Phân tích Thiết kế Cơ sở dữ liệu (Database Design)
+## Thiết kế Cơ sở dữ liệu (bám sát ERD)
 
-Service quản lý 4 thực thể chính độc lập nhưng liên kết chặt chẽ với nhau:
+Lược đồ do migration quản lý (`src/database/`), **không dùng synchronize** (`DB_SYNCHRONIZE=false`). Quy ước theo ERD: **tên bảng PascalCase** (`"DiscussionRoom"`), **tên cột snake_case**; ràng buộc đặt tên tường minh `PK_/FK_/UQ_/IDX_<Bảng>_<cột>`; thời gian dùng `timestamptz`.
 
-1. **Bảng `discussions` (Bài viết / Câu hỏi)**
-   - Lưu trữ `author_id` (UUID) tham chiếu trực tiếp đến user bên Identity Service.
-   - `post_type`: Phân loại rõ ràng giữa `DISCUSSION` (Thảo luận mở) và `QUESTION` (Câu hỏi cần lời giải).
-   - `status`: Quản lý trạng thái (`OPEN`, `SOLVED`, `CLOSED`).
-   - Các cột đếm cache (`view_count`, `upvote_count`, `comment_count`) để tối ưu hiệu năng khi hiển thị danh sách mà không cần `COUNT()` liên tục.
+| Nhóm | Bảng |
+| --- | --- |
+| Phòng | `DiscussionRoom`, `DiscussionRoomConfig` (`creating_policy`, `review_policy`), `RoomAcademicBinding` |
+| Bài viết | `Discussion`, `DiscussionRevision` (UQ `discussion_id, content_version`), `DiscussionMedia` |
+| Bình luận | `Comment`, `CommentRevision`, `CommentHelpfulMark` (UQ `comment_id, marker_id`) |
+| Tag | `Tag` (UQ `name`), `DiscussionTagAssignment` (nguồn `user`/`ai`, trạng thái `assigned`/`suggested`/`accepted`/`rejected`) |
+| Bình chọn | `DiscussionVote`, `CommentVote` |
+| Kiểm duyệt | `ModerationCase`, `AIModerationJob`, `ContentReport`, `ModerationReview`, `ModerationAuditLog` |
 
-2. **Bảng `comments` (Bình luận)**
-   - Liên kết với `discussion_id`.
-   - Hỗ trợ trả lời nhiều cấp qua `parent_comment_id`; API phân trang độc lập theo từng nhánh.
+Bảng hạ tầng ngoài ERD được giữ lại: `discussion_outbox`, `anonymous_aliases`, `ai_inference_runs` (kết quả AI đầy đủ), `catalog_audits`, `room_policy_audits`. Mọi câu SQL thô tới các bảng này nằm trong một file trợ giúp duy nhất cho mỗi bảng (`common/infra-audit.ts`, `moderation/ai-inference-runs.ts`, `events/outbox.service.ts`).
 
-3. **Bảng `votes` (Bình chọn Đa hình - Polymorphic)**
-   - Cùng một bảng phục vụ cho cả Bài viết và Bình luận để giảm thiểu dư thừa dữ liệu.
-   - Sử dụng `target_type` (`DISCUSSION` hoặc `COMMENT`) kết hợp với `target_id` để xác định đối tượng được vote.
-   - Composite Unique Key: `[user_id, target_type, target_id]` đảm bảo một user chỉ được vote 1 đối tượng 1 lần.
+Một số điểm cần biết:
+- `Discussion.visibility` là boolean, luôn suy ra từ `moderation_status` (`pending`/`approved` → hiển thị; `held`/`hidden` → ẩn) qua `visibilityOf()`.
+- Bản sửa chờ duyệt là một `DiscussionRevision` có `revision_type = 'pending'`; `Discussion.pending_revision` là cờ boolean. Tag đề xuất của bản sửa là các `DiscussionTagAssignment` trạng thái `suggested`.
+- ERD không có cột lý do báo cáo nên lý do được ghi ở đầu `ContentReport.details` dạng `[spam] mô tả` (`moderation/report-details.ts`).
+- Giữ đúng chính tả ERD: `AIModerationJob.attemps`, `Discussion.comment_lock_by`.
 
-4. **Bảng `tags` và `discussion_tags` (Nhãn dán)**
-   - `tags` lưu tên và URL-friendly `slug` (ví dụ: `co-so-du-lieu`, `c-sharp`).
-   - `discussion_tags` là bảng trung gian Many-to-Many liên kết bài viết với nhiều tag.
+## Chống viết cứng (hard-code)
+
+- Mọi tập giá trị (trạng thái, vai trò, loại phòng, quyết định kiểm duyệt…) khai báo **một lần** trong `src/domain/*` dạng `as const` + kiểu `ValueOf`; DTO dùng `@IsIn(valuesOf(X))`. Cột DB là `varchar`, không dùng ENUM của Postgres.
+- Giới hạn độ dài/số lượng nằm ở `src/domain/content-limits.ts`.
+- Tham số vận hành kiểm duyệt (chu kỳ worker, số lần thử, lease, giới hạn báo cáo, kích thước trang, URL AI…) ở `src/config/moderation.config.ts`, ghi đè được bằng biến môi trường (xem `.env.example`).
+- Migration là ảnh chụp cố định: chỉ dùng giá trị literal, không import hằng số.
 
 ---
 
@@ -147,8 +151,8 @@ Service xử lý 3 kịch bản vote thông minh:
 3. **Đảo chiều vote:** User đang Upvote, chuyển sang bấm Downvote -> Cập nhật bản ghi thành downvote, **giảm `upvote_count` đi 1 và tăng `downvote_count` lên 1** trong cùng một transaction.
 
 ### 3. Nghiệp vụ Quản lý Thẻ (Tags)
-- **Tự động hóa Slug:** Khi Admin tạo tag "Lập trình C++", hệ thống tự động sinh ra slug thân thiện với URL: `lap-trinh-cpp`.
-- **Safe Delete:** Admin không thể xóa một Tag nếu `usage_count > 0` (đang có bài viết sử dụng). Nếu cố tình xóa qua API, hệ thống sẽ chặn và trả về lỗi `400 Bad Request`. Chỉ khi tất cả bài viết dùng tag đó bị xóa, tag mới được phép xóa.
+- **Định danh:** Tag định danh bằng `id`, tên là duy nhất (`UQ_Tag_name`); ERD không có slug nên route giao diện dùng id.
+- **Safe Delete:** Admin không thể xóa một Tag đang được bài còn hoạt động gắn; API trả `400 Bad Request`.
 
 ---
 

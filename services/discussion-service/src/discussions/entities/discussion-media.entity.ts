@@ -1,33 +1,22 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Discussion } from './discussion.entity';
 
-/**
- * DiscussionMedia là bảng trung gian liên kết Discussion với file media.
- * mediaId tham chiếu đến Media Service (không có FK trực tiếp vì khác database).
- * Discussion Service chỉ lưu ID, không lưu nội dung file.
- */
-@Entity('discussion_media')
+/** ERD 1.9 — DiscussionMedia: tệp đính kèm; media_id là tham chiếu logic sang Media Service. */
+@Entity('DiscussionMedia')
 export class DiscussionMedia {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_DiscussionMedia' })
   id: string;
 
-  @ManyToOne(() => Discussion, (d) => d.media, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'discussion_id' })
-  discussion: Discussion;
+  @Column({ name: 'media_id', type: 'uuid' })
+  mediaId: string;
+
+  @Column({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number;
 
   @Column({ name: 'discussion_id', type: 'uuid' })
   discussionId: string;
 
-  // Tham chiếu đến Media Service — chỉ lưu ID
-  @Column({ name: 'media_id', type: 'uuid' })
-  mediaId: string;
-
-  @Column({ name: 'sort_order', default: 0 })
-  sortOrder: number;
+  @ManyToOne(() => Discussion, (discussion) => discussion.media, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'discussion_id', foreignKeyConstraintName: 'FK_DiscussionMedia_discussion_id' })
+  discussion?: Discussion;
 }

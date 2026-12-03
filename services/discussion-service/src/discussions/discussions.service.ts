@@ -1,41 +1,38 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { Discussion } from './entities/discussion.entity';
 import { DiscussionMedia } from './entities/discussion-media.entity';
 import { Tag } from '../tags/entities/tag.entity';
+import { DiscussionTagAssignment } from '../tags/entities/discussion-tag-assignment.entity';
 import { CreateDiscussionDto } from './dto/create-discussion.dto';
 import { UpdateDiscussionDto } from './dto/update-discussion.dto';
 import { FilterDiscussionDto } from './dto/filter-discussion.dto';
-import { PostStatus } from './enums/post-status.enum';
+import { SuggestTagsDto } from './dto/tag-suggestion.dto';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
 import {
-  authenticated,
-  requireReadable,
-  lockPost,
-  lockRoomForWrite,
-  requireManager,
-  requireOpen,
+  authenticated, isStaff, lockPost, lockRoomForWrite, requireManager, requireOpen, requireReadable, requireStaff,
 } from '../common/content-policy';
 import { ContentPresenter } from '../common/content-presenter';
 import { MediaReferenceService } from '../common/media-reference.service';
-import { TargetType } from '../votes/enums/target-type.enum';
+import { AcademicReferenceService } from '../common/academic-reference.service';
+import { AiTaggingService, AiTagSuggestion } from '../common/ai-tagging.service';
 import { OutboxService } from '../events/outbox.service';
 import { RoomsService } from '../rooms/rooms.service';
-import {
-  DiscussionRevision,
-} from './entities/discussion-revision.entity';
-import { ConflictException } from '@nestjs/common';
-import { AcademicReferenceService } from '../common/academic-reference.service';
-import { AiTaggingService } from '../common/ai-tagging.service';
-import { SuggestTagsDto } from './dto/tag-suggestion.dto';
 import { enqueueDiscussionAnalysis } from '../moderation/enqueue-analysis';
+import { moderationConfig, type ModerationConfig } from '../config/moderation.config';
+import {
+  ContentKind, DiscussionSort, ModerationStatus, PostStatus, RevisionType, visibilityOf,
+} from '../domain/discussion.constants';
+import { ACTIVE_TAG_ASSIGNMENT_STATUSES } from '../domain/tag.constants';
+import { ACADEMIC_ROOM_TYPES } from '../domain/room.constants';
+import { isOneOf } from '../domain/enum.util';
+import {
+  activeTagsByDiscussion, pendingTagIds, proposeTags, releaseUsage, replaceActiveTags, requireTags,
+} from '../tags/tag-assignments';
+import { closePendingRevisions, latestPendingRevision, saveRevision } from './revisions';
+
 const guest: GatewayUser = { id: null, role: null };
+
 @Injectable()
 export class DiscussionsService {
   constructor(
@@ -46,341 +43,208 @@ export class DiscussionsService {
     private readonly rooms: RoomsService,
     private readonly academic: AcademicReferenceService,
     private readonly ai: AiTaggingService,
-    private readonly config: ConfigService,
+    @Inject(moderationConfig.KEY) private readonly moderation: ModerationConfig,
   ) {}
 
-  /**
-   * Gợi ý tag cho bài đang soạn. Slug do ai-service trả về được đối chiếu với tag
-   * đang active trong DB; slug không có tag tương ứng (vd. nhãn cấp môn) bị bỏ qua.
-   */
+  /** Gợi ý tag cho bài đang soạn: tagId do ai-service trả về được đối chiếu với bảng Tag. */
   async suggestTags(user: GatewayUser, dto: SuggestTagsDto) {
     authenticated(user);
     const result = await this.ai.suggest(dto.title, dto.content);
-    if (!result)
-      return { available: false, model: null, status: null, tags: [], related: [] };
-    const slugs = [...new Set([...result.tags, ...result.related].map((t) => t.slug))];
-    const found = slugs.length
-      ? await this.db.getRepository(Tag).findBy({ slug: In(slugs), status: 'active' })
-      : [];
-    const bySlug = new Map(found.map((tag) => [tag.slug, tag]));
-    const resolve = (list: typeof result.tags) =>
+    if (!result) return { available: false, model: null, status: null, tags: [], related: [] };
+    const ids = [...new Set([...result.tags, ...result.related].map((t) => t.tagId).filter((id): id is string => !!id))];
+    const found = ids.length ? await this.db.getRepository(Tag).findBy({ id: In(ids) }) : [];
+    const resolve = (list: AiTagSuggestion[]) =>
       list.flatMap((s) => {
-        const tag = bySlug.get(s.slug);
-        return tag ? [{ tag, score: s.score, source: s.source }] : [];
+        const tag = found.find((t) => t.id === s.tagId);
+        return tag ? [{ tag, topicId: s.topicId, score: s.score, source: s.source }] : [];
       });
     return {
       available: true,
       model: result.model,
       status: result.status,
       tags: resolve(result.tags),
-      // Vài tag sát nút tag chính; rỗng khi không có gợi ý chính.
       related: resolve(result.related),
     };
   }
 
-  private get queuesStep7Analysis(): boolean {
-    return Boolean(this.config.get<string>('STEP7_MODERATION_URL', '').trim());
+  private get queuesAnalysis(): boolean {
+    return Boolean(this.moderation.step7Url);
   }
 
   async create(user: GatewayUser, dto: CreateDiscussionDto) {
     const authorId = authenticated(user);
     await this.media.validate(dto.mediaIds, authorId);
-
-    // Resolve academic context từ majorCourseId (nếu có)
-    const selectedContext = dto.majorCourseId
-      ? await this.academic.context(dto.majorCourseId)
-      : null;
-
-    // New posts always require an explicit room selected by the user.
-    const resolvedRoomId = dto.roomId;
-    const roomContext = await this.rooms.assertCanPost(resolvedRoomId, user);
-    // Room học thuật (ngành/môn) bắt buộc gắn tag; room diễn đàn/sự kiện thì không.
-    if (
-      ['major', 'course'].includes(roomContext.room.roomType) &&
-      !dto.tagIds?.length
-    )
-      throw new BadRequestException(
-        'At least one tag is required in major and course rooms',
-      );
-
-    // Validation: academic context phải khớp với room binding
-    if (
-      selectedContext &&
-      roomContext?.binding?.majorId &&
-      selectedContext.majorId !== roomContext.binding.majorId
-    )
-      throw new BadRequestException(
-        'Selected course does not belong to the room major',
-      );
-    if (
-      selectedContext &&
-      roomContext?.binding?.majorCourseId &&
-      selectedContext.majorCourseId !== roomContext.binding.majorCourseId
-    )
+    const selected = dto.majorCourseId ? await this.academic.context(dto.majorCourseId) : null;
+    const { room, binding, requiresApproval } = await this.rooms.assertCanPost(dto.discussionRoomId, user);
+    const tagIds = [...new Set(dto.tagIds ?? [])];
+    if (isOneOf(ACADEMIC_ROOM_TYPES, room.roomType) && !tagIds.length)
+      throw new BadRequestException('At least one tag is required in major and course rooms');
+    if (selected && binding?.majorId && selected.majorId !== binding.majorId)
+      throw new BadRequestException('Selected course does not belong to the room major');
+    if (selected && binding?.majorCourseId && selected.majorCourseId !== binding.majorCourseId)
       throw new BadRequestException('Course room fixes the academic context');
+    const aiChoices = new Map((dto.aiTags ?? []).filter((t) => tagIds.includes(t.tagId)).map((t) => [t.tagId, t.topicId ?? null]));
+
     const id = await this.db.transaction(async (m) => {
-      await lockRoomForWrite(m, resolvedRoomId);
-      const tagIds = [...new Set(dto.tagIds ?? [])];
-      const tags = await this.tags(m, tagIds);
-      const post = await m.save(
-        Discussion,
-        m.create(Discussion, {
-          moderationStatus: 'pending',
-          visibility: roomContext.requiresApproval ? 'held' : 'visible',
-          title: dto.title,
-          content: dto.content,
-          authorId,
-          isAnonymous: dto.isAnonymous ?? false,
-          tags,
-          roomId: resolvedRoomId,
-          majorId:
-            selectedContext?.majorId ?? roomContext?.binding?.majorId ?? null,
-          courseId:
-            selectedContext?.courseId ?? roomContext?.binding?.courseId ?? null,
-          majorCourseId:
-            selectedContext?.majorCourseId ??
-            roomContext?.binding?.majorCourseId ??
-            null,
-        }),
-      );
+      await lockRoomForWrite(m, room.id);
+      await requireTags(m, tagIds);
+      const moderationStatus = requiresApproval ? ModerationStatus.HELD : ModerationStatus.PENDING;
+      const post = await m.save(Discussion, m.create(Discussion, {
+        discussionRoomId: room.id,
+        title: dto.title,
+        content: dto.content,
+        authorId,
+        isAnonymous: dto.isAnonymous ?? false,
+        moderationStatus,
+        visibility: visibilityOf(moderationStatus),
+        majorId: selected?.majorId ?? binding?.majorId ?? null,
+        majorCourseId: selected?.majorCourseId ?? binding?.majorCourseId ?? null,
+      }));
       await this.attach(m, post.id, dto.mediaIds ?? []);
-      await this.tagCounts(m, tagIds, 1);
-      await m.save(
-        DiscussionRevision,
-        m.create(DiscussionRevision, {
-          discussionId: post.id,
-          contentVersion: 1,
-          title: post.title,
-          content: post.content,
-          revisionType: 'semantic',
-          editedBy: authorId,
-        }),
-      );
-
-      if (this.queuesStep7Analysis) await enqueueDiscussionAnalysis(m, post);
-
-      await this.outbox.event(m, 'discussion.created', {
-        discussionId: post.id,
-        title: post.title,
-        recipientId: authorId,
+      await replaceActiveTags(m, post.id, tagIds, post.contentVersion, undefined, aiChoices.size ? authorId : null, aiChoices);
+      await saveRevision(m, {
+        discussionId: post.id, contentVersion: post.contentVersion, title: post.title, content: post.content,
+        revisionType: RevisionType.PUBLISHED, editedBy: authorId,
       });
+      if (this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post, this.moderation.policyVersion);
+      await this.outbox.event(m, 'discussion.created', { discussionId: post.id, title: post.title, recipientId: authorId });
       return post.id;
     });
     return this.findOne(id, user, false);
   }
+
   async findAll(filter: FilterDiscussionDto, user: GatewayUser = guest) {
-    const {
-      page = 1,
-      limit = 20,
-      status,
-      tag,
-      authorId,
-      sort,
-      search,
-    } = filter;
-    const qb = this.db
-      .getRepository(Discussion)
-      .createQueryBuilder('d')
-      .leftJoinAndSelect('d.tags', 'tag')
-      .leftJoinAndSelect('d.media', 'media');
-    if (!['admin', 'moderator'].includes(user.role ?? ''))
-      qb.andWhere(
-        "((d.moderationStatus IN ('pending', 'approved') AND d.visibility = 'visible') OR d.authorId = :reviewViewer)",
-        { reviewViewer: user.id },
-      );
-    if (filter.roomId)
-      qb.andWhere('d.roomId = :roomId', { roomId: filter.roomId });
+    const { page = 1, limit = 20, status, tagIds, authorId, sort, search } = filter;
+    const qb = this.db.getRepository(Discussion).createQueryBuilder('d').leftJoinAndSelect('d.media', 'media');
+    if (!isStaff(user)) qb.andWhere('(d.visibility = true OR d.authorId = :viewer)', { viewer: user.id });
+    if (filter.discussionRoomId) qb.andWhere('d.discussionRoomId = :roomId', { roomId: filter.discussionRoomId });
     if (status) qb.andWhere('d.status = :status', { status });
     if (authorId) {
       qb.andWhere('d.authorId = :authorId', { authorId });
       if (authorId !== user.id) qb.andWhere('d.isAnonymous = false');
     }
     if (search) qb.andWhere('d.title ILIKE :search', { search: `%${search}%` });
-    if (tag) {
-      const slugs = tag
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (slugs.length)
-        qb.andWhere(
-          'd.id IN (SELECT dt.discussion_id FROM discussion_tags dt JOIN tags t ON t.id = dt.tag_id WHERE t.slug IN (:...slugs))',
-          { slugs },
-        );
-    }
-    if (sort === 'most_votes')
-      qb.addSelect('d.upvoteCount - d.downvoteCount', 'net_score').orderBy(
-        'net_score',
-        'DESC',
-      );
-    else if (sort === 'most_comments') qb.orderBy('d.commentCount', 'DESC');
-    qb.addOrderBy('d.createdAt', sort === 'oldest' ? 'ASC' : 'DESC').addOrderBy(
-      'd.id',
-      'DESC',
-    );
-    const [items, totalItems] = await qb
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
+    if (tagIds?.length)
+      qb.andWhere((sub) => `EXISTS ${sub.subQuery().select('1').from(DiscussionTagAssignment, 'a')
+        .where('a.discussionId = d.id').andWhere('a.tagId IN (:...tagIds)')
+        .andWhere('a.status IN (:...activeTagStatuses)').getQuery()}`,
+      { tagIds, activeTagStatuses: ACTIVE_TAG_ASSIGNMENT_STATUSES });
+    if (sort === DiscussionSort.MOST_VOTES)
+      qb.addSelect('d.upvoteCount - d.downvoteCount', 'net_score').orderBy('net_score', 'DESC');
+    else if (sort === DiscussionSort.MOST_COMMENTS) qb.orderBy('d.commentCount', 'DESC');
+    qb.addOrderBy('d.createdAt', sort === DiscussionSort.OLDEST ? 'ASC' : 'DESC').addOrderBy('d.id', 'DESC');
+    const [items, totalItems] = await qb.skip((page - 1) * limit).take(limit).getManyAndCount();
     return {
-      data: await this.presenter.many(items, user, TargetType.DISCUSSION),
-      meta: {
-        page,
-        limit,
-        totalItems,
-        totalPages: Math.ceil(totalItems / limit),
-      },
+      data: await this.present(items, user),
+      meta: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit) },
     };
   }
+
   async findOne(id: string, user: GatewayUser = guest, countView = true) {
-    const post = await this.db
-      .getRepository(Discussion)
-      .findOne({ where: { id }, relations: ['tags', 'media'] });
+    const repo = this.db.getRepository(Discussion);
+    const post = await repo.findOne({ where: { id }, relations: { media: true } });
     if (!post) throw new NotFoundException('Discussion not found');
     requireReadable(post, user);
-    if (countView)
-      await this.db.getRepository(Discussion).increment({ id }, 'viewCount', 1);
-    const [result] = await this.presenter.many(
-      [post],
-      user,
-      TargetType.DISCUSSION,
-    );
+    if (countView) await repo.increment({ id }, 'viewCount', 1);
+    const [result] = await this.present([post], user);
     return result;
   }
+
+  /** Thêm tag có hiệu lực và (với tác giả/kiểm duyệt viên) bản sửa chờ duyệt vào dữ liệu trả về. */
+  private async present(posts: Discussion[], user: GatewayUser) {
+    const m = this.db.manager;
+    const [presented, tags] = await Promise.all([
+      this.presenter.many(posts, user, ContentKind.DISCUSSION),
+      activeTagsByDiscussion(m, posts.map((p) => p.id)),
+    ]);
+    return Promise.all(presented.map(async (item, index) => {
+      const post = posts[index];
+      const mayReadDraft = post.pendingRevision && (post.authorId === user.id || isStaff(user));
+      const draft = mayReadDraft ? await latestPendingRevision(m, post.id) : null;
+      return {
+        ...item,
+        tags: tags.get(post.id) ?? [],
+        pendingDraft: draft
+          ? {
+              contentVersion: draft.contentVersion,
+              title: draft.title,
+              content: draft.content,
+              tagIds: await pendingTagIds(m, post.id, draft.contentVersion),
+            }
+          : null,
+      };
+    }));
+  }
+
   async update(id: string, user: GatewayUser, dto: UpdateDiscussionDto) {
     authenticated(user);
     await this.media.validate(dto.mediaIds, user.id!);
-    const tagIds =
-      dto.tagIds === undefined ? undefined : [...new Set(dto.tagIds)];
+    const tagIds = dto.tagIds === undefined ? undefined : [...new Set(dto.tagIds)];
     await this.db.transaction(async (m) => {
       const post = await lockPost(m, id);
       requireManager(post.authorId, user);
       requireOpen(post);
-      const policy = post.roomId
-        ? await this.rooms.assertCanPost(post.roomId, {
-            id: post.authorId,
-            role: user.role,
-          })
-        : null;
-      if (post.pendingRevision && dto.expectedVersion === undefined)
+      const policy = await this.rooms.assertCanPost(post.discussionRoomId, { id: post.authorId, role: user.role });
+      if ((post.pendingRevision && dto.expectedVersion === undefined) ||
+        (dto.expectedVersion !== undefined && post.contentVersion !== dto.expectedVersion))
         throw new ConflictException('Discussion changed; reload');
-      if (
-        dto.expectedVersion !== undefined &&
-        post.contentVersion !== dto.expectedVersion
-      )
-        throw new ConflictException('Discussion changed; reload');
+      if (tagIds !== undefined) await requireTags(m, tagIds);
+
+      // Tệp đính kèm và chế độ ẩn danh không thuộc nội dung được kiểm duyệt: áp dụng ngay.
+      if (dto.isAnonymous !== undefined) post.isAnonymous = dto.isAnonymous;
+      if (dto.mediaIds !== undefined) await this.attach(m, id, dto.mediaIds);
+
+      const draft = post.pendingRevision ? await latestPendingRevision(m, id) : null;
       const contentChanged =
-        (dto.title !== undefined && dto.title !== post.title) ||
-        (dto.content !== undefined && dto.content !== post.content) ||
-        tagIds !== undefined ||
-        dto.mediaIds !== undefined ||
-        (dto.isAnonymous !== undefined &&
-          dto.isAnonymous !== post.isAnonymous) ||
-        (!!post.pendingRevision &&
-          (dto.title !== undefined || dto.content !== undefined));
-      if (
-        contentChanged &&
-        (policy?.requiresApproval || !!post.pendingRevision) &&
-        post.visibility === 'visible'
-      ) {
-        const full = await m.findOneOrFail(Discussion, {
-          where: { id },
-          relations: ['tags', 'media'],
-        });
-        const previous = post.pendingRevision;
-        if (tagIds !== undefined) await this.tags(m, tagIds);
-        post.pendingRevision = {
-          title: dto.title ?? previous?.title ?? post.title,
-          content: dto.content ?? previous?.content ?? post.content,
-          isAnonymous:
-            dto.isAnonymous ?? previous?.isAnonymous ?? post.isAnonymous,
-          tagIds: tagIds ?? previous?.tagIds ?? full.tags.map((t) => t.id),
-          mediaIds:
-            dto.mediaIds ??
-            previous?.mediaIds ??
-            full.media.map((a) => a.mediaId),
-        };
+        (dto.title !== undefined && dto.title !== (draft?.title ?? post.title)) ||
+        (dto.content !== undefined && dto.content !== (draft?.content ?? post.content)) ||
+        tagIds !== undefined;
+
+      if (contentChanged && (policy.requiresApproval || post.pendingRevision) && post.visibility) {
+        // Bài đang hiển thị trong phòng cần duyệt: bản sửa chờ duyệt, bản đã đăng vẫn hiển thị.
+        const nextTags = tagIds
+          ?? (draft ? await pendingTagIds(m, id, draft.contentVersion) : (await activeTagsByDiscussion(m, [id])).get(id)!.map((t) => t.id));
+        const title = dto.title ?? draft?.title ?? post.title;
+        const content = dto.content ?? draft?.content ?? post.content;
+        await closePendingRevisions(m, id, RevisionType.SUPERSEDED);
         post.contentVersion += 1;
-        post.moderationStatus = 'pending';
-        post.moderationNote = '';
+        post.pendingRevision = true;
+        post.moderationStatus = ModerationStatus.PENDING;
+        post.visibility = visibilityOf(post.moderationStatus);
+        post.moderationNote = null;
+        await saveRevision(m, {
+          discussionId: id, contentVersion: post.contentVersion, title, content,
+          revisionType: RevisionType.PENDING, editedBy: user.id!,
+        });
+        await proposeTags(m, id, nextTags, post.contentVersion);
         await m.save(post);
-        await m.save(
-          DiscussionRevision,
-          m.create(DiscussionRevision, {
-            discussionId: id,
-            contentVersion: post.contentVersion,
-            title: post.pendingRevision.title,
-            content: post.pendingRevision.content,
-            revisionType: dto.revisionType ?? 'semantic',
-            editedBy: user.id!,
-          }),
-        );
-        if (this.queuesStep7Analysis) {
-          await enqueueDiscussionAnalysis(m, {
-            id,
-            contentVersion: post.contentVersion,
-            title: post.pendingRevision.title,
-            content: post.pendingRevision.content,
-          });
-        }
+        if (this.queuesAnalysis)
+          await enqueueDiscussionAnalysis(m, { id, contentVersion: post.contentVersion, title, content }, this.moderation.policyVersion);
         return;
       }
-      if (tagIds !== undefined) {
-        const tags = await this.tags(m, tagIds);
-        const old = await m.findOneOrFail(Discussion, {
-          where: { id },
-          relations: ['tags'],
-        });
-        // Lock all affected tags in one stable order before adjusting their counts.
-        await m.query(
-          'SELECT id FROM tags WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
-          [[...new Set([...old.tags.map((t) => t.id), ...tagIds])]],
-        );
-        await this.tagCounts(
-          m,
-          old.tags.filter((t) => !tagIds.includes(t.id)).map((t) => t.id),
-          -1,
-        );
-        await this.tagCounts(
-          m,
-          tags
-            .filter((t) => !old.tags.some((o) => o.id === t.id))
-            .map((t) => t.id),
-          1,
-        );
-        post.tags = tags;
-      }
-      if (dto.title !== undefined) post.title = dto.title;
-      if (dto.content !== undefined) post.content = dto.content;
-      if (dto.isAnonymous !== undefined) post.isAnonymous = dto.isAnonymous;
+
       if (contentChanged) {
+        if (dto.title !== undefined) post.title = dto.title;
+        if (dto.content !== undefined) post.content = dto.content;
         post.contentVersion += 1;
-        post.moderationStatus = 'pending';
-        post.visibility =
-          policy?.requiresApproval || post.visibility !== 'visible'
-            ? 'held'
-            : 'visible';
-        post.pendingRevision = null;
-        post.moderationNote = '';
-        await m.save(
-          DiscussionRevision,
-          m.create(DiscussionRevision, {
-            discussionId: post.id,
-            contentVersion: post.contentVersion,
-            title: post.title,
-            content: post.content,
-            revisionType: dto.revisionType ?? 'semantic',
-            editedBy: user.id!,
-          }),
-        );
+        if (tagIds !== undefined) await replaceActiveTags(m, id, tagIds, post.contentVersion);
+        // Bài chưa hiển thị (đang giữ hoặc đã ẩn) sau khi sửa quay lại hàng chờ duyệt.
+        post.moderationStatus = policy.requiresApproval || !post.visibility ? ModerationStatus.HELD : ModerationStatus.PENDING;
+        post.visibility = visibilityOf(post.moderationStatus);
+        post.pendingRevision = false;
+        post.moderationNote = null;
+        await closePendingRevisions(m, id, RevisionType.SUPERSEDED);
+        await saveRevision(m, {
+          discussionId: id, contentVersion: post.contentVersion, title: post.title, content: post.content,
+          revisionType: RevisionType.PUBLISHED, editedBy: user.id!,
+        });
       }
       await m.save(post);
-      if (contentChanged && this.queuesStep7Analysis) {
-        await enqueueDiscussionAnalysis(m, post);
-      }
-      if (dto.mediaIds !== undefined) await this.attach(m, id, dto.mediaIds);
+      if (contentChanged && this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post, this.moderation.policyVersion);
     });
     return this.findOne(id, user, false);
   }
+
   async remove(id: string, user: GatewayUser) {
     authenticated(user);
     await this.db.transaction(async (m) => {
@@ -391,28 +255,18 @@ export class DiscussionsService {
     return { message: 'Discussion deleted successfully' };
   }
 
-  async deleteLockedPost(manager: EntityManager, post: Discussion) {
-    const full = await manager.findOneOrFail(Discussion, {
-      where: { id: post.id },
-      relations: ['tags'],
-    });
-    await manager.softDelete(Discussion, { id: post.id });
-    await this.outbox.event(manager, 'content.deleted', {
-      entityType: 'discussion',
+  async deleteLockedPost(m: EntityManager, post: Discussion) {
+    await releaseUsage(m, post.id);
+    await m.softDelete(Discussion, { id: post.id });
+    await this.outbox.event(m, 'content.deleted', {
+      entityType: ContentKind.DISCUSSION,
       entityId: post.id,
-      roomId: post.roomId,
+      roomId: post.discussionRoomId,
     });
-    await this.tagCounts(manager, full.tags.map((tag) => tag.id), -1);
   }
 
   async setStatus(id: string, user: GatewayUser, status: PostStatus) {
-    authenticated(user);
-    if (![PostStatus.OPEN, PostStatus.CLOSED].includes(status))
-      throw new BadRequestException('Invalid status');
-    if (!['admin', 'moderator'].includes(user.role ?? ''))
-      throw new ForbiddenException(
-        'Only moderators can close or reopen discussions',
-      );
+    requireStaff(user);
     await this.db.transaction(async (m) => {
       const post = await lockPost(m, id);
       post.status = status;
@@ -420,28 +274,10 @@ export class DiscussionsService {
     });
     return this.findOne(id, user, false);
   }
-  private async tags(m: EntityManager, ids: string[]) {
-    const tags = await m.findBy(Tag, { id: In(ids) });
-    if (
-      tags.length !== ids.length ||
-      tags.some((tag) => tag.status !== 'active')
-    )
-      throw new BadRequestException('One or more active tags do not exist');
-    return tags;
-  }
-  private async tagCounts(m: EntityManager, ids: string[], delta: number) {
-    for (const id of [...ids].sort())
-      await m.query(
-        'UPDATE tags SET usage_count = GREATEST(usage_count + $1, 0) WHERE id = $2',
-        [delta, id],
-      );
-  }
+
   private async attach(m: EntityManager, discussionId: string, ids: string[]) {
     await m.delete(DiscussionMedia, { discussionId });
     if (ids.length)
-      await m.insert(
-        DiscussionMedia,
-        ids.map((mediaId, sortOrder) => ({ discussionId, mediaId, sortOrder })),
-      );
+      await m.insert(DiscussionMedia, ids.map((mediaId, sortOrder) => ({ discussionId, mediaId, sortOrder })));
   }
 }

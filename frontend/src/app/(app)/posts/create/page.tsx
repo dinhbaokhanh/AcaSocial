@@ -189,13 +189,12 @@ function PostComposer({
     majorCourseId,
   ])
 
-  // Danh mục tag chuẩn; trong room môn, tag của môn đó được xếp lên đầu.
-  const roomCourseId = binding?.courseId ?? null
+  // Danh mục tag chuẩn.
   useEffect(() => {
     let active = true
     const timer = setTimeout(() => {
       tagsApi
-        .list(1, 50, tagSearch.trim(), roomCourseId)
+        .list(1, 50, tagSearch.trim())
         .then((res) => {
           if (active) {
             setAllTags(res.data)
@@ -210,7 +209,7 @@ function PostComposer({
       active = false
       clearTimeout(timer)
     }
-  }, [tagSearch, tagRetry, roomCourseId])
+  }, [tagSearch, tagRetry])
 
   // Môn học của ngành mà không gian đang gắn, để chọn ngữ cảnh học thuật.
   useEffect(() => {
@@ -301,8 +300,7 @@ function PostComposer({
     (t) =>
       !selectedTags.some((st) => st.id === t.id) &&
       (tagSearch.trim() === '' ||
-        t.name.toLowerCase().includes(tagSearch.toLowerCase()) ||
-        t.slug.toLowerCase().includes(tagSearch.toLowerCase()))
+        t.name.toLowerCase().includes(tagSearch.toLowerCase()))
   )
 
   // Ngoại lệ 7.1–7.2 và 3.1–3.2: đánh dấu các trường cần bổ sung.
@@ -352,8 +350,14 @@ function PostComposer({
     setLoading(true)
     setError('')
     try {
+      // Tag chọn từ gợi ý AI được ghi nguồn ai kèm topic để đối soát.
+      const suggestions = [...aiTags, ...aiCandidates]
+      const chosenAi = selectedTags.flatMap((t) => {
+        const hit = suggestions.find((s) => s.tag.id === t.id)
+        return hit ? [{ tagId: t.id, topicId: hit.topicId }] : []
+      })
       const created = await discussionsApi.create({
-        roomId: room.id,
+        discussionRoomId: room.id,
         majorCourseId:
           room.roomType === 'major' && majorCourseId
             ? majorCourseId
@@ -361,11 +365,12 @@ function PostComposer({
         title: title.trim(),
         content: content.trim(),
         tagIds: selectedTags.map((t) => t.id),
+        ...(chosenAi.length ? { aiTags: chosenAi } : {}),
         isAnonymous,
         mediaIds: files.map((file) => file.id),
       })
       clearDraft(draftKey)
-      if (created.visibility === 'held')
+      if (created.moderationStatus === 'held')
         toast.info(
           'Bài viết đã được gửi',
           'Bài viết đang chờ kiểm duyệt viên duyệt trước khi hiển thị.'

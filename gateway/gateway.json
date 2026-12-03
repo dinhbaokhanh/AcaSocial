@@ -911,19 +911,6 @@
       ]
     },
     {
-      "endpoint": "/api/rooms/{id}/rules",
-      "method": "POST",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${DISCUSSION_SERVICE_URL}"
-          ],
-          "url_pattern": "/rooms/{id}/rules"
-        }
-      ]
-    },
-    {
       "endpoint": "/api/rooms/{id}/status",
       "method": "PATCH",
       "auth_required": true,
@@ -1072,7 +1059,7 @@
       ]
     },
     {
-      "endpoint": "/api/rooms/{id}/policy",
+      "endpoint": "/api/rooms/{id}/config",
       "method": "PATCH",
       "auth_required": true,
       "backend": [
@@ -1080,7 +1067,7 @@
           "host": [
             "${DISCUSSION_SERVICE_URL}"
           ],
-          "url_pattern": "/rooms/{id}/policy"
+          "url_pattern": "/rooms/{id}/config"
         }
       ]
     },

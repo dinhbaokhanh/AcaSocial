@@ -3,12 +3,12 @@
 //   node scripts/seed-rooms-tags.mjs           # chỉ in kế hoạch, không ghi DB
 //   node scripts/seed-rooms-tags.mjs --apply   # ghi vào DB
 //
-// Chạy lại nhiều lần an toàn: mọi INSERT đều ON CONFLICT DO NOTHING / cập nhật theo slug.
+// Chạy lại nhiều lần an toàn: id room sinh tất định, tag cập nhật theo tên (UQ_Tag_name).
 // Cần: container Postgres đang chạy, academic_db đã có majors/courses (scripts/seed-academic.mjs), identity DB có một admin.
 //
 // - academic_db.major_courses: gán môn vào ngành (MÔ PHỎNG, provenance SIMULATED).
-// - discussion_db.tags: 30 nhãn trong services/ai-service/taxonomy.json + tag Marketing, gắn course_id theo course_code.
-// - discussion_db.rooms: 1 room/ngành, 1 room con/môn của ngành, 1 room diễn đàn chung.
+// - discussion_db."Tag": 30 nhãn trong services/ai-service/taxonomy.json + tag Marketing.
+// - discussion_db."DiscussionRoom" (+ DiscussionRoomConfig, RoomAcademicBinding): 1 room/ngành, 1 room con/môn, 1 diễn đàn chung.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -38,14 +38,14 @@ const majorCourses = {
 
 // Marketing nằm ngoài phạm vi taxonomy của ai-service nhưng room Marketing vẫn cần tag để đăng bài.
 const extraTags = [
-  { slug: 'marketing-can-ban', name: 'Marketing căn bản', tag_id: 'dddddddd-0004-4001-8001-000000000031', course_code: 'MKT1',
+  { slug: 'marketing-can-ban', name: 'Marketing căn bản', tag_id: 'dddddddd-0004-4001-8001-000000000031',
     description: 'Khái niệm marketing, phân khúc, định vị, nghiên cứu thị trường, marketing mix.' },
-  { slug: 'marketing-mang-xa-hoi', name: 'Marketing mạng xã hội', tag_id: 'dddddddd-0004-4001-8001-000000000032', course_code: 'MKT2',
+  { slug: 'marketing-mang-xa-hoi', name: 'Marketing mạng xã hội', tag_id: 'dddddddd-0004-4001-8001-000000000032',
     description: 'Chiến lược nội dung số, chỉ số tương tác (reach, engagement), quảng cáo trên mạng xã hội.' },
 ];
 
 const forumRoom = {
-  slug: 'goc-sinh-vien', name: 'Góc sinh viên',
+  key: 'goc-sinh-vien', name: 'Góc sinh viên',
   description: 'Trao đổi chung ngoài học phần: đời sống sinh viên, kinh nghiệm học tập, sự kiện.',
 };
 
@@ -85,8 +85,6 @@ for (const [major, list] of Object.entries(majorCourses)) {
   if (!majors.has(major)) throw new Error(`academic_db thiếu ngành ${major}`);
   for (const [course] of list) if (!courses.has(course)) throw new Error(`academic_db thiếu môn ${course}`);
 }
-for (const t of tags)
-  if (t.course_code && !courses.has(t.course_code)) throw new Error(`academic_db thiếu môn ${t.course_code} của tag ${t.slug}`);
 
 // ---- academic_db: major_courses ----
 const academicSql = ['BEGIN;'];
@@ -115,51 +113,49 @@ const mcIds = new Map(
     JOIN majors m ON m.id = mc.major_id JOIN courses c ON c.id = mc.course_id;`).map(([m, c, i]) => [`${m}:${c}`, i]),
 );
 
-// ---- discussion_db: tags + rooms ----
+// ---- discussion_db: Tag + DiscussionRoom (bảng theo ERD) ----
 const sql = ['BEGIN;'];
 // Seed cũ dùng id kiểu dddddddd-0004-0001-0001-… (version 0, bị @IsUUID từ chối):
-// đổi sang id trong taxonomy cho những tag chưa được bài viết nào tham chiếu.
+// đổi sang id trong taxonomy cho những tag chưa được bài viết nào gắn.
 for (const t of tags)
-  sql.push(`UPDATE tags SET id = ${q(t.tag_id)} WHERE slug = ${q(t.slug)} AND id <> ${q(t.tag_id)}
-    AND NOT EXISTS (SELECT 1 FROM discussion_tags WHERE tag_id = tags.id);`);
+  sql.push(`UPDATE "Tag" SET id = ${q(t.tag_id)} WHERE name = ${q(t.name)} AND id <> ${q(t.tag_id)}
+    AND NOT EXISTS (SELECT 1 FROM "DiscussionTagAssignment" a WHERE a.tag_id = "Tag".id);`);
 for (const t of tags)
-  sql.push(`INSERT INTO tags (id, name, slug, description, usage_count, status, course_id)
-    VALUES (${q(t.tag_id)}, ${q(t.name)}, ${q(t.slug)}, ${q(t.description)}, 0, 'active', ${q(courses.get(t.course_code)?.id)})
-    ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description,
-      course_id = EXCLUDED.course_id, updated_at = now();`);
+  sql.push(`INSERT INTO "Tag" (id, name, description, usage_count)
+    VALUES (${q(t.tag_id)}, ${q(t.name)}, ${q(t.description)}, 0)
+    ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description, updated_at = now();`);
 
-const roomId = (slug) => `(SELECT id FROM rooms WHERE slug = ${q(slug)})`;
-function room({ slug, name, description, type, parent = null }, binding) {
-  sql.push(`INSERT INTO rooms (id, slug, name, description, room_type, parent_room_id, posting_policy, status, created_by)
-    VALUES (${q(id(`room:${slug}`))}, ${q(slug)}, ${q(name)}, ${q(description)}, ${q(type)}, ${parent ? roomId(parent) : 'NULL'}, 'anyone', 'active', ${q(adminId)})
-    ON CONFLICT (slug) DO NOTHING;`);
+// id phòng sinh tất định từ khóa (trùng id seed cũ, migration AlignErd giữ nguyên id) nên chạy lại an toàn.
+function room({ key, name, description, type, parent = null }, binding) {
+  const roomId = q(id(`room:${key}`));
+  sql.push(`INSERT INTO "DiscussionRoom" (id, name, description, room_type, status, created_by, parent_discussion_room_id)
+    VALUES (${roomId}, ${q(name)}, ${q(description)}, ${q(type)}, 'active', ${q(adminId)}, ${parent ? q(id(`room:${parent}`)) : 'NULL'})
+    ON CONFLICT (id) DO NOTHING;`);
+  sql.push(`INSERT INTO "DiscussionRoomConfig" (id, discussion_room_id, creating_policy, review_policy)
+    SELECT ${q(id(`room-config:${key}`))}, ${roomId}, 'anyone', 'direct'
+    WHERE NOT EXISTS (SELECT 1 FROM "DiscussionRoomConfig" WHERE discussion_room_id = ${roomId});`);
   if (binding)
-    sql.push(`INSERT INTO room_academic_bindings (id, room_id, major_id, course_id, major_course_id)
-      VALUES (${q(id(`binding:${slug}`))}, ${roomId(slug)}, ${q(binding.majorId)}, ${q(binding.courseId)}, ${q(binding.majorCourseId)})
-      ON CONFLICT (room_id) DO NOTHING;`);
-  sql.push(`INSERT INTO room_rules (id, room_id, rule_code, title, description, severity, version, active)
-    VALUES (${q(id(`rule:${slug}`))}, ${roomId(slug)}, 'LEARNING_CONTEXT', 'Trao đổi học tập có bối cảnh',
-      'Nêu rõ bối cảnh, những gì đã thử và giới hạn của câu hỏi; tôn trọng người cùng thảo luận.', 'medium', 1, true)
-    ON CONFLICT (room_id, rule_code, version) DO NOTHING;`);
+    sql.push(`INSERT INTO "RoomAcademicBinding" (id, discussion_room_id, major_id, major_course_id)
+      VALUES (${q(id(`binding:${key}`))}, ${roomId}, ${q(binding.majorId)}, ${q(binding.majorCourseId)})
+      ON CONFLICT (discussion_room_id) DO NOTHING;`);
 }
 
 for (const [majorCode, list] of Object.entries(majorCourses)) {
   const major = majors.get(majorCode);
-  const majorSlug = majorCode.toLowerCase();
-  room({ slug: majorSlug, name: major.name, type: 'major',
+  const majorKey = majorCode.toLowerCase();
+  room({ key: majorKey, name: major.name, type: 'major',
     description: `Không gian trao đổi học tập chung của ngành ${major.name}.` },
-  { majorId: major.id, courseId: null, majorCourseId: null });
+  { majorId: major.id, majorCourseId: null });
   for (const [courseCode] of list) {
     const course = courses.get(courseCode);
-    const slug = `${majorSlug}-${courseCode.toLowerCase()}`;
-    room({ slug, name: `${course.name} · ${majorCode}`, type: 'course', parent: majorSlug,
+    room({ key: `${majorKey}-${courseCode.toLowerCase()}`, name: `${course.name} · ${majorCode}`, type: 'course', parent: majorKey,
       description: `Hỏi đáp và thảo luận học phần ${course.name} của ngành ${major.name}.` },
-    { majorId: major.id, courseId: course.id, majorCourseId: mcIds.get(`${majorCode}:${courseCode}`) });
+    { majorId: major.id, majorCourseId: mcIds.get(`${majorCode}:${courseCode}`) });
   }
 }
 room({ ...forumRoom, type: 'forum' }, null);
 sql.push('COMMIT;');
 psql('discussion_db', sql.join('\n'));
 
-const [[roomCount, tagCount]] = psql('discussion_db', "SELECT (SELECT count(*) FROM rooms), (SELECT count(*) FROM tags WHERE status = 'active');");
-console.log(`Đã seed. Hiện có ${roomCount} room, ${tagCount} tag active, ${mcIds.size} major_course.`);
+const [[roomCount, tagCount]] = psql('discussion_db', 'SELECT (SELECT count(*) FROM "DiscussionRoom"), (SELECT count(*) FROM "Tag");');
+console.log(`Đã seed. Hiện có ${roomCount} room, ${tagCount} tag, ${mcIds.size} major_course.`);

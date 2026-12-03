@@ -17,6 +17,7 @@ import { FilterTagDto } from './dto/filter-tag.dto';
 import { GatewayAuthGuard } from '../common/guards/gateway-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
+import { STAFF_ROLES } from '../domain/roles';
 
 @Controller('tags')
 export class TagsController {
@@ -26,7 +27,7 @@ export class TagsController {
    * POST /tags — Tạo Tag (chỉ Admin/Mod)
    */
   @Post()
-  @Roles('admin', 'moderator')
+  @Roles(...STAFF_ROLES)
   @UseGuards(GatewayAuthGuard, RolesGuard)
   create(@Body() dto: CreateTagDto) {
     return this.tagsService.create(dto);
@@ -53,7 +54,7 @@ export class TagsController {
    * PATCH /tags/:id — Cập nhật Tag (chỉ Admin/Mod)
    */
   @Patch(':id')
-  @Roles('admin', 'moderator')
+  @Roles(...STAFF_ROLES)
   @UseGuards(GatewayAuthGuard, RolesGuard)
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -64,10 +65,10 @@ export class TagsController {
 
   /**
    * DELETE /tags/:id — Xóa Tag (chỉ Admin/Mod)
-   * Sẽ bị từ chối nếu usage_count > 0
+   * Bị từ chối khi tag còn được bài viết sử dụng
    */
   @Delete(':id')
-  @Roles('admin', 'moderator')
+  @Roles(...STAFF_ROLES)
   @UseGuards(GatewayAuthGuard, RolesGuard)
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.tagsService.remove(id);

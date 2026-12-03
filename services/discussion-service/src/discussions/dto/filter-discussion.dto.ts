@@ -1,48 +1,30 @@
-import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { ArrayMaxSize, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination/pagination.dto';
-import { PostStatus } from '../enums/post-status.enum';
+import { valuesOf } from '../../domain/enum.util';
+import { DiscussionSort, PostStatus } from '../../domain/discussion.constants';
+import { LIMITS } from '../../domain/content-limits';
 
-/**
- * 4 kiểu sắp xếp cho danh sách bài viết.
- * Đặt trong file này vì chỉ dùng cho discussions filter.
- */
-export enum SortBy {
-  NEWEST = 'newest',
-  OLDEST = 'oldest',
-  MOST_VOTES = 'most_votes',
-  MOST_COMMENTS = 'most_comments',
-}
-
-/**
- * DTO validate query params cho GET /discussions.
- * Kế thừa PaginationQueryDto (page, limit) + thêm filter/sort/search.
- *
- * Ví dụ: GET /discussions?tag=oop,database&sort=most_votes&page=1&limit=10
- */
+/** GET /discussions?discussionRoomId=…&tagIds=id1,id2&sort=most_votes&page=1 */
 export class FilterDiscussionDto extends PaginationQueryDto {
-  @IsOptional()
-  @IsUUID('all')
-  roomId?: string;
+  @IsOptional() @IsUUID('all')
+  discussionRoomId?: string;
 
-  @IsOptional()
-  @IsEnum(PostStatus)
+  @IsOptional() @IsIn(valuesOf(PostStatus))
   status?: PostStatus;
 
-  // Lọc theo tag slug — nhiều slug phân cách bằng dấu phẩy: "oop,database"
+  /** Lọc theo tag (một hoặc nhiều id, phân cách bằng dấu phẩy). */
   @IsOptional()
-  @IsString()
-  tag?: string;
+  @Transform(({ value }) => (typeof value === 'string' ? value.split(',').map((s) => s.trim()).filter(Boolean) : value))
+  @ArrayMaxSize(LIMITS.TAGS_PER_DISCUSSION.max) @IsUUID('all', { each: true })
+  tagIds?: string[];
 
-  @IsOptional()
-  @IsUUID('all')
+  @IsOptional() @IsUUID('all')
   authorId?: string;
 
-  @IsOptional()
-  @IsEnum(SortBy)
-  sort?: SortBy = SortBy.NEWEST;
+  @IsOptional() @IsIn(valuesOf(DiscussionSort))
+  sort?: DiscussionSort = DiscussionSort.NEWEST;
 
-  // Tìm kiếm trong title (ILIKE — case-insensitive)
-  @IsOptional()
-  @IsString()
+  @IsOptional() @IsString() @MaxLength(LIMITS.SEARCH_MAX)
   search?: string;
 }

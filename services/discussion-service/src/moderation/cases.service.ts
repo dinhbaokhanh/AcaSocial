@@ -1,150 +1,486 @@
-import { ConflictException, ForbiddenException, Injectable, OnModuleDestroy, OnModuleInit, BadRequestException, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { isUUID } from 'class-validator';
-import { DataSource } from 'typeorm';
-import { authenticated, lockPost, requireReadable } from '../common/content-policy';
+import {
+  Brackets,
+  DataSource,
+  EntityManager,
+  In,
+  ObjectLiteral,
+  SelectQueryBuilder,
+  LessThan,
+  MoreThan,
+} from 'typeorm';
+import {
+  authenticated,
+  lockPost,
+  requireReadable,
+  requireStaff,
+} from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
-import type { ReportDto } from './cases.controller';
+import { OutboxService } from '../events/outbox.service';
+import { Discussion } from '../discussions/entities/discussion.entity';
+import { ModerationCase } from './entities/moderation-case.entity';
+import { AIModerationJob } from './entities/ai-moderation-job.entity';
+import { ContentReport } from './entities/content-report.entity';
+import { ModerationReview } from './entities/moderation-review.entity';
+import { CaseListQueryDto, ReportDto } from './moderation.dto';
 import { enqueueDiscussionAnalysis } from './enqueue-analysis';
 import { analyzeWithStep7 } from './step7-client';
-import { OutboxService } from '../events/outbox.service';
+import {
+  AiAnalysisResult,
+  inferenceResults,
+  recordInferenceRun,
+} from './ai-inference-runs';
+import { audit } from './moderation-cases';
+import { latestPendingRevision } from '../discussions/revisions';
+import {
+  formatReportDetails,
+  parseReportDetails,
+  reportReasonPrefix,
+} from './report-details';
+import {
+  moderationConfig,
+  type ModerationConfig,
+} from '../config/moderation.config';
+import {
+  ACTIVE_CASE_STATUSES,
+  AiJobError,
+  AiJobState,
+  AiRecommendation,
+  AuditAction,
+  CaseStatus,
+  ModerationDecision,
+} from '../domain/moderation.constants';
+import { isOneOf, valuesOf } from '../domain/enum.util';
+
+const HOUR_MS = 3_600_000;
+const AI_RESULT_STATUSES = ['completed', 'uncertain'];
 
 @Injectable()
 export class CasesService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private busy = false;
   private readonly logger = new Logger(CasesService.name);
+
   constructor(
     private readonly db: DataSource,
-    private readonly config: ConfigService,
+    private readonly env: ConfigService,
     private readonly outbox: OutboxService,
+    @Inject(moderationConfig.KEY) private readonly config: ModerationConfig,
   ) {}
-  onModuleInit() { this.timer = setInterval(() => { void this.tick().catch(() => this.logger.error(JSON.stringify({ event: 'ai.worker.error', code: 'DATABASE_ERROR' }))); }, 3000); }
-  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
-  private async scope(user: GatewayUser) {
-    authenticated(user);
-    // Kiểm duyệt do kiểm duyệt viên và quản trị viên thực hiện trên mọi room.
-    if (['admin', 'moderator'].includes(user.role ?? '')) return null as string[] | null;
-    throw new ForbiddenException('Moderator or admin role required');
+
+  onModuleInit() {
+    this.timer = setInterval(() => {
+      void this.tick().catch(() =>
+        this.logger.error(
+          JSON.stringify({ event: 'ai.worker.error', code: 'DATABASE_ERROR' }),
+        ),
+      );
+    }, this.config.workerIntervalMs);
   }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
   async report(user: GatewayUser, dto: ReportDto) {
     const actor = authenticated(user);
-    return this.db.transaction(async m => {
+    return this.db.transaction(async (m) => {
+      // Khóa bài viết tuần tự hóa việc tạo hồ sơ và bộ đếm báo cáo của cùng một nội dung.
       const post = await lockPost(m, dto.entityId, false);
       requireReadable(post, user);
-      if (post.pendingRevision) throw new ConflictException('A revision is awaiting review; reload after moderation');
-      if (post.contentVersion !== dto.contentVersion) throw new ConflictException('Content changed; reload before reviewing');
-      // The post lock serializes case creation and counters for this target.
-      const [duplicate] = await m.query('SELECT id FROM content_reports WHERE entity_id=$1 AND reporter_id=$2 AND content_version=$3', [post.id, actor, dto.contentVersion]);
-      if (duplicate) return { accepted: true };
-      const [{ count }] = await m.query("SELECT count(*) FROM content_reports WHERE reporter_id=$1 AND created_at > now()-interval '1 hour'", [actor]);
-      if (Number(count) >= 30) throw new BadRequestException('Report limit reached');
-      let [item] = await m.query("SELECT id FROM moderation_cases WHERE entity_type='discussion' AND entity_id=$1 AND content_version=$2 AND status IN ('open','claimed') FOR UPDATE", [post.id, dto.contentVersion]);
-      if (!item) {
-        item = await enqueueDiscussionAnalysis(m, post);
-      }
-      await m.query("INSERT INTO content_reports(entity_type,entity_id,reporter_id,content_version,reason_code,details,case_id) VALUES ('discussion',$1,$2,$3,$4,$5,$6)", [post.id, actor, dto.contentVersion, dto.reasonCode, dto.details ?? '', item.id]);
-      await m.query('UPDATE moderation_cases SET report_count=report_count+1 WHERE id=$1', [item.id]);
-      await m.query(`INSERT INTO moderation_audit_logs(case_id,entity_type,entity_id,actor_id,action,metadata)
-        VALUES ($1,'discussion',$2,$3,'report.created','{}')`, [item.id, post.id, actor]);
+      if (post.pendingRevision)
+        throw new ConflictException(
+          'A revision is awaiting review; reload after moderation',
+        );
+      if (post.contentVersion !== dto.contentVersion)
+        throw new ConflictException('Content changed; reload before reviewing');
+      if (
+        await m.existsBy(ContentReport, {
+          entityId: post.id,
+          reporterId: actor,
+          contentVersion: dto.contentVersion,
+        })
+      )
+        return { accepted: true };
+      const recent = await m.countBy(ContentReport, {
+        reporterId: actor,
+        createdAt: MoreThan(new Date(Date.now() - HOUR_MS)),
+      });
+      if (recent >= this.config.reportsPerHour)
+        throw new BadRequestException('Report limit reached');
+
+      const item =
+        (await m.findOne(ModerationCase, {
+          where: {
+            discussionId: post.id,
+            contentVersion: dto.contentVersion,
+            status: In([...ACTIVE_CASE_STATUSES]),
+          },
+          lock: { mode: 'pessimistic_write' },
+        })) ??
+        (await enqueueDiscussionAnalysis(m, post, this.config.policyVersion));
+      await m.insert(ContentReport, {
+        entityId: post.id,
+        reporterId: actor,
+        contentVersion: dto.contentVersion,
+        details: formatReportDetails(dto.reasonCode, dto.details),
+        moderationCaseId: item.id,
+      });
+      await m.increment(ModerationCase, { id: item.id }, 'reportCount', 1);
+      await audit(m, {
+        moderationCaseId: item.id,
+        entityId: post.id,
+        actorId: actor,
+        action: AuditAction.REPORT_CREATED,
+      });
       await this.outbox.event(m, 'content.reported', { caseId: item.id });
       return { accepted: true };
     });
   }
-  async list(user: GatewayUser, status: string, page = 1, roomId?: string, reason?: string, caseId?: string) {
-    const scope = await this.scope(user);
-    if (!['open', 'claimed', 'resolved'].includes(status)) throw new BadRequestException('Invalid status');
-    if (!Number.isInteger(page) || page < 1 || page > 100000) throw new BadRequestException('Invalid page');
-    if (roomId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId)) throw new BadRequestException('Invalid room');
-    if (reason && !['spam','harassment','hate','threat','privacy','other'].includes(reason)) throw new BadRequestException('Invalid reason');
-    if (caseId !== undefined && !isUUID(caseId)) throw new BadRequestException('Invalid moderation case');
-    return this.db.query(`SELECT c.*, p.title, p.content, p.moderation_status, p.pending_revision,
-      p.content_version AS current_version, (p.deleted_at IS NOT NULL) AS post_deleted,
-      j.state AS ai_state, j.result AS ai_result, j.error_code AS ai_error,
-      j.title AS analyzed_title, j.content AS analyzed_content,
-      (SELECT jsonb_agg(jsonb_build_object('reason',r.reason_code,'details',r.details) ORDER BY r.created_at DESC, r.id DESC) FROM content_reports r WHERE r.case_id=c.id) AS reports
-      FROM moderation_cases c JOIN discussions p ON p.id=c.entity_id
-      LEFT JOIN ai_moderation_jobs j ON j.case_id=c.id
-      WHERE (p.deleted_at IS NULL OR (c.status='resolved' AND EXISTS (
-        SELECT 1 FROM moderation_reviews r
-        WHERE r.entity_type='discussion' AND r.entity_id=c.entity_id AND r.decision='delete'
-      )))
-      AND ($2::uuid[] IS NULL OR p.room_id=ANY($2::uuid[]))
-      AND (
-        ($6::uuid IS NOT NULL AND c.id=$6)
-        OR ($6::uuid IS NULL AND c.status=$1
-          AND (c.report_count > 0 OR c.status='resolved' OR c.content_version=p.content_version)
-          AND ($3::uuid IS NULL OR p.room_id=$3)
-          AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM content_reports r WHERE r.case_id=c.id AND r.reason_code=$4)))
-      )
-      ORDER BY c.created_at,c.id LIMIT 30 OFFSET $5`, [status, scope, roomId ?? null, reason ?? null, caseId ? 0 : (page - 1) * 30, caseId ?? null]);
-  }
-  async claim(user: GatewayUser, id: string) {
-    const scope = await this.scope(user);
-    return this.db.transaction(async m => {
-    const rows = await m.query(`UPDATE moderation_cases c SET status='claimed',assigned_to=$2,claimed_at=now()
-      FROM discussions p WHERE c.id=$1 AND c.entity_id=p.id AND p.deleted_at IS NULL
-      AND c.status='open' AND ($3::uuid[] IS NULL OR p.room_id=ANY($3::uuid[])) RETURNING c.id`, [id, user.id, scope]);
-    if (!rows[0]?.length) throw new ConflictException('Case unavailable');
-    await m.query(`INSERT INTO moderation_audit_logs(case_id,entity_type,entity_id,actor_id,action,metadata)
-      SELECT id,entity_type,entity_id,$2,'case.claimed','{}' FROM moderation_cases WHERE id=$1`, [id, user.id]);
-    return { claimed: true };
-    });
-  }
-  private async analyze(job: { title: string; content: string; policy_version: string }) {
-    const step7Url = this.config.get<string>('STEP7_MODERATION_URL', '').trim();
-    if (step7Url) {
-      const content = job.content.length > 20_000
-        ? Array.from(job.content).slice(0, 20_000).join('')
-        : job.content;
-      return analyzeWithStep7(step7Url, job.title, content, job.policy_version);
-    }
 
-    const response = await fetch(`${this.config.get('AI_SERVICE_URL', 'http://localhost:8087')}/internal/ai/moderate`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': this.config.get('INTERNAL_SERVICE_TOKEN', '') },
-      body: JSON.stringify({ title: job.title, content: job.content, policyVersion: job.policy_version }), signal: AbortSignal.timeout(45000),
+  async list(user: GatewayUser, query: CaseListQueryDto) {
+    requireStaff(user);
+    const size = this.config.pageSize;
+    const qb = this.db
+      .getRepository(ModerationCase)
+      .createQueryBuilder('c')
+      .innerJoinAndSelect('c.discussion', 'p')
+      .withDeleted()
+      .andWhere(
+        new Brackets((w) =>
+          w
+            .where('p.deletedAt IS NULL')
+            .orWhere(
+              new Brackets((x) =>
+                x
+                  .where('c.status = :resolved')
+                  .andWhere(
+                    (sub: SelectQueryBuilder<ObjectLiteral>) =>
+                      `EXISTS ${sub
+                        .subQuery()
+                        .select('1')
+                        .from(ModerationReview, 'r')
+                        .where('r.entityId = c.entityId')
+                        .andWhere('r.decision = :deleted')
+                        .getQuery()}`,
+                  ),
+              ),
+            ),
+        ),
+        { resolved: CaseStatus.RESOLVED, deleted: ModerationDecision.DELETE },
+      );
+    if (query.caseId) {
+      qb.andWhere('c.id = :caseId', { caseId: query.caseId });
+    } else {
+      qb.andWhere('c.status = :status', { status: query.status })
+        // Hồ sơ chỉ do AI mở cho phiên bản cũ không còn ý nghĩa với kiểm duyệt viên.
+        .andWhere(
+          '(c.reportCount > 0 OR c.status = :resolved OR c.contentVersion = p.contentVersion)',
+        );
+      if (query.discussionRoomId)
+        qb.andWhere('p.discussionRoomId = :roomId', {
+          roomId: query.discussionRoomId,
+        });
+      if (query.reason)
+        qb.andWhere(
+          (sub: SelectQueryBuilder<ObjectLiteral>) =>
+            `EXISTS ${sub
+              .subQuery()
+              .select('1')
+              .from(ContentReport, 'cr')
+              .where('cr.moderationCaseId = c.id')
+              .andWhere('cr.details LIKE :reason')
+              .getQuery()}`,
+          { reason: reportReasonPrefix(query.reason) },
+        );
+    }
+    const cases = await qb
+      .orderBy('c.createdAt', 'ASC')
+      .addOrderBy('c.id', 'ASC')
+      .skip(query.caseId ? 0 : (query.page - 1) * size)
+      .take(size)
+      .getMany();
+    return this.present(this.db.manager, cases);
+  }
+
+  private async present(m: EntityManager, cases: ModerationCase[]) {
+    const ids = cases.map((c) => c.id);
+    if (!ids.length) return [];
+    const [jobs, reports, reviews] = await Promise.all([
+      m.find(AIModerationJob, {
+        where: { moderationCaseId: In(ids) },
+        order: { createdAt: 'DESC' },
+      }),
+      m.find(ContentReport, {
+        where: { moderationCaseId: In(ids) },
+        order: { createdAt: 'DESC', id: 'DESC' },
+      }),
+      m.find(ModerationReview, {
+        where: { moderationCaseId: In(ids) },
+        order: { createdAt: 'DESC' },
+      }),
+    ]);
+    const raw = await inferenceResults(
+      m,
+      jobs.map((j) => j.id),
+    );
+    const drafts = new Map(
+      await Promise.all(
+        cases
+          .filter((c) => c.discussion!.pendingRevision)
+          .map(
+            async (c) =>
+              [
+                c.discussionId,
+                await latestPendingRevision(m, c.discussionId),
+              ] as const,
+          ),
+      ),
+    );
+    return cases.map(({ discussion: post, ...item }) => {
+      const job = jobs.find((j) => j.moderationCaseId === item.id);
+      const review = reviews.find((r) => r.moderationCaseId === item.id);
+      return {
+        ...item,
+        post: {
+          title: post!.title,
+          content: post!.content,
+          moderationStatus: post!.moderationStatus,
+          pendingRevision: post!.pendingRevision,
+          currentVersion: post!.contentVersion,
+          deleted: post!.deletedAt !== null,
+          /** Bản sửa chờ duyệt (kiểm duyệt viên đối chiếu nội dung này khi ra quyết định). */
+          draft: drafts.get(item.discussionId)
+            ? {
+                title: drafts.get(item.discussionId)!.title,
+                content: drafts.get(item.discussionId)!.content,
+              }
+            : null,
+        },
+        ai: job
+          ? {
+              state: job.state,
+              result: job.result,
+              errorCode: job.errorCode,
+              analyzedTitle: job.title,
+              analyzedContent: job.content,
+              step7: raw.get(job.id)?.step7 ?? null,
+              categories: raw.get(job.id)?.categories ?? [],
+            }
+          : null,
+        reports: reports
+          .filter((r) => r.moderationCaseId === item.id)
+          .map((r) => ({
+            ...parseReportDetails(r.details),
+            createdAt: r.createdAt,
+          })),
+        resolution: review
+          ? { decision: review.decision, note: review.note }
+          : null,
+      };
     });
-    if (!response.ok) throw new Error('AI_UNAVAILABLE');
-    return response.json();
+  }
+
+  async claim(user: GatewayUser, id: string) {
+    requireStaff(user);
+    return this.db.transaction(async (m) => {
+      const item = await m
+        .createQueryBuilder(ModerationCase, 'c')
+        .innerJoin('c.discussion', 'p')
+        .where('c.id = :id', { id })
+        .andWhere('c.status = :open', { open: CaseStatus.OPEN })
+        .setLock('pessimistic_write', undefined, ['c'])
+        .getOne();
+      if (!item) throw new ConflictException('Case unavailable');
+      await m.update(
+        ModerationCase,
+        { id },
+        {
+          status: CaseStatus.CLAIMED,
+          assignedTo: user.id!,
+          claimedAt: new Date(),
+        },
+      );
+      await audit(m, {
+        moderationCaseId: id,
+        entityId: item.entityId,
+        actorId: user.id!,
+        action: AuditAction.CASE_CLAIMED,
+      });
+      return { claimed: true };
+    });
+  }
+
+  private async analyze(job: AIModerationJob): Promise<AiAnalysisResult> {
+    const { step7Url, step7MaxChars, aiServiceUrl, aiTimeoutMs } = this.config;
+    if (step7Url) {
+      const chars = Array.from(job.content);
+      const content =
+        chars.length > step7MaxChars
+          ? chars.slice(0, step7MaxChars).join('')
+          : job.content;
+      return analyzeWithStep7(step7Url, job.title, content, job.policyVersion);
+    }
+    const response = await fetch(`${aiServiceUrl}/internal/ai/moderate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Token': this.env.get('INTERNAL_SERVICE_TOKEN', ''),
+      },
+      body: JSON.stringify({
+        title: job.title,
+        content: job.content,
+        policyVersion: job.policyVersion,
+      }),
+      signal: AbortSignal.timeout(aiTimeoutMs),
+    });
+    if (!response.ok) throw new Error(AiJobError.AI_UNAVAILABLE);
+    return (await response.json()) as AiAnalysisResult;
+  }
+
+  /** Tác vụ vẫn còn ý nghĩa: hồ sơ còn mở và bài viết chưa đổi phiên bản hay bị xóa. */
+  private async isCurrent(m: EntityManager, job: AIModerationJob) {
+    return m
+      .createQueryBuilder(ModerationCase, 'c')
+      .innerJoin(
+        Discussion,
+        'p',
+        'p.id = c.discussionId AND p.deletedAt IS NULL',
+      )
+      .where('c.id = :id', { id: job.moderationCaseId })
+      .andWhere('c.status IN (:...active)', { active: ACTIVE_CASE_STATUSES })
+      .andWhere('p.contentVersion = :version', { version: job.contentVersion })
+      .getExists();
+  }
+
+  /** Nhận một tác vụ đến hạn (hoặc hết hạn thuê) với SKIP LOCKED để nhiều worker chạy song song. */
+  private claimJob() {
+    const { leaseSeconds } = this.config;
+    return this.db.transaction(async (m) => {
+      const job = await m
+        .createQueryBuilder(AIModerationJob, 'j')
+        .where(
+          new Brackets((w) =>
+            w
+              .where('j.state = :pending AND j.availableAt <= now()', {
+                pending: AiJobState.PENDING,
+              })
+              .orWhere('j.state = :processing AND j.leaseUntil < now()', {
+                processing: AiJobState.PROCESSING,
+              }),
+          ),
+        )
+        .orderBy('j.createdAt', 'ASC')
+        .setLock('pessimistic_write')
+        .setOnLocked('skip_locked')
+        .getOne();
+      if (!job) return null;
+      job.state = AiJobState.PROCESSING;
+      job.attemps += 1;
+      job.leaseUntil = new Date(Date.now() + leaseSeconds * 1000);
+      await m.save(job);
+      return job;
+    });
+  }
+
+  /** Cập nhật có điều kiện theo số lần thử, để kết quả của lần thuê cũ không ghi đè lần thuê mới. */
+  private finish(
+    m: EntityManager,
+    job: AIModerationJob,
+    changes: Partial<AIModerationJob>,
+  ) {
+    return m.update(
+      AIModerationJob,
+      { id: job.id, attemps: job.attemps },
+      { leaseUntil: null, ...changes },
+    );
   }
 
   private async tick() {
     if (this.busy) return;
     this.busy = true;
     try {
-      await this.db.query("UPDATE ai_moderation_jobs SET state='failed',error_code='LEASE_EXHAUSTED' WHERE state='processing' AND lease_until<now() AND attempts>=3");
-      const [jobs] = await this.db.transaction(m => m.query(`WITH picked AS (
-        SELECT id FROM ai_moderation_jobs WHERE (state='pending' AND available_at<=now())
-        OR (state='processing' AND lease_until<now()) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
-        UPDATE ai_moderation_jobs j SET state='processing',attempts=attempts+1,lease_until=now()+interval '90 seconds'
-        FROM picked WHERE j.id=picked.id RETURNING j.*`));
-      const job = jobs[0];
+      const { maxAttempts, retryDelaySeconds } = this.config;
+      await this.db.getRepository(AIModerationJob).update(
+        {
+          state: AiJobState.PROCESSING,
+          leaseUntil: LessThan(new Date()),
+          attemps: MoreThan(maxAttempts - 1),
+        },
+        { state: AiJobState.FAILED, errorCode: AiJobError.LEASE_EXHAUSTED },
+      );
+      const job = await this.claimJob();
       if (!job) return;
       const startedAt = Date.now();
+      const stale = {
+        state: AiJobState.FAILED,
+        errorCode: AiJobError.STALE,
+      } as const;
+      let code: AiJobError = AiJobError.AI_UNAVAILABLE;
       try {
-        const [current] = await this.db.query(`SELECT p.id FROM moderation_cases c JOIN discussions p ON p.id=c.entity_id
-          WHERE c.id=$1 AND c.status IN ('open','claimed') AND p.content_version=$2 AND p.deleted_at IS NULL`, [job.case_id, job.content_version]);
-        if (!current) {
-          await this.db.query("UPDATE ai_moderation_jobs SET state='stale',lease_until=NULL WHERE id=$1 AND attempts=$2", [job.id, job.attempts]);
+        if (!(await this.isCurrent(this.db.manager, job))) {
+          await this.finish(this.db.manager, job, stale);
           return;
         }
         const result = await this.analyze(job);
-        if (!['completed','uncertain'].includes(result.status) || !['allow','review','hide'].includes(result.recommendedAction) || !Array.isArray(result.categories)) throw new Error('INVALID_RESULT');
-        await this.db.transaction(async m => {
-        const updated = await m.query(`UPDATE ai_moderation_jobs j SET state=CASE WHEN EXISTS (
-          SELECT 1 FROM moderation_cases c JOIN discussions p ON p.id=c.entity_id
-          WHERE c.id=j.case_id AND c.status IN ('open','claimed') AND p.content_version=j.content_version AND p.deleted_at IS NULL)
-          THEN 'succeeded' ELSE 'stale' END, result=$3,lease_until=NULL,error_code=NULL WHERE id=$1 AND attempts=$2 RETURNING state`, [job.id, job.attempts, JSON.stringify(result)]);
-        if (updated[0]?.[0]?.state === 'succeeded') await m.query(`INSERT INTO ai_inference_runs
-          (id,inference_id,entity_type,entity_id,content_version,model_version,policy_version,recommended_action,raw_result)
-          SELECT $1,$1,'discussion',c.entity_id,$2,$3,$4,$5,$6 FROM moderation_cases c WHERE c.id=$7
-          ON CONFLICT (inference_id) DO NOTHING`, [job.id, job.content_version, result.modelVersion, job.policy_version, result.recommendedAction, JSON.stringify(result), job.case_id]);
+        if (
+          !AI_RESULT_STATUSES.includes(result?.status) ||
+          !isOneOf(valuesOf(AiRecommendation), result.recommendedAction) ||
+          !Array.isArray(result.categories)
+        ) {
+          code = AiJobError.INVALID_RESULT;
+          throw new Error(code);
+        }
+        await this.db.transaction(async (m) => {
+          if (!(await this.isCurrent(m, job)))
+            return this.finish(m, job, stale);
+          const updated = await this.finish(m, job, {
+            state: AiJobState.SUCCEEDED,
+            result: result.recommendedAction,
+            errorCode: null,
+          });
+          if (!updated.affected) return;
+          const { discussionId } = await m.findOneByOrFail(ModerationCase, {
+            id: job.moderationCaseId,
+          });
+          await recordInferenceRun(m, job, discussionId, result);
         });
-        this.logger.log(JSON.stringify({ event: 'ai.job.finished', jobId: job.id, attempt: job.attempts, durationMs: Date.now() - startedAt }));
+        this.logger.log(
+          JSON.stringify({
+            event: 'ai.job.finished',
+            jobId: job.id,
+            attempt: job.attemps,
+            durationMs: Date.now() - startedAt,
+          }),
+        );
       } catch {
-        this.logger.warn(JSON.stringify({ event: 'ai.job.failed', jobId: job.id, attempt: job.attempts, durationMs: Date.now() - startedAt, code: 'AI_UNAVAILABLE' }));
-        await this.db.query("UPDATE ai_moderation_jobs SET state=CASE WHEN attempts>=3 THEN 'failed' ELSE 'pending' END,available_at=now()+interval '30 seconds',lease_until=NULL,error_code='AI_UNAVAILABLE' WHERE id=$1 AND attempts=$2", [job.id, job.attempts]);
+        this.logger.warn(
+          JSON.stringify({
+            event: 'ai.job.failed',
+            jobId: job.id,
+            attempt: job.attemps,
+            durationMs: Date.now() - startedAt,
+            code,
+          }),
+        );
+        await this.finish(this.db.manager, job, {
+          state:
+            job.attemps >= maxAttempts ? AiJobState.FAILED : AiJobState.PENDING,
+          availableAt: new Date(Date.now() + retryDelaySeconds * 1000),
+          errorCode: code,
+        });
       }
-    } finally { this.busy = false; }
+    } finally {
+      this.busy = false;
+    }
   }
 }

@@ -28,7 +28,7 @@ function RoomReaderSession({ id }: { id: string }) {
       try {
         const r = await roomsApi.get(id);
         const result = await discussionsApi.list({
-          roomId: r.id,
+          discussionRoomId: r.id,
           page,
           limit: 20,
         });

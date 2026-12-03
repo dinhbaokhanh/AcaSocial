@@ -1,15 +1,36 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { RevisionType } from '../../domain/discussion.constants';
+import { Discussion } from './discussion.entity';
 
-@Entity('discussion_revisions')
-@Unique(['discussionId', 'contentVersion'])
+/** ERD 1.5 — DiscussionRevision: lịch sử phiên bản nội dung bài viết. */
+@Entity('DiscussionRevision')
+@Unique('UQ_DiscussionRevision_discussion_id_content_version', ['discussionId', 'contentVersion'])
 export class DiscussionRevision {
-  @PrimaryGeneratedColumn('uuid') id: string;
-  @Column({ name: 'discussion_id', type: 'uuid' }) discussionId: string;
-  @Column({ name: 'content_version', type: 'int' }) contentVersion: number;
-  @Column({ length: 300 }) title: string;
-  @Column({ type: 'text' }) content: string;
-  @Column({ name: 'revision_type', type: 'varchar', length: 20, default: 'semantic' })
-  revisionType: 'editorial' | 'semantic';
-  @Column({ name: 'edited_by', type: 'uuid' }) editedBy: string;
-  @CreateDateColumn({ name: 'created_at' }) createdAt: Date;
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_DiscussionRevision' })
+  id: string;
+
+  @Column({ name: 'content_version', type: 'int' })
+  contentVersion: number;
+
+  @Column({ type: 'varchar', length: 300 })
+  title: string;
+
+  @Column({ type: 'text' })
+  content: string;
+
+  @Column({ name: 'revision_type', type: 'varchar', length: 20 })
+  revisionType: RevisionType;
+
+  @Column({ name: 'edited_by', type: 'uuid' })
+  editedBy: string;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
+
+  @Column({ name: 'discussion_id', type: 'uuid' })
+  discussionId: string;
+
+  @ManyToOne(() => Discussion, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'discussion_id', foreignKeyConstraintName: 'FK_DiscussionRevision_discussion_id' })
+  discussion?: Discussion;
 }

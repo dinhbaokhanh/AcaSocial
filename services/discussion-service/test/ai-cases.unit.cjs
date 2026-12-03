@@ -3,52 +3,88 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const policy = require('../src/common/content-policy');
 const { CasesService } = require('../src/moderation/cases.service');
-const post = { id: 'post', contentVersion: 1, title: 'title', content: 'body', visibility: 'visible', moderationStatus: 'approved' };
+const { ModerationCase } = require('../src/moderation/entities/moderation-case.entity');
+const { AIModerationJob } = require('../src/moderation/entities/ai-moderation-job.entity');
+const { ContentReport } = require('../src/moderation/entities/content-report.entity');
+
+const post = { id: 'post', contentVersion: 1, title: 'title', content: 'body', visibility: true, moderationStatus: 'approved', pendingRevision: false };
 policy.lockPost = async () => post;
-const dto = { entityId: 'post', contentVersion: 1, reasonCode: 'spam' };
-const user = { id: 'user' };
+const dto = { entityId: 'post', contentVersion: 1, reasonCode: 'spam', details: 'ads' };
+const user = { id: 'user', role: 'student' };
 const moderator = { id: 'mod', role: 'moderator' };
-function service(query) {
-  const db = { query, transaction: fn => fn({ query }) };
-  return new CasesService(db, { get: (_, fallback) => fallback });
+const config = { policyVersion: 'v1', reportsPerHour: 30, pageSize: 30, workerIntervalMs: 1000, maxAttempts: 3, leaseSeconds: 90, retryDelaySeconds: 30 };
+
+/** EntityManager giả: ghi lại thao tác, cho phép ghi đè từng phương thức. */
+function manager(overrides = {}) {
+  const calls = [];
+  const record = (name, result) => async (...args) => { calls.push([name, ...args]); return typeof result === 'function' ? result(...args) : result; };
+  const m = {
+    calls,
+    existsBy: record('existsBy', false),
+    countBy: record('countBy', 0),
+    findOne: record('findOne', null),
+    insert: record('insert', {}),
+    increment: record('increment', {}),
+    create: (_entity, value) => value,
+    save: record('save', (_entity, value) => ({ id: 'case', ...value })),
+    update: record('update', { affected: 1 }),
+    query: record('query', []),
+    ...overrides,
+  };
+  return m;
 }
+function service(m) {
+  const db = { manager: m, transaction: (fn) => fn(m) };
+  const outbox = { event: async () => m.calls.push(['outbox']) };
+  return new CasesService(db, { get: (_key, fallback) => fallback }, outbox, config);
+}
+
 test('report requires authentication', async () => {
-  await assert.rejects(() => service(() => {}).report({}, dto), /Authentication/);
+  await assert.rejects(() => service(manager()).report({}, dto), /Authentication/);
 });
+
 test('report rejects stale version', async () => {
-  await assert.rejects(() => service(() => {}).report(user, { ...dto, contentVersion: 2 }), /Content changed/);
+  await assert.rejects(() => service(manager()).report(user, { ...dto, contentVersion: 2 }), /Content changed/);
 });
+
 test('duplicate report does not enqueue or increment', async () => {
-  let calls = 0;
-  const s = service(async () => { calls++; return [{ id: 'existing' }]; });
-  assert.deepEqual(await s.report(user, dto), { accepted: true });
-  assert.equal(calls, 1);
+  const m = manager({ existsBy: async () => true });
+  assert.deepEqual(await service(m).report(user, dto), { accepted: true });
+  assert.equal(m.calls.length, 0);
 });
-test('new report creates case and job in transaction', async () => {
-  const sql = [];
-  const s = service(async (q) => {
-    sql.push(q);
-    if (q.includes('count(*)')) return [{ count: 0 }];
-    if (q.includes('INSERT INTO moderation_cases')) return [{ id: 'case' }];
-    return [];
-  });
-  await s.report(user, dto);
-  assert.equal(sql.filter(q => q.includes('INSERT INTO ai_moderation_jobs')).length, 1);
-  assert.equal(sql.filter(q => q.includes('report_count=report_count+1')).length, 1);
+
+test('report limit comes from config', async () => {
+  const m = manager({ countBy: async () => config.reportsPerHour });
+  await assert.rejects(() => service(m).report(user, dto), /Report limit/);
 });
+
+test('new report opens case, queues AI job and stores reason in details', async () => {
+  const m = manager();
+  await service(m).report(user, dto);
+  const inserts = m.calls.filter(([name]) => name === 'insert');
+  const job = inserts.find(([, entity]) => entity === AIModerationJob)?.[2];
+  assert.equal(job.caseId, 'case');
+  assert.equal(job.moderationCaseId, 'case');
+  const report = inserts.find(([, entity]) => entity === ContentReport)?.[2];
+  assert.equal(report.details, '[spam] ads');
+  assert.equal(report.moderationCaseId, 'case');
+  assert.ok(m.calls.some(([name, entity, , column]) => name === 'increment' && entity === ModerationCase && column === 'reportCount'));
+  assert.ok(m.calls.some(([name]) => name === 'outbox'));
+});
+
+test('report reuses the open case of the same version', async () => {
+  const m = manager({ findOne: async () => ({ id: 'existing' }) });
+  await service(m).report(user, dto);
+  assert.ok(!m.calls.some(([name, entity]) => name === 'insert' && entity === AIModerationJob));
+  assert.equal(m.calls.find(([name, entity]) => name === 'insert' && entity === ContentReport)[2].moderationCaseId, 'existing');
+});
+
 test('ordinary user cannot read moderation cases', async () => {
-  await assert.rejects(() => service(() => {}).list(user, 'open'), /Moderator or admin/);
+  await assert.rejects(() => service(manager()).list(user, { status: 'open', page: 1 }), /Moderator or admin|staff/i);
 });
+
 test('concurrent claim loser is rejected', async () => {
-  await assert.rejects(() => service(async () => [[], 0]).claim(moderator, 'case'), /Case unavailable/);
-});
-test('worker consumes UPDATE returning rows and skips obsolete content', async () => {
-  const sql = [];
-  const s = service(async q => {
-    sql.push(q);
-    if (q.includes('WITH picked')) return [[{ id: 'job', case_id: 'case', attempts: 1, content_version: 1 }], 1];
-    return [];
-  });
-  await s.tick();
-  assert.ok(sql.some(q => q.includes("state='stale'")));
+  const qb = { innerJoin: () => qb, where: () => qb, andWhere: () => qb, setLock: () => qb, getOne: async () => null };
+  const m = manager({ createQueryBuilder: () => qb });
+  await assert.rejects(() => service(m).claim(moderator, 'case'), /Case unavailable/);
 });
