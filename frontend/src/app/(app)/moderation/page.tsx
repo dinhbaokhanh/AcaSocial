@@ -414,6 +414,11 @@ function ModerationWorkspace() {
           </p>
         </div>
         <div className={styles.actions}>
+          {canDelete && (
+            <Link href="/moderation/cases" className={styles.headerLink}>
+              Hồ sơ báo cáo
+            </Link>
+          )}
           <Link href="/moderation/rooms" className={styles.headerLink}>
             Cấu hình phòng thảo luận
           </Link>

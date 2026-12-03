@@ -50,7 +50,9 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { rooms, selectedRoom, selectRoom } = useRoom();
   const { user } = useAuth();
   const onFeed = pathname === '/';
-  const showAdminSection = !!user && (['admin', 'moderator'].includes(user.role) || rooms.some(room => room.canManage));
+  const canReviewCases = !!user && ['admin', 'moderator'].includes(user.role);
+  const showAdminSection = canReviewCases || rooms.some(room => room.canManage);
+  const onCases = pathname === '/moderation/cases' || pathname.startsWith('/moderation/cases/');
 
   function isActive(item: NavItem): boolean {
     if (item.exact) return pathname === item.href;
@@ -94,10 +96,17 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             <p className={styles.sectionLabel}>Quản trị</p>
             <ul role="list" className={styles.list}>
               <li>
-                <Link href="/moderation" onNavigate={onNavigate} {...sectionLink('/moderation')}>
+                <Link href="/moderation" onNavigate={onNavigate} {...(onCases ? { className: styles.link } : sectionLink('/moderation'))}>
                   <span className={styles.label}>Duyệt bài viết</span>
                 </Link>
               </li>
+              {canReviewCases && (
+                <li>
+                  <Link href="/moderation/cases" onNavigate={onNavigate} {...sectionLink('/moderation/cases')}>
+                    <span className={styles.label}>Hồ sơ báo cáo</span>
+                  </Link>
+                </li>
+              )}
               {user?.role === 'admin' && ADMIN_LINKS.map(({ href, label }) => (
                 <li key={href}>
                   <Link href={href} onNavigate={onNavigate} {...sectionLink(href)}>
