@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth/context';
 import { Input } from '@/components/ui/Input';
@@ -11,7 +10,6 @@ import { ROUTES } from '@/lib/constants';
 import styles from './login.module.css';
 
 export default function LoginPage() {
-  const router = useRouter();
   const { login } = useAuth();
 
   const [identifier, setIdentifier] = useState('');
@@ -24,12 +22,8 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
+      // GuestOnly ở layout chuyển hướng ngay khi phiên đăng nhập được thiết lập.
       await login({ identifier, password });
-      const requested = new URLSearchParams(window.location.search).get('next');
-      const destination = requested?.startsWith('/') ? URL.parse(requested, window.location.origin) : null;
-      router.replace(destination?.origin === window.location.origin && !destination.pathname.startsWith('//')
-        ? destination.pathname + destination.search + destination.hash
-        : ROUTES.HOME);
     } catch (err) {
       if (err instanceof ApiRequestError) {
         setError(err.message);
