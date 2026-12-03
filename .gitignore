@@ -18,6 +18,7 @@ docker-compose.override.yml
 dist/
 build/
 out/
+.next/
 
 *.tsbuildinfo
 .nest/
