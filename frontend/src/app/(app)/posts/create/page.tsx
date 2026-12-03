@@ -474,7 +474,7 @@ function PostComposer({
               loading={loading}
               onClick={handleSubmit}
             >
-              {loading ? 'Đang gửi…' : 'Gửi bài'}
+              {loading ? 'Đang gửi…' : 'Đăng bài'}
             </Button>
           </div>
         </div>
