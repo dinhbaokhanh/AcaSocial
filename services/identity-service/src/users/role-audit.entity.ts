@@ -1,13 +1,48 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
-import { Role } from './user.entity';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+import { Role, USER_LIMITS } from '../domain/user.constants';
 
-@Entity('user_role_audits')
+/**
+ * ERD Identity 3 — UserRoleAudit: nhật ký đổi vai trò.
+ * user_id và changed_by là tham chiếu logic, không đặt khóa ngoại, để nhật ký còn nguyên
+ * khi tài khoản liên quan bị xóa.
+ */
+@Entity('UserRoleAudit')
+@Index('IDX_UserRoleAudit_user_id_created_at', ['userId', 'createdAt'])
 export class UserRoleAudit {
-  @PrimaryGeneratedColumn('uuid') id: string;
-  @Column({ name: 'user_id', type: 'uuid' }) userId: string;
-  @Column({ name: 'old_role', type: 'varchar', length: 20 }) oldRole: Role;
-  @Column({ name: 'new_role', type: 'varchar', length: 20 }) newRole: Role;
-  @Column({ name: 'changed_by', type: 'uuid' }) changedBy: string;
-  @Column({ type: 'text' }) reason: string;
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
+  @PrimaryGeneratedColumn('uuid', {
+    primaryKeyConstraintName: 'PK_UserRoleAudit',
+  })
+  id: string;
+
+  @Column({ name: 'user_id', type: 'uuid' })
+  userId: string;
+
+  @Column({
+    name: 'old_role',
+    type: 'varchar',
+    length: USER_LIMITS.AUDIT_ROLE_MAX,
+  })
+  oldRole: Role;
+
+  @Column({
+    name: 'new_role',
+    type: 'varchar',
+    length: USER_LIMITS.AUDIT_ROLE_MAX,
+  })
+  newRole: Role;
+
+  @Column({ name: 'changed_by', type: 'uuid' })
+  changedBy: string;
+
+  @Column({ type: 'text' })
+  reason: string;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
 }
