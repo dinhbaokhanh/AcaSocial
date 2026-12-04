@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth/context";
 import { academicApi, type CatalogItem, type Topic } from "@/lib/api/academic";
 import { Button } from "@/components/ui/Button";
-import styles from "./CatalogAdmin.module.css";
+import { Modal } from "@/components/ui/Modal";
+import { AdminTable, CatalogStatusBadge, formatDate, useCatalogList } from "./AdminList";
+import styles from "./AdminList.module.css";
 
 export function CourseAdmin() {
   const { user, isLoading } = useAuth();
   const [items, setItems] = useState<CatalogItem[]>([]),
-    [majors, setMajors] = useState<CatalogItem[]>([]);
-  const [page, setPage] = useState(1),
-    [pages, setPages] = useState(1),
+    [majors, setMajors] = useState<CatalogItem[]>([]),
     [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<CatalogItem | null>(null),
     [showForm, setShowForm] = useState(false);
@@ -20,26 +20,26 @@ export function CourseAdmin() {
     [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [modalError, setModalError] = useState(""),
     [notice, setNotice] = useState("");
   const [linking, setLinking] = useState<CatalogItem | null>(null),
-    [majorId, setMajorId] = useState("");
-  const [courseType, setCourseType] = useState<"required" | "elective">(
-    "required",
-  );
+    [majorId, setMajorId] = useState(""),
+    [courseType, setCourseType] = useState<"required" | "elective">("required");
   // Gán chủ đề cho môn: topicId -> relevanceWeight hiện tại.
   const [topicCourse, setTopicCourse] = useState<CatalogItem | null>(null),
     [allTopics, setAllTopics] = useState<Topic[]>([]),
     [chosen, setChosen] = useState<Map<string, number>>(new Map()),
-    [topicsLoading, setTopicsLoading] = useState(false);
+    [topicsLoading, setTopicsLoading] = useState(false),
+    [topicQuery, setTopicQuery] = useState("");
+  const list = useCatalogList(items);
+
   const load = useCallback(async () => {
     try {
-      const data = await academicApi.courses(page);
-      setItems(data.data);
-      setPages(Math.max(1, data.meta.totalPages));
+      setItems(await academicApi.courses());
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, []);
   useEffect(() => {
     if (user?.role !== "admin") return;
     let active = true;
@@ -49,27 +49,26 @@ export function CourseAdmin() {
         if (active) setMajors(data.filter((m) => m.status === "active"));
       }),
     ]).catch((e) => {
-      if (active)
-        setError(e instanceof Error ? e.message : "Không tải được dữ liệu");
+      if (active) setError(e instanceof Error ? e.message : "Không tải được dữ liệu");
     });
     return () => {
       active = false;
     };
   }, [user?.role, load]);
-  function form(item: CatalogItem | null) {
+
+  function openForm(item: CatalogItem | null) {
     setEditing(item);
     setCode(item?.code ?? "");
     setName(item?.name ?? "");
     setDescription(item?.description ?? "");
-    setShowForm(true);
-    setError("");
+    setModalError("");
     setNotice("");
+    setShowForm(true);
   }
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError("");
-    setNotice("");
+    setModalError("");
     try {
       if (editing)
         await academicApi.updateCourse(editing.id, {
@@ -77,64 +76,74 @@ export function CourseAdmin() {
           description: description.trim(),
           expectedVersion: editing.metadataVersion,
         });
-      else
+      else {
         await academicApi.createCourse({
           code: code.trim().toUpperCase(),
           name: name.trim(),
           description: description.trim(),
         });
+        list.showNewest();
+      }
       setShowForm(false);
-      setNotice("Đã lưu môn học. Tên phòng thảo luận liên quan được giữ nguyên.");
+      setNotice(
+        editing
+          ? "Đã cập nhật môn học. Tên phòng thảo luận liên quan được giữ nguyên."
+          : "Đã thêm môn học mới.",
+      );
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không lưu được môn học");
+      setModalError(e instanceof Error ? e.message : "Không lưu được môn học");
     } finally {
       setBusy(false);
     }
+  }
+
+  function openLink(item: CatalogItem) {
+    setLinking(item);
+    setMajorId("");
+    setCourseType("required");
+    setModalError("");
+    setNotice("");
   }
   async function link(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!linking) return;
     const data = new FormData(e.currentTarget);
     setBusy(true);
-    setError("");
+    setModalError("");
     try {
       await academicApi.addMajorCourse({
         courseId: linking.id,
         majorId,
         courseType,
-        ...(data.get("credits")
-          ? { credits: Number(data.get("credits")) }
-          : {}),
-        ...(data.get("semester")
-          ? { recommendedSemester: Number(data.get("semester")) }
-          : {}),
+        ...(data.get("credits") ? { credits: Number(data.get("credits")) } : {}),
+        ...(data.get("semester") ? { recommendedSemester: Number(data.get("semester")) } : {}),
       });
+      const major = majors.find((m) => m.id === majorId);
       setLinking(null);
       setNotice(
-        "Đã gắn môn vào ngành. Có thể tạo phòng môn học ở trang Quản lý phòng thảo luận.",
+        `Đã gắn “${linking.name}” vào ngành ${major?.name ?? ""}. Có thể tạo phòng môn học ở trang Quản lý phòng thảo luận.`,
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không gắn được môn vào ngành");
+      setModalError(e instanceof Error ? e.message : "Không gắn được môn vào ngành");
     } finally {
       setBusy(false);
     }
   }
+
   async function openTopics(item: CatalogItem) {
     setTopicCourse(item);
     setChosen(new Map());
+    setTopicQuery("");
     setTopicsLoading(true);
-    setError("");
+    setModalError("");
     setNotice("");
     try {
-      const [topics, current] = await Promise.all([
-        academicApi.topics(),
-        academicApi.courseTopics(item.id),
-      ]);
+      const [topics, current] = await Promise.all([academicApi.topics(), academicApi.courseTopics(item.id)]);
       setAllTopics(topics.filter((t) => t.status === "active"));
       setChosen(new Map(current.map((row) => [row.topicId, row.relevanceWeight])));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không tải được chủ đề");
+      setModalError(e instanceof Error ? e.message : "Không tải được chủ đề");
     } finally {
       setTopicsLoading(false);
     }
@@ -150,45 +159,47 @@ export function CourseAdmin() {
   async function saveTopics() {
     if (!topicCourse) return;
     setBusy(true);
-    setError("");
+    setModalError("");
     try {
       await academicApi.setCourseTopics(
         topicCourse.id,
         [...chosen].map(([topicId, relevanceWeight]) => ({ topicId, relevanceWeight })),
       );
-      setNotice(`Đã lưu chủ đề cho ${topicCourse.name}.`);
+      setNotice(`Đã lưu ${chosen.size} chủ đề cho ${topicCourse.name}.`);
       setTopicCourse(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không lưu được chủ đề");
+      setModalError(e instanceof Error ? e.message : "Không lưu được chủ đề");
     } finally {
       setBusy(false);
     }
   }
+
   if (isLoading) return <p>Đang kiểm tra quyền…</p>;
   if (user?.role !== "admin") return <p>Bạn không có quyền truy cập.</p>;
+
+  const q = topicQuery.trim().toLowerCase();
+  const shownTopics = allTopics.filter(
+    (t) => !q || t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q),
+  );
+
   return (
     <section className={styles.page}>
       <header className={styles.header}>
         <div>
           <h2>Môn học</h2>
-          <p>Thêm, sửa môn học, gắn môn vào ngành và gán chủ đề.</p>
+          <p className={styles.muted}>Thêm, sửa môn học, gắn môn vào ngành và gán chủ đề.</p>
+          <Link href="/admin/rooms" className={styles.link}>
+            Quản lý phòng thảo luận →
+          </Link>
         </div>
-        <Button onClick={() => form(null)} disabled={busy}>
-          Thêm môn học
+        <Button onClick={() => openForm(null)} disabled={busy}>
+          + Thêm môn học
         </Button>
       </header>
-      <Link href="/admin/rooms">Quản lý phòng thảo luận →</Link>
       {error && (
         <p role="alert" className={styles.error}>
           {error}{" "}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setShowForm(false);
-              void load().catch((e) => setError(String(e)));
-            }}
-          >
+          <button type="button" onClick={() => void load().then(() => setError("")).catch((e) => setError(String(e)))}>
             Tải lại dữ liệu
           </button>
         </p>
@@ -198,9 +209,75 @@ export function CourseAdmin() {
           {notice}
         </p>
       )}
-      {showForm && (
+
+      {list.toolbar()}
+
+      <AdminTable
+        columns={5}
+        loading={loading}
+        empty="Không có môn học phù hợp."
+        head={
+          <tr>
+            <th scope="col">Mã môn</th>
+            <th scope="col">Môn học</th>
+            <th scope="col">Trạng thái</th>
+            <th scope="col">Ngày tạo</th>
+            <th scope="col" className={styles.actionsCol}>
+              Thao tác
+            </th>
+          </tr>
+        }
+      >
+        {list.visible.map((item) => (
+          <tr key={item.id}>
+            <td data-label="Mã môn">
+              <code className={styles.code}>{item.code ?? "—"}</code>
+            </td>
+            <td data-label="Môn học">
+              <strong className={styles.roomName}>{item.name}</strong>
+              {item.description && <span className={styles.desc}>{item.description}</span>}
+            </td>
+            <td data-label="Trạng thái">
+              <CatalogStatusBadge status={item.status} />
+            </td>
+            <td data-label="Ngày tạo">{formatDate(item.createdAt)}</td>
+            <td data-label="Thao tác">
+              <div className={styles.rowActions}>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => openForm(item)}>
+                  Sửa
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy || item.status !== "active"}
+                  onClick={() => openLink(item)}
+                >
+                  Gắn ngành
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void openTopics(item)}>
+                  Chủ đề
+                </Button>
+              </div>
+            </td>
+          </tr>
+        ))}
+      </AdminTable>
+
+      {list.pagination("môn học")}
+
+      {/* Popup thêm / sửa môn */}
+      <Modal
+        open={showForm}
+        busy={busy}
+        title={editing ? `Sửa môn: ${editing.name}` : "Thêm môn học"}
+        onClose={() => setShowForm(false)}
+      >
         <form className={styles.form} onSubmit={save}>
-          <h2>{editing ? "Sửa môn học" : "Thêm môn học"}</h2>
+          {modalError && (
+            <p role="alert" className={styles.error}>
+              {modalError}
+            </p>
+          )}
           <label>
             Mã môn
             <input
@@ -210,6 +287,7 @@ export function CourseAdmin() {
               onChange={(e) => setCode(e.target.value)}
               maxLength={40}
               pattern="[A-Za-z0-9_-]+"
+              autoFocus={!editing}
             />
           </label>
           <label>
@@ -221,6 +299,7 @@ export function CourseAdmin() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={busy}
+              autoFocus={!!editing}
             />
           </label>
           <label>
@@ -232,38 +311,40 @@ export function CourseAdmin() {
               disabled={busy}
             />
           </label>
-          <p>
+          <p className={styles.hint}>
             Mã môn giữ nguyên sau khi tạo. Sửa tên môn không tự đổi tên phòng thảo luận.
           </p>
-          <div className={styles.actions}>
+          <div className={styles.modalActions}>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setShowForm(false)}>
+              Hủy
+            </Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Đang lưu…" : "Lưu môn học"}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setShowForm(false)}
-            >
-              Hủy
-            </Button>
           </div>
         </form>
-      )}
-      {linking && (
+      </Modal>
+
+      {/* Popup gắn môn vào ngành */}
+      <Modal
+        open={!!linking}
+        busy={busy}
+        title={linking ? `Gắn “${linking.name}” vào ngành` : ""}
+        onClose={() => setLinking(null)}
+      >
         <form className={styles.form} onSubmit={link}>
-          <h2>Gắn “{linking.name}” vào ngành</h2>
+          {modalError && (
+            <p role="alert" className={styles.error}>
+              {modalError}
+            </p>
+          )}
           <label>
             Ngành
-            <select
-              required
-              value={majorId}
-              onChange={(e) => setMajorId(e.target.value)}
-              disabled={busy}
-            >
+            <select required value={majorId} onChange={(e) => setMajorId(e.target.value)} disabled={busy}>
               <option value="">Chọn ngành</option>
               {majors.map((m) => (
                 <option key={m.id} value={m.id}>
+                  {m.code ? `${m.code} · ` : ""}
                   {m.name}
                 </option>
               ))}
@@ -273,160 +354,89 @@ export function CourseAdmin() {
             Loại môn
             <select
               value={courseType}
-              onChange={(e) =>
-                setCourseType(e.target.value as "required" | "elective")
-              }
+              onChange={(e) => setCourseType(e.target.value as "required" | "elective")}
               disabled={busy}
             >
               <option value="required">Bắt buộc</option>
               <option value="elective">Tự chọn</option>
             </select>
           </label>
-          <label>
-            Tín chỉ
-            <input
-              name="credits"
-              type="number"
-              min={0}
-              max={50}
-              disabled={busy}
-            />
-          </label>
-          <label>
-            Học kỳ đề xuất
-            <input
-              name="semester"
-              type="number"
-              min={1}
-              max={20}
-              disabled={busy}
-            />
-          </label>
-          <div className={styles.actions}>
-            <Button type="submit" disabled={busy}>
-              Gắn vào ngành
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setLinking(null)}
-            >
+          <div className={styles.twoCols}>
+            <label>
+              Tín chỉ
+              <input name="credits" type="number" min={0} max={50} disabled={busy} />
+            </label>
+            <label>
+              Học kỳ đề xuất
+              <input name="semester" type="number" min={1} max={20} disabled={busy} />
+            </label>
+          </div>
+          <div className={styles.modalActions}>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setLinking(null)}>
               Hủy
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Đang gắn…" : "Gắn vào ngành"}
             </Button>
           </div>
         </form>
-      )}
-      {topicCourse && (
-        <section className={styles.form}>
-          <h2>Chủ đề của “{topicCourse.name}”</h2>
-          {topicsLoading ? (
-            <p>Đang tải chủ đề…</p>
-          ) : !allTopics.length ? (
-            <p>Chưa có chủ đề đang hoạt động. Hãy thêm ở tab Chủ đề.</p>
-          ) : (
-            allTopics.map((t) => (
-              <label key={t.id} className={styles.toolbar}>
-                <input
-                  type="checkbox"
-                  style={{ width: "auto" }}
-                  checked={chosen.has(t.id)}
-                  onChange={() => toggleTopic(t.id)}
-                  disabled={busy}
-                />
-                {t.code} · {t.name}
-              </label>
-            ))
+      </Modal>
+
+      {/* Popup gán chủ đề */}
+      <Modal
+        open={!!topicCourse}
+        busy={busy}
+        title={topicCourse ? `Chủ đề của “${topicCourse.name}”` : ""}
+        onClose={() => setTopicCourse(null)}
+      >
+        <div className={styles.form}>
+          {modalError && (
+            <p role="alert" className={styles.error}>
+              {modalError}
+            </p>
           )}
-          <div className={styles.actions}>
-            <Button
-              disabled={busy || topicsLoading}
-              onClick={() => void saveTopics()}
-            >
-              {busy ? "Đang lưu…" : `Lưu chủ đề (${chosen.size})`}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => setTopicCourse(null)}
-            >
+          {topicsLoading ? (
+            <p className={styles.muted}>Đang tải chủ đề…</p>
+          ) : !allTopics.length ? (
+            <p className={styles.muted}>Chưa có chủ đề đang hoạt động. Hãy thêm ở tab Chủ đề.</p>
+          ) : (
+            <>
+              <label>
+                Tìm chủ đề
+                <input
+                  type="search"
+                  placeholder="Mã hoặc tên chủ đề…"
+                  value={topicQuery}
+                  onChange={(e) => setTopicQuery(e.target.value)}
+                />
+              </label>
+              <fieldset className={styles.checkList} disabled={busy}>
+                <legend className={styles.muted}>
+                  Đã chọn {chosen.size}/{allTopics.length}
+                </legend>
+                {shownTopics.map((t) => (
+                  <label key={t.id} className={`${styles.choice} ${chosen.has(t.id) ? styles.choiceActive : ""}`}>
+                    <input type="checkbox" checked={chosen.has(t.id)} onChange={() => toggleTopic(t.id)} />
+                    <span>
+                      <strong>{t.name}</strong>
+                      <code className={styles.code}>{t.code}</code>
+                    </span>
+                  </label>
+                ))}
+                {!shownTopics.length && <p className={styles.muted}>Không có chủ đề phù hợp.</p>}
+              </fieldset>
+            </>
+          )}
+          <div className={styles.modalActions}>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setTopicCourse(null)}>
               Hủy
             </Button>
+            <Button disabled={busy || topicsLoading} onClick={() => void saveTopics()}>
+              {busy ? "Đang lưu…" : `Lưu chủ đề (${chosen.size})`}
+            </Button>
           </div>
-        </section>
-      )}
-      {loading ? (
-        <p>Đang tải…</p>
-      ) : (
-        <div className={styles.list}>
-          {!items.length && <p>Chưa có môn học.</p>}
-          {items.map((item) => (
-            <article className={styles.item} key={item.id}>
-              <div>
-                <strong>
-                  {item.code ?? "Chưa có mã"} · {item.name}
-                </strong>
-                <p>{item.description}</p>
-                <small>
-                  {item.status === "active" ? "Hoạt động" : "Ngừng hoạt động"}
-                </small>
-              </div>
-              <div className={styles.actions}>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => form(item)}
-                >
-                  Sửa
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={busy || item.status !== "active"}
-                  onClick={() => {
-                    setLinking(item);
-                    setMajorId("");
-                  }}
-                >
-                  Gắn ngành
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => void openTopics(item)}
-                >
-                  Chủ đề
-                </Button>
-              </div>
-            </article>
-          ))}
         </div>
-      )}
-      <div className={styles.actions}>
-        <Button
-          variant="ghost"
-          disabled={loading || busy || page <= 1}
-          onClick={() => {
-            setLoading(true);
-            setPage((p) => p - 1);
-          }}
-        >
-          Trước
-        </Button>
-        <span>
-          Trang {page}/{pages}
-        </span>
-        <Button
-          variant="ghost"
-          disabled={loading || busy || page >= pages}
-          onClick={() => {
-            setLoading(true);
-            setPage((p) => p + 1);
-          }}
-        >
-          Sau
-        </Button>
-      </div>
+      </Modal>
     </section>
   );
 }

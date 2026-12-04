@@ -1,7 +1,7 @@
 import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from './client';
 import type { MajorCourse, PaginatedResponse } from '@/types';
-export interface CatalogItem { id: string; code: string | null; name: string; description: string; status: 'active' | 'inactive'; metadataVersion: number; }
-export interface Topic { id: string; code: string; name: string; description: string; parentTopicId: string | null; status: 'active' | 'inactive'; }
+export interface CatalogItem { id: string; code: string | null; name: string; description: string; status: 'active' | 'inactive'; metadataVersion: number; createdAt?: string; updatedAt?: string; }
+export interface Topic { id: string; code: string; name: string; description: string; parentTopicId: string | null; status: 'active' | 'inactive'; createdAt?: string; updatedAt?: string; }
 export interface CourseTopic { id: string; courseId: string; topicId: string; relevanceWeight: number; topic: Topic; }
 
 // Đọc hết các trang (limit tối đa của backend là 100).
@@ -15,7 +15,7 @@ async function allPages<T>(path: string) {
 }
 
 export const academicApi = {
-  courses: (page = 1) => apiGet<PaginatedResponse<CatalogItem>>(`/api/courses?page=${page}&limit=20`, true),
+  courses: () => allPages<CatalogItem>('/api/courses'),
   majors: () => allPages<CatalogItem>('/api/majors'),
   createMajor: (body: { code: string; name: string; description: string }) => apiPost<CatalogItem>('/api/majors', body, true),
   updateMajor: (id: string, body: { name?: string; description?: string; status?: 'active' | 'inactive' }) => apiPatch<CatalogItem>(`/api/majors/${id}`, body),
