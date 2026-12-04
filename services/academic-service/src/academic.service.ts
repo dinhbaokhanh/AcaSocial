@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityTarget, In, ObjectLiteral } from 'typeorm';
+import { DataSource, EntityManager, EntityTarget, In, ObjectLiteral } from 'typeorm';
 import {
   CatalogStatus,
   Course,
@@ -38,9 +38,52 @@ export class AcademicService {
     return { data, meta: { ...query, totalItems, totalPages: Math.ceil(totalItems / query.limit) } };
   }
 
-  majors(query: ListDto) { return this.paged(Major, query); }
-  courses(query: ListDto) { return this.paged(Course, query); }
-  topics(query: ListDto) { return this.paged(Topic, query); }
+  /** Số dòng của `entity` theo từng giá trị `column` trong `ids`. */
+  private async countBy<T extends ObjectLiteral>(entity: EntityTarget<T>, column: string, ids: string[]) {
+    if (!ids.length) return new Map<string, number>();
+    const rows = await this.db.getRepository(entity).createQueryBuilder('x')
+      .select(`x.${column}`, 'id')
+      .addSelect('COUNT(*)', 'count')
+      .where(`x.${column} IN (:...ids)`, { ids })
+      .groupBy(`x.${column}`)
+      .getRawMany<{ id: string; count: string }>();
+    return new Map(rows.map((r) => [r.id, Number(r.count)]));
+  }
+
+  async majors(query: ListDto) {
+    const page = await this.paged(Major, query);
+    const courses = await this.countBy(MajorCourse, 'majorId', page.data.map((m) => m.id));
+    return { ...page, data: page.data.map((m) => ({ ...m, courseCount: courses.get(m.id) ?? 0 })) };
+  }
+
+  /**
+   * Kèm số ngành, số chủ đề và id các liên kết ngành – môn. Phòng môn học gắn với MajorCourse,
+   * nên trang quản trị dùng majorCourseIds để đếm phòng của từng môn.
+   */
+  async courses(query: ListDto) {
+    const page = await this.paged(Course, query);
+    const ids = page.data.map((c) => c.id);
+    const [links, topics] = await Promise.all([
+      ids.length
+        ? this.db.getRepository(MajorCourse).find({ select: { id: true, courseId: true }, where: { courseId: In(ids) } })
+        : [],
+      this.countBy(CourseTopic, 'courseId', ids),
+    ]);
+    return {
+      ...page,
+      data: page.data.map((c) => {
+        const majorCourseIds = links.filter((l) => l.courseId === c.id).map((l) => l.id);
+        return { ...c, majorCount: majorCourseIds.length, topicCount: topics.get(c.id) ?? 0, majorCourseIds };
+      }),
+    };
+  }
+
+  async topics(query: ListDto) {
+    const page = await this.paged(Topic, query);
+    const ids = page.data.map((t) => t.id);
+    const courses = await this.countBy(CourseTopic, 'topicId', ids);
+    return { ...page, data: page.data.map((t) => ({ ...t, courseCount: courses.get(t.id) ?? 0 })) };
+  }
 
   majorCourses(majorId: string) {
     return this.db.getRepository(MajorCourse).find({
@@ -77,11 +120,12 @@ export class AcademicService {
     }
   }
 
+  /** Môn mới luôn ngừng hoạt động; chỉ hoạt động sau khi gắn vào ít nhất một ngành. */
   async createCourse(dto: CatalogDto, actor: string) {
-    if (dto.status && dto.status !== CatalogStatus.ACTIVE) throw new BadRequestException('New courses must be active');
+    if (dto.status === CatalogStatus.ACTIVE) throw new BadRequestException('Course becomes active after being linked to a major');
     try {
       return await this.db.transaction(async m => {
-        const course = await m.save(Course, m.create(Course, { code: dto.code, name: dto.name, description: dto.description ?? '', status: CatalogStatus.ACTIVE }));
+        const course = await m.save(Course, m.create(Course, { code: dto.code, name: dto.name, description: dto.description ?? '', status: CatalogStatus.INACTIVE }));
         await recordCatalogAudit(m, { entityId: course.id, actorId: actor, action: CatalogAuditAction.COURSE_CREATED, after: course });
         return course;
       });
@@ -121,20 +165,22 @@ export class AcademicService {
     return this.db.getRepository(Topic).save(topic);
   }
 
-  async addMajorCourse(dto: MajorCourseDto) {
+  async addMajorCourse(dto: MajorCourseDto, actor: string) {
     await Promise.all([
       this.exists(Major, dto.majorId, 'Major'),
       this.exists(Course, dto.courseId, 'Course'),
     ]);
     try {
-      return await this.db.getRepository(MajorCourse).save(
-        this.db.getRepository(MajorCourse).create({
+      return await this.db.transaction(async m => {
+        const link = await m.save(MajorCourse, m.create(MajorCourse, {
           ...dto,
           recommendedSemester: dto.recommendedSemester ?? null,
           displayOrder: dto.displayOrder ?? 0,
           credits: dto.credits ?? null,
-        }),
-      );
+        }));
+        await this.syncCourseStatus(m, dto.courseId, actor);
+        return link;
+      });
     } catch (error) {
       if ((error as { code?: string }).code === '23505')
         throw new ConflictException('Course already belongs to this major');
@@ -142,9 +188,30 @@ export class AcademicService {
     }
   }
 
-  async removeMajorCourse(id: string) {
-    const result = await this.db.getRepository(MajorCourse).delete({ id });
-    if (!result.affected) throw new NotFoundException('Major course not found');
+  async removeMajorCourse(id: string, actor: string) {
+    await this.db.transaction(async m => {
+      const link = await m.findOne(MajorCourse, { where: { id }, select: { id: true, courseId: true } });
+      if (!link) throw new NotFoundException('Major course not found');
+      await m.delete(MajorCourse, { id });
+      await this.syncCourseStatus(m, link.courseId, actor);
+    });
+  }
+
+  /** Môn hoạt động khi và chỉ khi còn gắn với ít nhất một ngành. */
+  private async syncCourseStatus(m: EntityManager, courseId: string, actor: string) {
+    const before = await m.findOne(Course, { where: { id: courseId }, lock: { mode: 'pessimistic_write' } });
+    if (!before) throw new NotFoundException('Course not found');
+    const status = (await m.exists(MajorCourse, { where: { courseId } })) ? CatalogStatus.ACTIVE : CatalogStatus.INACTIVE;
+    if (before.status === status) return;
+    await m.createQueryBuilder().update(Course).set({ status, metadataVersion: () => 'metadata_version + 1' }).where('id = :id', { id: courseId }).execute();
+    const after = await m.findOneByOrFail(Course, { id: courseId });
+    await recordCatalogAudit(m, {
+      entityId: courseId,
+      actorId: actor,
+      action: status === CatalogStatus.ACTIVE ? CatalogAuditAction.COURSE_ACTIVATED : CatalogAuditAction.COURSE_DEACTIVATED,
+      before,
+      after,
+    });
   }
 
   async createTopic(dto: TopicDto) {

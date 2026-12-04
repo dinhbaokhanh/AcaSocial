@@ -1,71 +1,95 @@
-"use client";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { academicApi, type Topic } from "@/lib/api/academic";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
-import { AdminTable, CatalogStatusBadge, formatDate, useCatalogList } from "./AdminList";
-import styles from "./AdminList.module.css";
+'use client'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react'
+import { academicApi, type Topic, type TopicItem } from '@/lib/api/academic'
+import { Button } from '@/components/ui/Button'
+import { Modal } from '@/components/ui/Modal'
+import {
+  AdminTable,
+  CatalogStatusBadge,
+  CountCell,
+  useCatalogList,
+} from './AdminList'
+import styles from './AdminList.module.css'
 
 export function TopicAdmin() {
-  const [topics, setTopics] = useState<Topic[]>([]),
-    [loading, setLoading] = useState(true);
+  const [topics, setTopics] = useState<TopicItem[]>([]),
+    [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<Topic | null>(null),
-    [showForm, setShowForm] = useState(false);
-  const [code, setCode] = useState(""),
-    [name, setName] = useState(""),
-    [description, setDescription] = useState(""),
-    [parentId, setParentId] = useState(""),
-    [status, setStatus] = useState<"active" | "inactive">("active");
+    [showForm, setShowForm] = useState(false)
+  const [code, setCode] = useState(''),
+    [name, setName] = useState(''),
+    [description, setDescription] = useState(''),
+    [parentId, setParentId] = useState(''),
+    [status, setStatus] = useState<'active' | 'inactive'>('active')
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [modalError, setModalError] = useState(""),
-    [notice, setNotice] = useState("");
-  const list = useCatalogList(topics);
-  const nameById = useMemo(() => new Map(topics.map((t) => [t.id, t.name])), [topics]);
+    [error, setError] = useState(''),
+    [modalError, setModalError] = useState(''),
+    [notice, setNotice] = useState('')
+  const list = useCatalogList(topics)
+  const nameById = useMemo(
+    () => new Map(topics.map((t) => [t.id, t.name])),
+    [topics]
+  )
 
   const load = useCallback(async () => {
     try {
-      setTopics(await academicApi.topics());
-      setError("");
+      setTopics(await academicApi.topics())
+      setError('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không tải được danh sách chủ đề");
+      setError(
+        e instanceof Error ? e.message : 'Không tải được danh sách chủ đề'
+      )
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, []);
+  }, [])
   useEffect(() => {
-    void Promise.resolve().then(load);
-  }, [load]);
+    void Promise.resolve().then(load)
+  }, [load])
 
   function openForm(item: Topic | null) {
-    setEditing(item);
-    setCode(item?.code ?? "");
-    setName(item?.name ?? "");
-    setDescription(item?.description ?? "");
-    setParentId(item?.parentTopicId ?? "");
-    setStatus(item?.status ?? "active");
-    setModalError("");
-    setNotice("");
-    setShowForm(true);
+    setEditing(item)
+    setCode(item?.code ?? '')
+    setName(item?.name ?? '')
+    setDescription(item?.description ?? '')
+    setParentId(item?.parentTopicId ?? '')
+    setStatus(item?.status ?? 'active')
+    setModalError('')
+    setNotice('')
+    setShowForm(true)
   }
   async function save(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setModalError("");
-    const body = { name: name.trim(), description: description.trim(), parentTopicId: parentId || null };
+    e.preventDefault()
+    setBusy(true)
+    setModalError('')
+    const body = {
+      name: name.trim(),
+      description: description.trim(),
+      parentTopicId: parentId || null,
+    }
     try {
-      if (editing) await academicApi.updateTopic(editing.id, { ...body, status });
+      if (editing)
+        await academicApi.updateTopic(editing.id, { ...body, status })
       else {
-        await academicApi.createTopic({ ...body, code: code.trim().toUpperCase() });
-        list.showNewest();
+        await academicApi.createTopic({
+          ...body,
+          code: code.trim().toUpperCase(),
+        })
+        list.showNewest()
       }
-      setShowForm(false);
-      setNotice(editing ? "Đã cập nhật chủ đề." : "Đã thêm chủ đề mới.");
-      await load();
+      setShowForm(false)
+      setNotice(editing ? 'Đã cập nhật chủ đề.' : 'Đã thêm chủ đề mới.')
+      await load()
     } catch (e) {
-      setModalError(e instanceof Error ? e.message : "Không lưu được chủ đề");
+      setModalError(e instanceof Error ? e.message : 'Không lưu được chủ đề')
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
   }
 
@@ -74,7 +98,10 @@ export function TopicAdmin() {
       <header className={styles.header}>
         <div>
           <h2>Chủ đề học thuật</h2>
-          <p className={styles.muted}>Chủ đề dùng để mô tả nội dung của môn học. Gán chủ đề cho môn ở tab Môn học.</p>
+          <p className={styles.muted}>
+            Chủ đề dùng để mô tả nội dung của môn học. Gán chủ đề cho môn ở tab
+            Môn học.
+          </p>
         </div>
         <Button onClick={() => openForm(null)} disabled={busy}>
           + Thêm chủ đề
@@ -82,7 +109,7 @@ export function TopicAdmin() {
       </header>
       {error && (
         <p role="alert" className={styles.error}>
-          {error}{" "}
+          {error}{' '}
           <button type="button" onClick={() => void load()}>
             Tải lại dữ liệu
           </button>
@@ -105,8 +132,10 @@ export function TopicAdmin() {
             <th scope="col">Mã</th>
             <th scope="col">Chủ đề</th>
             <th scope="col">Chủ đề cha</th>
+            <th scope="col" className={styles.num}>
+              Môn học
+            </th>
             <th scope="col">Trạng thái</th>
-            <th scope="col">Ngày tạo</th>
             <th scope="col" className={styles.actionsCol}>
               Thao tác
             </th>
@@ -120,16 +149,29 @@ export function TopicAdmin() {
             </td>
             <td data-label="Chủ đề">
               <strong className={styles.roomName}>{item.name}</strong>
-              {item.description && <span className={styles.desc}>{item.description}</span>}
+              {item.description && (
+                <span className={styles.desc}>{item.description}</span>
+              )}
             </td>
-            <td data-label="Chủ đề cha">{(item.parentTopicId && nameById.get(item.parentTopicId)) || "—"}</td>
+            <td data-label="Chủ đề cha">
+              {(item.parentTopicId && nameById.get(item.parentTopicId)) || '—'}
+            </td>
+            <CountCell
+              label="Môn học"
+              value={item.courseCount}
+              zero="Chưa gắn"
+            />
             <td data-label="Trạng thái">
               <CatalogStatusBadge status={item.status} />
             </td>
-            <td data-label="Ngày tạo">{formatDate(item.createdAt)}</td>
             <td data-label="Thao tác">
               <div className={styles.rowActions}>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => openForm(item)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => openForm(item)}
+                >
                   Sửa
                 </Button>
               </div>
@@ -138,12 +180,12 @@ export function TopicAdmin() {
         ))}
       </AdminTable>
 
-      {list.pagination("chủ đề")}
+      {list.pagination('chủ đề')}
 
       <Modal
         open={showForm}
         busy={busy}
-        title={editing ? `Sửa chủ đề: ${editing.name}` : "Thêm chủ đề"}
+        title={editing ? `Sửa chủ đề: ${editing.name}` : 'Thêm chủ đề'}
         onClose={() => setShowForm(false)}
       >
         <form className={styles.form} onSubmit={save}>
@@ -187,7 +229,11 @@ export function TopicAdmin() {
           </label>
           <label>
             Chủ đề cha
-            <select value={parentId} onChange={(e) => setParentId(e.target.value)} disabled={busy}>
+            <select
+              value={parentId}
+              onChange={(e) => setParentId(e.target.value)}
+              disabled={busy}
+            >
               <option value="">Không có</option>
               {topics
                 .filter((t) => t.id !== editing?.id)
@@ -203,25 +249,32 @@ export function TopicAdmin() {
               Trạng thái
               <select
                 value={status}
-                onChange={(e) => setStatus(e.target.value as "active" | "inactive")}
+                onChange={(e) =>
+                  setStatus(e.target.value as 'active' | 'inactive')
+                }
                 disabled={busy}
               >
                 <option value="active">Hoạt động</option>
-                <option value="inactive">Ngừng hoạt động</option>
+                <option value="inactive">Không hoạt động</option>
               </select>
             </label>
           )}
           <p className={styles.hint}>Mã chủ đề giữ nguyên sau khi tạo.</p>
           <div className={styles.modalActions}>
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => setShowForm(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setShowForm(false)}
+            >
               Hủy
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Đang lưu…" : "Lưu chủ đề"}
+              {busy ? 'Đang lưu…' : 'Lưu chủ đề'}
             </Button>
           </div>
         </form>
       </Modal>
     </section>
-  );
+  )
 }

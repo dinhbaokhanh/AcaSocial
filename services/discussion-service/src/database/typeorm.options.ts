@@ -1,7 +1,4 @@
-import { ReputationJournal1792100000000 } from '../events/reputation-journal.migration';
 import { DiscussionOnly1792200000000 } from '../events/discussion-only.migration';
-import { RemoveReputation1792300000000 } from '../events/remove-reputation.migration';
-import { ReputationEvents1792000000000 } from '../events/reputation-events.migration';
 import { RoomLifecycle1791700000000 } from '../room-lifecycle.migration';
 import { AiCases1791800000000 } from '../moderation/ai-cases.migration';
 import { RoomAdministration1791600000000 } from '../room-administration.migration';
@@ -63,9 +60,6 @@ export const MIGRATIONS = [
   RoomAdministration1791600000000,
   RoomLifecycle1791700000000,
   AiCases1791800000000,
-  ReputationEvents1792000000000,
-  ReputationJournal1792100000000,
   DiscussionOnly1792200000000,
-  RemoveReputation1792300000000,
   AlignErd1792400000000,
 ];

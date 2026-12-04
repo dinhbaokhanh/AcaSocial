@@ -54,14 +54,14 @@ export class AcademicController {
 
   @Post('major-courses')
   addMajorCourse(@Req() req: Request, @Body() dto: MajorCourseDto) {
-    requireAdmin(userFromRequest(req as never));
-    return this.service.addMajorCourse(dto);
+    const actor = requireAdmin(userFromRequest(req as never));
+    return this.service.addMajorCourse(dto, actor);
   }
 
   @Delete('major-courses/:id')
   removeMajorCourse(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
-    requireAdmin(userFromRequest(req as never));
-    return this.service.removeMajorCourse(id);
+    const actor = requireAdmin(userFromRequest(req as never));
+    return this.service.removeMajorCourse(id, actor);
   }
 
   @Post('topics')

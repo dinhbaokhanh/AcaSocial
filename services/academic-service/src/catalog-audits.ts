@@ -1,12 +1,14 @@
 import { EntityManager } from 'typeorm';
 
 /**
- * Bảng hạ tầng catalog_audits (ngoài ERD, được giữ lại): nhật ký tạo/sửa môn học.
+ * Bảng hạ tầng catalog_audits (ngoài ERD, được giữ lại): nhật ký tạo/sửa môn học và đổi trạng thái theo liên kết ngành.
  * Mọi câu SQL tới bảng này nằm tại đây.
  */
 export const CatalogAuditAction = {
   COURSE_CREATED: 'course.created',
   COURSE_UPDATED: 'course.updated',
+  COURSE_ACTIVATED: 'course.activated',
+  COURSE_DEACTIVATED: 'course.deactivated',
 } as const;
 export type CatalogAuditAction = (typeof CatalogAuditAction)[keyof typeof CatalogAuditAction];
 

@@ -50,52 +50,6 @@
   border: 1px solid var(--color-destructive-100);
 }
 
-/* Thẻ thống kê trạng thái — bấm để lọc nhanh */
-.summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 10px;
-}
-.stat {
-  display: grid;
-  gap: 4px;
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--color-neutral-200);
-  border-left: 4px solid var(--color-neutral-300);
-  background: var(--color-surface);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.stat span {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-}
-.stat strong {
-  font-size: 22px;
-}
-.stat:hover {
-  background: var(--color-surface-hover);
-}
-.stat_active {
-  border-left-color: var(--color-verified-500);
-}
-.stat_read_only {
-  border-left-color: var(--color-warning-500);
-}
-.stat_archived {
-  border-left-color: var(--color-neutral-500);
-}
-.stat_draft {
-  border-left-color: var(--color-neutral-300);
-}
-.statActive {
-  outline: 2px solid var(--color-primary-500);
-  outline-offset: -1px;
-}
-
 .toolbar {
   display: grid;
   grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(140px, 1fr));
@@ -187,6 +141,10 @@
 .num {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
+}
+.zero {
+  color: var(--color-text-secondary);
+  font-size: 12px;
 }
 .actionsCol {
   text-align: right !important;
@@ -345,7 +303,54 @@
   gap: 8px;
 }
 
-/* Tab chọn loại danh mục */
+/* Danh sách người dùng */
+.toolbarAction {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+.userCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.userCell > span {
+  min-width: 0;
+}
+.email {
+  overflow-wrap: anywhere;
+}
+
+.emailCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sectionTitle {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.history {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 14px;
+}
+.history li {
+  padding: 8px 12px;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 10px;
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -416,6 +421,10 @@
   .table td:first-child::before {
     content: none;
   }
+  .emailCell {
+    align-items: flex-end;
+  }
+
   .empty::before {
     content: none !important;
   }

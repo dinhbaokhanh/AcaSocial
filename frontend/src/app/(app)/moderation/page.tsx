@@ -670,7 +670,7 @@ function ModerationWorkspace() {
                           </span>
                         </span>
                         <span className={styles.queueRoom}>
-                          {post.roomName}
+                          Phòng thảo luận: {post.roomName}
                         </span>
                       </span>
                       <time

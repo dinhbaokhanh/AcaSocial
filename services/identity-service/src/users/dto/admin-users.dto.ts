@@ -16,6 +16,7 @@ export class AdminUserListDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(100) limit = 20;
   @IsOptional() @IsString() search?: string;
   @IsOptional() @IsIn(valuesOf(Role)) role?: Role;
+  @IsOptional() @IsIn(['newest', 'oldest', 'name']) sort: 'newest' | 'oldest' | 'name' = 'newest';
 }
 
 export class ChangeUserRoleDto {

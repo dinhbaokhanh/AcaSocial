@@ -38,10 +38,55 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const REVIEW_ICON = (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <path d="M9 1.5l6 2.5v4.5c0 3.8-2.6 6.6-6 8-3.4-1.4-6-4.2-6-8V4l6-2.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M6 9l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const CASES_ICON = (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <path d="M3.5 16V2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M3.5 3h10l-2 3.5 2 3.5h-10" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
+
+const ROOMS_ICON = (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <path d="M2 3.5A1.5 1.5 0 013.5 2h11A1.5 1.5 0 0116 3.5v7a1.5 1.5 0 01-1.5 1.5H7l-4 3.5V12h-.5A1.5 1.5 0 012 10.5v-7z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M5.5 6h7M5.5 8.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const CATALOG_ICON = (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <path d="M2 3.5c2.5-1 4.5-1 7 .5v11.5c-2.5-1.5-4.5-1.5-7-.5V3.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M16 3.5c-2.5-1-4.5-1-7 .5v11.5c2.5-1.5 4.5-1.5 7-.5V3.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
+
+const USERS_ICON = (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <circle cx="7" cy="6" r="2.75" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M1.75 15.5c.5-2.75 2.6-4.5 5.25-4.5s4.75 1.75 5.25 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M12 3.5a2.5 2.5 0 010 5M13.5 11.25c1.5.6 2.5 2 2.75 4.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const ROOM_LIST_ICON = (
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <rect x="2" y="2" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+    <rect x="10.5" y="2" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+    <rect x="2" y="10.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+    <rect x="10.5" y="10.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);
+
 const ADMIN_LINKS = [
-  { href: '/admin/rooms', label: 'Quản lý phòng thảo luận' },
-  { href: '/admin/courses', label: 'Quản lý danh mục học thuật' },
-  { href: '/admin/users', label: 'Phân quyền người dùng' },
+  { href: '/admin/rooms', label: 'Quản lý phòng thảo luận', icon: ROOMS_ICON },
+  { href: '/admin/courses', label: 'Quản lý danh mục học thuật', icon: CATALOG_ICON },
+  { href: '/admin/users', label: 'Phân quyền người dùng', icon: USERS_ICON },
 ] as const;
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
@@ -97,19 +142,22 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             <ul role="list" className={styles.list}>
               <li>
                 <Link href="/moderation" onNavigate={onNavigate} {...(onCases ? { className: styles.link } : sectionLink('/moderation'))}>
+                  <span className={styles.icon}>{REVIEW_ICON}</span>
                   <span className={styles.label}>Duyệt bài viết</span>
                 </Link>
               </li>
               {canReviewCases && (
                 <li>
                   <Link href="/moderation/cases" onNavigate={onNavigate} {...sectionLink('/moderation/cases')}>
+                    <span className={styles.icon}>{CASES_ICON}</span>
                     <span className={styles.label}>Hồ sơ báo cáo</span>
                   </Link>
                 </li>
               )}
-              {user?.role === 'admin' && ADMIN_LINKS.map(({ href, label }) => (
+              {user?.role === 'admin' && ADMIN_LINKS.map(({ href, label, icon }) => (
                 <li key={href}>
                   <Link href={href} onNavigate={onNavigate} {...sectionLink(href)}>
+                    <span className={styles.icon}>{icon}</span>
                     <span className={styles.label}>{label}</span>
                   </Link>
                 </li>
@@ -123,7 +171,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       <div className={styles.section}>
         <p className={styles.sectionLabel}>Phòng thảo luận</p>
         <Link href="/rooms" onNavigate={onNavigate} {...sectionLink('/rooms')}>
-          Danh sách phòng thảo luận
+          <span className={styles.icon}>{ROOM_LIST_ICON}</span>
+          <span className={styles.label}>Danh sách phòng thảo luận</span>
         </Link>
         <ul role="list" className={styles.list}>
           {rooms.filter((room) => room.status === 'active').slice(0, 8).map((room) => (

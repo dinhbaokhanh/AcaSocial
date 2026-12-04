@@ -253,7 +253,7 @@ getPosts(@Headers('x-user-id') userId: string) {
 ### Flow
 
 ```text
-  Discussion/Identity/...  
+  Discussion/Identity/...
                 │ publish business event
                 ▼
           NATS JetStream
@@ -316,6 +316,7 @@ này để xác định user. Frontend không cần gọi trực tiếp service 
    Khi chạy `discussion-service` trực tiếp trên Windows, dùng `STEP7_MODERATION_URL=http://127.0.0.1:8000`.
    Worker kiểm duyệt gọi Bước 7 qua URL này. Gợi ý tag khi soạn bài tiếp tục gọi
    `/internal/ai/tag` qua `AI_SERVICE_URL` và dùng mô hình embedding của `ai-service`.
+
 3. Mở frontend AcaSocial và đăng một bài trong room thử nghiệm. Đăng nhập với vai trò
    kiểm duyệt viên và mở `/moderation`. Cột danh sách tự cập nhật khi bài đang được
    phân tích. Khi hoàn tất, cột hiển thị nhãn `CLEAN`, `OFFENSIVE`, `HATE` hoặc `SPAM`.
@@ -366,29 +367,3 @@ Sau đó gọi `GET /api/notifications` bằng cùng user để kiểm tra notif
 
 Chi tiết cấu hình và API nằm tại
 `services/notification-service/README.md`.
-
----
-
-## Tính năng cần phát triển thêm
-
-### Gamification (điểm uy tín và huy hiệu)
-
-Phiên bản gamification đầu tiên (`gamification-service`, trang "Điểm uy tín và huy hiệu", trang
-admin "Cấu hình Gamification" và các trigger điểm uy tín trong `discussion_db`) đã được **gỡ bỏ hoàn
-toàn** vì trải nghiệm chưa hấp dẫn. Mã nguồn cũ vẫn còn trong lịch sử git (commit trước khi gỡ) để
-tham khảo khi thiết kế lại.
-
-Khi phát triển lại, nên cân nhắc:
-
-- **Mục tiêu rõ ràng**: thưởng cho hành vi học thuật có giá trị (câu trả lời được giảng viên/tác giả
-  đánh dấu hữu ích, chia sẻ tài liệu), thay vì chỉ đếm upvote và số bài đăng.
-- **Phản hồi tức thì và dễ thấy**: hiển thị tiến độ ngay trong bài viết/bình luận, không chỉ ở một
-  trang riêng.
-- **Huy hiệu theo môn học/chuyên ngành** và mốc thành tựu có ý nghĩa, thay vì ngưỡng điểm chung chung.
-- **Thử thách theo tuần/học kỳ, chuỗi hoạt động (streak), bảng xếp hạng theo lớp/môn** — có tùy chọn
-  ẩn để tránh áp lực cạnh tranh.
-- **Kiến trúc đơn giản hơn**: bắt đầu từ các event đã có trên NATS (`comment.marked_helpful`,
-  `discussion.created`, `comment.created`) thay vì snapshot bằng trigger PostgreSQL.
-
-Lưu ý khi triển khai lại: migration `RemoveReputation1792300000000` của discussion-service đã xóa các
-bảng `reputation_*`; database `gamification_db` cũ (nếu có) không còn được dùng và có thể xóa thủ công.

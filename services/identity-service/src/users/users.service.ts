@@ -72,7 +72,9 @@ export class UsersService {
     const qb = this.userRepo.createQueryBuilder('user');
     if (query.search) qb.andWhere('(user.email ILIKE :q OR user.username ILIKE :q OR user.fullName ILIKE :q)', { q: `%${query.search}%` });
     if (query.role) qb.andWhere('user.role = :role', { role: query.role });
-    const [data, totalItems] = await qb.orderBy('user.createdAt', 'DESC')
+    if (query.sort === 'name') qb.orderBy('user.fullName', 'ASC').addOrderBy('user.createdAt', 'DESC');
+    else qb.orderBy('user.createdAt', query.sort === 'oldest' ? 'ASC' : 'DESC');
+    const [data, totalItems] = await qb
       .skip((query.page - 1) * query.limit).take(query.limit).getManyAndCount();
     return {
       data: data.map((user) => this.getProfile(user)),
