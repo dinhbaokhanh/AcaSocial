@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkBreaks from "remark-breaks";
 import textareaStyles from "@/components/ui/Textarea.module.css";
 import markdownStyles from "./Markdown.module.css";
 import styles from "./MarkdownEditor.module.css";
@@ -210,7 +211,7 @@ export function MarkdownEditor({
         ) : (
           <div className={`${styles.preview} ${markdownStyles.markdownBody}`}>
             {value.trim() ? (
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{value}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{value}</ReactMarkdown>
             ) : (
               <p className={styles.empty}>Chưa có nội dung để xem trước.</p>
             )}

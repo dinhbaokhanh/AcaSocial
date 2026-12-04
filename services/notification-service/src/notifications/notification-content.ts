@@ -21,6 +21,25 @@ export function contextualBody(type: string, data: Record<string, unknown>): str
       ? `${marker} đã đánh dấu bình luận của bạn trong “${title}” là hữu ích.`
       : `${marker} đã đánh dấu bình luận của bạn là hữu ích.`;
   }
+  if (type === 'discussion.moderated') {
+    const post = title ? `“${title}”` : 'của bạn';
+    const note = text(data.note).slice(0, 300);
+    const reason = note ? ` Lý do: ${note}` : '';
+    if (data.decision === 'delete') return `Bài viết ${post} đã bị gỡ sau khi kiểm duyệt.${reason}`;
+    if (data.decision === 'allow') {
+      return data.isRevision === true
+        ? `Bản sửa của bài viết ${post} đã được duyệt.`
+        : `Bài viết ${post} đã được duyệt và hiển thị công khai.`;
+    }
+    if (data.revisionRejected === true) {
+      return data.decision === 'hold'
+        ? `Bản sửa của bài viết ${post} cần chỉnh sửa thêm. Bản đã đăng vẫn hiển thị.${reason}`
+        : `Bản sửa của bài viết ${post} không được duyệt. Bản đã đăng vẫn hiển thị.${reason}`;
+    }
+    return data.decision === 'hold'
+      ? `Bài viết ${post} cần chỉnh sửa trước khi được duyệt.${reason}`
+      : `Bài viết ${post} đã bị ẩn sau khi kiểm duyệt. Bạn có thể sửa và gửi lại.${reason}`;
+  }
   if (type === 'mention.created') {
     return title
       ? `Bạn được nhắc đến trong “${title}”.`

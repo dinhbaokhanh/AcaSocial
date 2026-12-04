@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkBreaks from "remark-breaks";
 import markdownStyles from "@/components/shared/Markdown.module.css";
 import { discussionsApi } from "@/lib/api/discussions";
 import { commentsApi } from "@/lib/api/comments";
@@ -16,6 +17,7 @@ import { AttachmentList } from "@/components/academic/Attachments";
 import { TopicChip } from "@/components/academic/TopicChip";
 import { VotePill } from "@/components/academic/VotePill";
 import { Button } from "@/components/ui/Button";
+import { ReviewIcon } from "@/components/ui/ReviewIcon";
 import { MarkdownEditor } from "@/components/shared/MarkdownEditor";
 import { AuthorChip } from "@/components/academic/AuthorChip";
 import type { Discussion } from "@/types";
@@ -41,6 +43,36 @@ const STATUS_META: Record<
     bannerCls: styles.statusBannerClosed,
     bannerText: "Bài viết này đã đóng, không nhận thêm bình luận.",
   },
+};
+
+/* ── Moderation notice ──────────────────────────────────── */
+type ModerationNotice = {
+  tone: "info" | "warning" | "danger";
+  icon: "clock" | "refresh" | "block";
+  title: string;
+  text: string;
+  /** Tác giả cần sửa bài để được duyệt lại. */
+  actionable: boolean;
+};
+
+function moderationNoticeOf(post: Discussion): ModerationNotice | null {
+  if (post.pendingRevision && post.isMine) {
+    return post.moderationStatus === "pending"
+      ? { tone: "info", icon: "clock", title: "Bản sửa đang chờ duyệt", text: "Bản đã đăng vẫn hiển thị trong lúc kiểm duyệt viên xem xét bản sửa.", actionable: false }
+      : { tone: "warning", icon: "refresh", title: "Bản sửa chưa được duyệt", text: "Bạn có thể chỉnh sửa và gửi lại.", actionable: true };
+  }
+  if (post.visibility !== false) return null;
+  if (post.moderationStatus === "hidden")
+    return { tone: "danger", icon: "block", title: "Bài viết đã bị ẩn sau khi kiểm duyệt", text: "Chỉ bạn và kiểm duyệt viên có thể xem. Bạn có thể sửa và gửi lại để được duyệt.", actionable: true };
+  if (post.moderationStatus === "held" && post.moderationNote)
+    return { tone: "warning", icon: "refresh", title: "Bài viết cần chỉnh sửa", text: "Hãy sửa theo phản hồi của kiểm duyệt viên. Sau khi lưu, bài viết sẽ được gửi lại để duyệt.", actionable: true };
+  return { tone: "info", icon: "clock", title: "Bài viết đang chờ duyệt", text: "Chỉ bạn và kiểm duyệt viên có thể xem cho đến khi bài viết được duyệt.", actionable: false };
+}
+
+const NOTICE_TONE_CLS: Record<ModerationNotice["tone"], string> = {
+  info: styles.noticeInfo,
+  warning: styles.noticeWarning,
+  danger: styles.noticeDanger,
 };
 
 /* ── Component ──────────────────────────────────────────── */
@@ -104,11 +136,15 @@ export default function PostDetailPage() {
   const canChangeStatus = roomWritable && (user?.role === "admin" || user?.role === "moderator");
   const statusInfo = STATUS_META[post.status] ?? STATUS_META.open;
   const canReply = isAuthenticated && roomWritable && post.status !== "closed" && post.visibility === true;
+  const notice = moderationNoticeOf(post);
+  const canEdit = roomWritable && post.canManage && post.status !== "closed";
+  function startEditing() {
+    setEditing(true);
+    requestAnimationFrame(() => document.getElementById("edit-post")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
 
   return (
     <>
-
-      {post.moderationStatus === 'hidden' && <p role="status">Bài viết đã bị ẩn sau khi kiểm duyệt. Bạn có thể sửa và gửi lại.</p>}
       <article className={styles.wrap}>
         {/* ── Header ── */}
         <header className={styles.header}>
@@ -146,10 +182,29 @@ export default function PostDetailPage() {
           </div>
         )}
 
-        {(post.visibility === false || (post.isMine && post.pendingRevision)) && <div className={styles.statusBanner} role="status">
-          {post.pendingRevision ? (post.moderationStatus === 'pending' ? 'Bản sửa đang chờ duyệt. Bản đã đăng vẫn hiển thị.' : 'Bản sửa chưa được duyệt. Bạn có thể chỉnh sửa và gửi lại.') : post.moderationStatus === 'held' ? 'Bài viết đang chờ duyệt. Chỉ bạn và kiểm duyệt viên có thể xem.' : 'Bài viết chưa được duyệt hoặc đã bị ẩn.'}
-          {post.moderationNote && <p>Lý do: {post.moderationNote}</p>}
-        </div>}
+        {/* ── Moderation notice ── */}
+        {notice && (
+          <div className={`${styles.notice} ${NOTICE_TONE_CLS[notice.tone]}`} role="status">
+            <span className={styles.noticeIcon} aria-hidden="true">
+              <ReviewIcon kind={notice.icon} />
+            </span>
+            <div className={styles.noticeBody}>
+              <strong className={styles.noticeTitle}>{notice.title}</strong>
+              <p className={styles.noticeText}>{notice.text}</p>
+              {post.moderationNote && notice.actionable && (
+                <blockquote className={styles.noticeReason}>
+                  <span>Phản hồi từ kiểm duyệt viên</span>
+                  {post.moderationNote}
+                </blockquote>
+              )}
+              {notice.actionable && canEdit && !editing && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={startEditing}>
+                  Sửa và gửi lại
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         {/* ── Post body ── */}
         <div className={styles.postBody}>
           <VotePill
@@ -164,7 +219,7 @@ export default function PostDetailPage() {
 
           <div className={styles.bodyContent}>
             <div className={`${styles.postText} ${markdownStyles.markdownBody}`}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{post.content}</ReactMarkdown>
             </div>
 
             <AttachmentList media={post.media ?? []} />
@@ -249,6 +304,7 @@ export default function PostDetailPage() {
 
         {/* ── Edit form ── */}
         {editing && (
+          <div id="edit-post">
           <EditPostForm
             key={`${post.id}:${post.contentVersion}`}
             post={post}
@@ -262,6 +318,7 @@ export default function PostDetailPage() {
               });
             }}
           />
+          </div>
         )}
 
         {/* ── Comments ── */}

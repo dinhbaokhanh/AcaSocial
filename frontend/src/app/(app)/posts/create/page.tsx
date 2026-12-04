@@ -18,6 +18,7 @@ import styles from './create-post.module.css'
 import markdownStyles from '@/components/shared/Markdown.module.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkBreaks from 'remark-breaks'
 import { AttachmentPicker } from '@/components/academic/Attachments'
 import type { MediaUploadResponse } from '@/lib/api/media'
 import { useRoom } from '@/lib/rooms/context'
@@ -454,7 +455,7 @@ function PostComposer({
             <div
               className={`${styles.reviewContent} ${markdownStyles.markdownBody}`}
             >
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
                 {content.trim()}
               </ReactMarkdown>
             </div>

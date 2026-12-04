@@ -23,6 +23,7 @@ export type NotificationType =
   | 'system.security_warning'
   | 'content.reported'
   | 'discussion.created'
+  | 'discussion.moderated'
   | 'comment.created';
 
 export interface AppNotification {
@@ -83,6 +84,11 @@ const demoTemplates: Record<NotificationType, Omit<AppNotification, 'id' | 'crea
     title: 'Bài viết mới được tạo',
     body: 'Bạn vừa tạo một bài viết mới thành công.',
   },
+  'discussion.moderated': {
+    type: 'discussion.moderated',
+    title: 'Kết quả kiểm duyệt bài viết',
+    body: 'Bài viết của bạn cần chỉnh sửa trước khi được duyệt.',
+  },
   'content.reported': {
     type: 'content.reported',
     title: 'Bài viết có báo cáo vi phạm',
@@ -108,10 +114,12 @@ interface ApiNotification {
 }
 
 function mapApiNotification(n: ApiNotification): AppNotification {
-  const { caseId, discussionId, roomId } = n.data ?? {};
+  const { caseId, discussionId, roomId, decision } = n.data ?? {};
   let href: string | undefined;
   if (n.type === 'content.reported') {
     if (typeof caseId === 'string') href = `/moderation/cases?${new URLSearchParams({ case: caseId })}`;
+  } else if (n.type === 'discussion.moderated' && decision === 'delete') {
+    // Bài đã bị gỡ: không còn trang để mở.
   } else if (typeof discussionId === 'string') {
     href = `/posts/${encodeURIComponent(discussionId)}`;
   } else if (typeof roomId === 'string') {

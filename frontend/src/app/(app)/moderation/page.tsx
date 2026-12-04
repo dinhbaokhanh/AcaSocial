@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkBreaks from 'remark-breaks'
 import { useAuth } from '@/lib/auth/context'
 import { useRoom } from '@/lib/rooms/context'
 import { useConfirm } from '@/lib/confirm/context'
@@ -825,6 +826,8 @@ function ReviewDetail({
   const [checking, setChecking] = useState(item.media.length > 0)
   const [retry, setRetry] = useState(0)
   const canAct = item.moderationStatus !== 'hidden'
+  const awaitingReview =
+    item.moderationStatus === 'pending' || item.moderationStatus === 'held'
   const links = externalLinks(
     item.content,
     typeof window === 'undefined' ? 'http://localhost' : window.location.origin
@@ -910,7 +913,7 @@ function ReviewDetail({
         </h2>
         <div className={styles.markdown}>
           <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
+            remarkPlugins={[remarkGfm, remarkBreaks]}
             components={{
               img: ({ alt, src }) =>
                 typeof src === 'string' ? (
@@ -1006,7 +1009,7 @@ function ReviewDetail({
             >
               {item.moderationStatus === 'approved' ? 'Ẩn bài viết' : 'Từ chối'}
             </Button>
-            {item.moderationStatus === 'pending' && (
+            {awaitingReview && (
               <>
                 <Button
                   variant="outline"
@@ -1028,7 +1031,7 @@ function ReviewDetail({
       )}
       <details
         className={styles.history}
-        open={item.moderationStatus !== 'pending'}
+        open={!awaitingReview}
       >
         <summary>Lịch sử xử lý ({item.reviews.length})</summary>
         {item.reviews.length ? (

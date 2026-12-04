@@ -11,6 +11,7 @@ import { closePendingRevisions, latestPendingRevision } from '../discussions/rev
 import { acceptProposedTags, rejectProposedTags } from '../tags/tag-assignments';
 import { MediaReferenceService } from '../common/media-reference.service';
 import { ContentPresenter } from '../common/content-presenter';
+import { OutboxService } from '../events/outbox.service';
 import { ReviewContentDto, ReviewQueueQueryDto } from './moderation.dto';
 import { ModerationReview } from './entities/moderation-review.entity';
 import { AIModerationJob } from './entities/ai-moderation-job.entity';
@@ -45,6 +46,7 @@ export class ModerationService {
     private readonly media: MediaReferenceService,
     private readonly presenter: ContentPresenter,
     private readonly discussions: DiscussionsService,
+    private readonly outbox: OutboxService,
     @Inject(moderationConfig.KEY) private readonly config: ModerationConfig,
   ) {}
 
@@ -141,6 +143,7 @@ export class ModerationService {
         throw new ConflictException('Content changed; reload before reviewing');
 
       const item = await openCaseFor(m, id, post.contentVersion);
+      const revisionRejected = dto.decision !== ModerationDecision.ALLOW && !!draft && post.visibility;
       if (dto.decision === ModerationDecision.DELETE) {
         await this.discussions.deleteLockedPost(m, post);
       } else {
@@ -174,6 +177,12 @@ export class ModerationService {
       const resolved = await resolveCases(m, id, dto.decision === ModerationDecision.DELETE ? null : post.contentVersion);
       for (const c of resolved)
         await audit(m, { moderationCaseId: c.id, entityId: id, actorId: actor, action: AuditAction.CONTENT_REVIEWED, note: dto.decision });
+      // Báo kết quả cho tác giả (không kèm danh tính kiểm duyệt viên).
+      if (post.authorId !== actor)
+        await this.outbox.event(m, 'discussion.moderated', {
+          recipientId: post.authorId, discussionId: id, roomId: post.discussionRoomId, title: post.title,
+          decision: dto.decision, isRevision: !!draft, revisionRejected, note: note || null,
+        });
       return dto.decision === ModerationDecision.DELETE
         ? { id, deleted: true }
         : { id, moderationStatus: post.moderationStatus };

@@ -163,6 +163,7 @@ export class NotificationsService {
       "user.followed": "Bạn có người theo dõi mới",
       "discussion.created": "Bài viết mới được tạo",
       "comment.created": "Có bình luận mới trên bài viết của bạn",
+      "discussion.moderated": "Kết quả kiểm duyệt bài viết",
     }
     return titles[type] ?? "Thông báo mới"
   }
@@ -175,6 +176,7 @@ export class NotificationsService {
       "user.followed": "Một người dùng vừa bắt đầu theo dõi bạn.",
       "discussion.created": "Bạn vừa tạo một bài viết mới thành công.",
       "comment.created": "Có người vừa bình luận vào bài viết của bạn.",
+      "discussion.moderated": "Bài viết của bạn vừa được kiểm duyệt.",
     }
     return bodies[type] ?? "Bạn có một thông báo mới trên AcaSocial."
   }

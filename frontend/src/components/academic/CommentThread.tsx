@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import markdownStyles from "@/components/shared/Markdown.module.css";
 import remarkGfm from "remark-gfm";
+import remarkBreaks from "remark-breaks";
 import { commentsApi } from "@/lib/api/comments";
 import { useAuth } from "@/lib/auth/context";
 import { useToast } from "@/lib/toast/context";
@@ -142,7 +143,7 @@ function CommentEntry({
         <div style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>
           {helpful && !item.deletedAt && <HelpfulLabels helpful={helpful} />}
           <div className={markdownStyles.markdownBody}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
               {item.content}
             </ReactMarkdown>
           </div>
