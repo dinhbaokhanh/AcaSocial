@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { ROOM_STATUS_LABELS as statusLabels, ROOM_TYPE_LABELS } from "@/lib/constants";
-import styles from "./RoomAdmin.module.css";
+import { AdminPagination, StatusSummary, formatDate } from "./AdminList";
+import styles from "./AdminList.module.css";
 
 // Loại phòng được phép tạo mới; phòng "event" cũ vẫn hiển thị nhãn qua ROOM_TYPE_LABELS.
 const typeLabels: Record<Exclude<RoomType, "event">, string> = {
@@ -51,10 +52,12 @@ const ACTION_LABEL: Record<LifecycleStatus, string> = {
   read_only: "Chuyển sang chỉ đọc",
   archived: "Lưu trữ",
 };
-const PAGE_SIZES = [10, 20, 50];
-
-const dateFmt = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
-const formatDate = (value?: string) => (value ? dateFmt.format(new Date(value)) : "—");
+const STATUS_TONE: Record<RoomStatus, string> = {
+  draft: "stat_draft",
+  active: "stat_active",
+  read_only: "stat_read_only",
+  archived: "stat_archived",
+};
 
 export function RoomAdmin() {
   const { user, isLoading } = useAuth();
@@ -259,35 +262,20 @@ export function RoomAdmin() {
         </p>
       )}
 
-      <div className={styles.summary} role="group" aria-label="Lọc nhanh theo trạng thái">
-        <button
-          type="button"
-          className={`${styles.stat} ${statusFilter === "" ? styles.statActive : ""}`}
-          onClick={() => {
-            setStatusFilter("");
-            resetPage();
-          }}
-        >
-          <span>Tất cả</span>
-          <strong>{rooms.length}</strong>
-        </button>
-        {(Object.keys(statusLabels) as RoomStatus[])
-          .filter((s) => s !== "draft" || statusCounts.draft > 0)
-          .map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`${styles.stat} ${styles[`stat_${s}`]} ${statusFilter === s ? styles.statActive : ""}`}
-              onClick={() => {
-                setStatusFilter(statusFilter === s ? "" : s);
-                resetPage();
-              }}
-            >
-              <span>{statusLabels[s]}</span>
-              <strong>{statusCounts[s]}</strong>
-            </button>
-          ))}
-      </div>
+      <StatusSummary
+        counts={statusCounts}
+        labels={
+          statusCounts.draft
+            ? statusLabels
+            : { active: statusLabels.active, read_only: statusLabels.read_only, archived: statusLabels.archived }
+        }
+        tone={STATUS_TONE}
+        value={statusFilter}
+        onChange={(v) => {
+          setStatusFilter(v as RoomStatus | "");
+          resetPage();
+        }}
+      />
 
       <div className={styles.toolbar}>
         <label className={styles.search}>
@@ -414,52 +402,17 @@ export function RoomAdmin() {
         </table>
       </div>
 
-      <nav className={styles.pagination} aria-label="Phân trang">
-        <span className={styles.muted}>
-          {filtered.length
-            ? `Hiển thị ${(current - 1) * pageSize + 1}–${Math.min(current * pageSize, filtered.length)} / ${filtered.length} phòng`
-            : "0 phòng"}
-        </span>
-        <div className={styles.pager}>
-          <Button size="sm" variant="ghost" disabled={current <= 1} onClick={() => setPage(current - 1)}>
-            ‹ Trước
-          </Button>
-          {Array.from({ length: pages }, (_, i) => i + 1)
-            .filter((p) => p === 1 || p === pages || Math.abs(p - current) <= 1)
-            .map((p, i, arr) => (
-              <span key={p} className={styles.pageGroup}>
-                {i > 0 && p - arr[i - 1] > 1 && <span className={styles.muted}>…</span>}
-                <button
-                  type="button"
-                  className={`${styles.pageBtn} ${p === current ? styles.pageBtnActive : ""}`}
-                  aria-current={p === current ? "page" : undefined}
-                  onClick={() => setPage(p)}
-                >
-                  {p}
-                </button>
-              </span>
-            ))}
-          <Button size="sm" variant="ghost" disabled={current >= pages} onClick={() => setPage(current + 1)}>
-            Sau ›
-          </Button>
-        </div>
-        <label className={styles.pageSize}>
-          Mỗi trang
-          <select
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              resetPage();
-            }}
-          >
-            {PAGE_SIZES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-      </nav>
+      <AdminPagination
+        total={filtered.length}
+        page={current}
+        pageSize={pageSize}
+        unit="phòng"
+        onPage={setPage}
+        onPageSize={(n) => {
+          setPageSize(n);
+          resetPage();
+        }}
+      />
 
       {/* Popup sửa / thêm phòng */}
       <Modal
