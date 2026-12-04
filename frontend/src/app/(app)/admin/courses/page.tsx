@@ -1,11 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth/context";
-import { Button } from "@/components/ui/Button";
 import { CourseAdmin } from "@/components/admin/CourseAdmin";
 import { MajorAdmin } from "@/components/admin/MajorAdmin";
 import { TopicAdmin } from "@/components/admin/TopicAdmin";
-import styles from "@/components/admin/CatalogAdmin.module.css";
+import styles from "@/components/admin/AdminList.module.css";
 
 const tabs = [
   ["courses", "Môn học"],
@@ -20,17 +19,24 @@ export default function Page() {
   if (user?.role !== "admin") return <p>Bạn không có quyền truy cập.</p>;
   return (
     <section className={styles.page}>
-      <h1>Quản lý danh mục học thuật</h1>
-      <nav className={styles.actions} aria-label="Loại danh mục">
+      <header className={styles.header}>
+        <div>
+          <h1>Quản lý danh mục học thuật</h1>
+          <p className={styles.muted}>Ngành học, môn học và chủ đề dùng để gắn ngữ cảnh cho phòng thảo luận.</p>
+        </div>
+      </header>
+      <nav className={styles.tabs} role="tablist" aria-label="Loại danh mục">
         {tabs.map(([key, label]) => (
-          <Button
+          <button
             key={key}
-            variant={tab === key ? "primary" : "outline"}
-            aria-pressed={tab === key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={`${styles.tab} ${tab === key ? styles.tabActive : ""}`}
             onClick={() => setTab(key)}
           >
             {label}
-          </Button>
+          </button>
         ))}
       </nav>
       {tab === "courses" && <CourseAdmin />}
