@@ -84,6 +84,8 @@ export interface Room {
   academicBinding: RoomAcademicBinding | null;
   /** Số bài đang hiển thị trong room. */
   postCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 // --------------------------------------------------------------------------
