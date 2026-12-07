@@ -40,8 +40,7 @@ export function CourseAdmin() {
     [modalError, setModalError] = useState(''),
     [notice, setNotice] = useState('')
   const [linking, setLinking] = useState<CatalogItem | null>(null),
-    [majorId, setMajorId] = useState(''),
-    [courseType, setCourseType] = useState<'required' | 'elective'>('required')
+    [majorId, setMajorId] = useState('')
   // Gán chủ đề cho môn: topicId -> relevanceWeight hiện tại.
   const [topicCourse, setTopicCourse] = useState<CatalogItem | null>(null),
     [allTopics, setAllTopics] = useState<Topic[]>([]),
@@ -102,7 +101,6 @@ export function CourseAdmin() {
         await academicApi.updateCourse(editing.id, {
           name: name.trim(),
           description: description.trim(),
-          expectedVersion: editing.metadataVersion,
         })
       else {
         await academicApi.createCourse({
@@ -129,27 +127,18 @@ export function CourseAdmin() {
   function openLink(item: CatalogItem) {
     setLinking(item)
     setMajorId('')
-    setCourseType('required')
     setModalError('')
     setNotice('')
   }
   async function link(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!linking) return
-    const data = new FormData(e.currentTarget)
     setBusy(true)
     setModalError('')
     try {
       await academicApi.addMajorCourse({
         courseId: linking.id,
         majorId,
-        courseType,
-        ...(data.get('credits')
-          ? { credits: Number(data.get('credits')) }
-          : {}),
-        ...(data.get('semester')
-          ? { recommendedSemester: Number(data.get('semester')) }
-          : {}),
       })
       const major = majors.find((m) => m.id === majorId)
       setLinking(null)
@@ -446,41 +435,6 @@ export function CourseAdmin() {
               ))}
             </select>
           </label>
-          <label>
-            Loại môn
-            <select
-              value={courseType}
-              onChange={(e) =>
-                setCourseType(e.target.value as 'required' | 'elective')
-              }
-              disabled={busy}
-            >
-              <option value="required">Bắt buộc</option>
-              <option value="elective">Tự chọn</option>
-            </select>
-          </label>
-          <div className={styles.twoCols}>
-            <label>
-              Tín chỉ
-              <input
-                name="credits"
-                type="number"
-                min={0}
-                max={50}
-                disabled={busy}
-              />
-            </label>
-            <label>
-              Học kỳ đề xuất
-              <input
-                name="semester"
-                type="number"
-                min={1}
-                max={20}
-                disabled={busy}
-              />
-            </label>
-          </div>
           <div className={styles.modalActions}>
             <Button
               type="button"

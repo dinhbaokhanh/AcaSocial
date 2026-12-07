@@ -1,6 +1,6 @@
 import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from './client';
 import type { MajorCourse, PaginatedResponse } from '@/types';
-export interface CatalogItem { id: string; code: string | null; name: string; description: string; status: 'active' | 'inactive'; metadataVersion: number; createdAt?: string; updatedAt?: string; }
+export interface CatalogItem { id: string; code: string | null; name: string; description: string; status: 'active' | 'inactive'; createdAt?: string; updatedAt?: string; }
 export interface Topic { id: string; code: string; name: string; description: string; parentTopicId: string | null; status: 'active' | 'inactive'; createdAt?: string; updatedAt?: string; }
 /** Môn học trong danh sách quản trị: kèm số ngành, số chủ đề và id các liên kết ngành – môn (phòng môn học gắn vào đây). */
 export interface CourseItem extends CatalogItem { majorCount: number; topicCount: number; majorCourseIds: string[]; }
@@ -24,8 +24,8 @@ export const academicApi = {
   createMajor: (body: { code: string; name: string; description: string }) => apiPost<CatalogItem>('/api/majors', body, true),
   updateMajor: (id: string, body: { name?: string; description?: string; status?: 'active' | 'inactive' }) => apiPatch<CatalogItem>(`/api/majors/${id}`, body),
   createCourse: (body: { code: string; name: string; description: string }) => apiPost<CatalogItem>('/api/courses', body, true),
-  updateCourse: (id: string, body: { name: string; description: string; expectedVersion: number }) => apiPatch<CatalogItem>(`/api/courses/${id}`, body),
-  addMajorCourse: (body: { courseId: string; majorId: string; courseType: 'required' | 'elective'; credits?: number; recommendedSemester?: number }) => apiPost<MajorCourse>('/api/major-courses', body, true),
+  updateCourse: (id: string, body: { name: string; description: string }) => apiPatch<CatalogItem>(`/api/courses/${id}`, body),
+  addMajorCourse: (body: { courseId: string; majorId: string }) => apiPost<MajorCourse>('/api/major-courses', body, true),
   removeMajorCourse: (id: string) => apiDelete<void>(`/api/major-courses/${id}`),
   majorCourses: (majorId: string) => apiGet<MajorCourse[]>(`/api/majors/${majorId}/courses`),
   topics: () => allPages<TopicItem>('/api/topics'),

@@ -89,7 +89,7 @@ export class AcademicService {
     return this.db.getRepository(MajorCourse).find({
       where: { majorId },
       relations: ['course'],
-      order: { displayOrder: 'ASC' },
+      order: { course: { name: 'ASC' } },
     });
   }
 
@@ -141,8 +141,7 @@ export class AcademicService {
       const before = await m.findOne(Course, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!before) throw new NotFoundException('Course not found');
       const changes = { ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.description !== undefined ? { description: dto.description } : {}) };
-      const result = await m.createQueryBuilder().update(Course).set({ ...changes, metadataVersion: () => 'metadata_version + 1' }).where('id = :id AND metadata_version = :version', { id, version: dto.expectedVersion }).execute();
-      if (!result.affected) throw new ConflictException('Content changed; reload before editing');
+      await m.update(Course, { id }, changes);
       const after = await m.findOneByOrFail(Course, { id });
       await recordCatalogAudit(m, { entityId: id, actorId: actor, action: CatalogAuditAction.COURSE_UPDATED, before, after });
       return after;
@@ -172,12 +171,7 @@ export class AcademicService {
     ]);
     try {
       return await this.db.transaction(async m => {
-        const link = await m.save(MajorCourse, m.create(MajorCourse, {
-          ...dto,
-          recommendedSemester: dto.recommendedSemester ?? null,
-          displayOrder: dto.displayOrder ?? 0,
-          credits: dto.credits ?? null,
-        }));
+        const link = await m.save(MajorCourse, m.create(MajorCourse, { majorId: dto.majorId, courseId: dto.courseId }));
         await this.syncCourseStatus(m, dto.courseId, actor);
         return link;
       });
@@ -203,7 +197,7 @@ export class AcademicService {
     if (!before) throw new NotFoundException('Course not found');
     const status = (await m.exists(MajorCourse, { where: { courseId } })) ? CatalogStatus.ACTIVE : CatalogStatus.INACTIVE;
     if (before.status === status) return;
-    await m.createQueryBuilder().update(Course).set({ status, metadataVersion: () => 'metadata_version + 1' }).where('id = :id', { id: courseId }).execute();
+    await m.update(Course, { id: courseId }, { status });
     const after = await m.findOneByOrFail(Course, { id: courseId });
     await recordCatalogAudit(m, {
       entityId: courseId,

@@ -27,21 +27,23 @@ export class UserRoleAudit {
     name: 'old_role',
     type: 'varchar',
     length: USER_LIMITS.AUDIT_ROLE_MAX,
+    nullable: true,
   })
-  oldRole: Role;
+  oldRole: Role | null;
 
   @Column({
     name: 'new_role',
     type: 'varchar',
     length: USER_LIMITS.AUDIT_ROLE_MAX,
+    nullable: true,
   })
-  newRole: Role;
+  newRole: Role | null;
 
   @Column({ name: 'changed_by', type: 'uuid' })
   changedBy: string;
 
-  @Column({ type: 'text' })
-  reason: string;
+  @Column({ type: 'text', nullable: true })
+  reason: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

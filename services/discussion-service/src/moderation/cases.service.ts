@@ -127,7 +127,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
           },
           lock: { mode: 'pessimistic_write' },
         })) ??
-        (await enqueueDiscussionAnalysis(m, post, this.config.policyVersion));
+        (await enqueueDiscussionAnalysis(m, post));
       await m.insert(ContentReport, {
         entityId: post.id,
         reporterId: actor,
@@ -321,14 +321,14 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async analyze(job: AIModerationJob): Promise<AiAnalysisResult> {
-    const { step7Url, step7MaxChars, aiServiceUrl, aiTimeoutMs } = this.config;
+    const { step7Url, step7MaxChars, aiServiceUrl, aiTimeoutMs, policyVersion } = this.config;
     if (step7Url) {
       const chars = Array.from(job.content);
       const content =
         chars.length > step7MaxChars
           ? chars.slice(0, step7MaxChars).join('')
           : job.content;
-      return analyzeWithStep7(step7Url, job.title, content, job.policyVersion);
+      return analyzeWithStep7(step7Url, job.title, content, policyVersion);
     }
     const response = await fetch(`${aiServiceUrl}/internal/ai/moderate`, {
       method: 'POST',
@@ -339,7 +339,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
       body: JSON.stringify({
         title: job.title,
         content: job.content,
-        policyVersion: job.policyVersion,
+        policyVersion,
       }),
       signal: AbortSignal.timeout(aiTimeoutMs),
     });
@@ -452,7 +452,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
           const { discussionId } = await m.findOneByOrFail(ModerationCase, {
             id: job.moderationCaseId,
           });
-          await recordInferenceRun(m, job, discussionId, result);
+          await recordInferenceRun(m, job, discussionId, result, this.config.policyVersion);
         });
         this.logger.log(
           JSON.stringify({

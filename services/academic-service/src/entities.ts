@@ -1,10 +1,10 @@
 import {
   Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique, UpdateDateColumn,
 } from 'typeorm';
-import { ACADEMIC_LIMITS as L, CatalogStatus, CourseType } from './domain/academic.constants';
+import { ACADEMIC_LIMITS as L, CatalogStatus } from './domain/academic.constants';
 
 // Giữ đường import cũ cho các module đang dùng.
-export { CatalogStatus, CourseType } from './domain/academic.constants';
+export { CatalogStatus } from './domain/academic.constants';
 
 /** ERD Academic 1 — Major: ngành học của trường. */
 @Entity('Major')
@@ -28,14 +28,12 @@ export class Course {
   @Column({ type: 'varchar', length: L.CATALOG_NAME_MAX }) name: string;
   @Column({ type: 'text', default: '' }) description: string;
   @Column({ type: 'varchar', length: L.STATUS_MAX, default: CatalogStatus.ACTIVE }) status: CatalogStatus;
-  /** Tăng 1 sau mỗi lần sửa; phát hiện xung đột khi hai người cùng sửa. */
-  @Column({ name: 'metadata_version', type: 'int', default: 1 }) metadataVersion: number;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
 }
 
 /**
- * ERD Academic 3 — MajorCourse: môn học thuộc ngành và cách bố trí trong ngành.
+ * ERD Academic 3 — MajorCourse: môn học thuộc ngành.
  * Xóa ngành thì xóa liên kết (CASCADE); không xóa được môn còn thuộc ngành (RESTRICT).
  */
 @Entity('MajorCourse')
@@ -49,10 +47,6 @@ export class MajorCourse {
   @Column({ name: 'course_id', type: 'uuid' }) courseId: string;
   @ManyToOne(() => Course, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'course_id', foreignKeyConstraintName: 'FK_MajorCourse_course_id' }) course: Course;
-  @Column({ name: 'course_type', type: 'varchar', length: L.STATUS_MAX }) courseType: CourseType;
-  @Column({ name: 'recommended_semester', type: 'int', nullable: true }) recommendedSemester: number | null;
-  @Column({ name: 'display_order', type: 'int', default: 0 }) displayOrder: number;
-  @Column({ type: 'int', nullable: true }) credits: number | null;
 }
 
 /**
@@ -68,8 +62,6 @@ export class Topic {
   @Column({ type: 'varchar', length: L.TOPIC_CODE_MAX }) code: string;
   @Column({ type: 'varchar', length: L.TOPIC_NAME_MAX }) name: string;
   @Column({ type: 'text', default: '' }) description: string;
-  /** Từ khóa để AI Service gợi ý chủ đề cho bài đăng. */
-  @Column({ type: 'jsonb', default: () => "'[]'" }) keywords: string[];
   @Column({ name: 'parent_topic_id', type: 'uuid', nullable: true }) parentTopicId: string | null;
   @ManyToOne(() => Topic, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'parent_topic_id', foreignKeyConstraintName: 'FK_Topic_parent_topic_id' })

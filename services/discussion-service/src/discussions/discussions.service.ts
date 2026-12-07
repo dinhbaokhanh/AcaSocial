@@ -106,7 +106,7 @@ export class DiscussionsService {
         discussionId: post.id, contentVersion: post.contentVersion, title: post.title, content: post.content,
         revisionType: RevisionType.PUBLISHED, editedBy: authorId,
       });
-      if (this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post, this.moderation.policyVersion);
+      if (this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post);
       await this.outbox.event(m, 'discussion.created', { discussionId: post.id, title: post.title, recipientId: authorId });
       return post.id;
     });
@@ -219,7 +219,7 @@ export class DiscussionsService {
         await proposeTags(m, id, nextTags, post.contentVersion);
         await m.save(post);
         if (this.queuesAnalysis)
-          await enqueueDiscussionAnalysis(m, { id, contentVersion: post.contentVersion, title, content }, this.moderation.policyVersion);
+          await enqueueDiscussionAnalysis(m, { id, contentVersion: post.contentVersion, title, content });
         return;
       }
 
@@ -240,7 +240,7 @@ export class DiscussionsService {
         });
       }
       await m.save(post);
-      if (contentChanged && this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post, this.moderation.policyVersion);
+      if (contentChanged && this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post);
     });
     return this.findOne(id, user, false);
   }

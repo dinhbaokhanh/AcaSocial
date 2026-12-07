@@ -7,13 +7,6 @@ export const CatalogStatus = {
 } as const;
 export type CatalogStatus = ValueOf<typeof CatalogStatus>;
 
-/** MajorCourse.course_type: môn bắt buộc hoặc tự chọn trong ngành. */
-export const CourseType = {
-  REQUIRED: 'required',
-  ELECTIVE: 'elective',
-} as const;
-export type CourseType = ValueOf<typeof CourseType>;
-
 /** Độ dài cột theo ERD, dùng chung cho entity và DTO. */
 export const ACADEMIC_LIMITS = {
   CATALOG_CODE_MAX: 40,

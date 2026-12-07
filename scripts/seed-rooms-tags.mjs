@@ -89,9 +89,9 @@ for (const [major, list] of Object.entries(majorCourses)) {
 // ---- academic_db: "MajorCourse" ----
 const academicSql = ['BEGIN;'];
 for (const [major, list] of Object.entries(majorCourses))
-  list.forEach(([course, semester, credits, type], i) =>
-    academicSql.push(`INSERT INTO "MajorCourse" (id, major_id, course_id, course_type, recommended_semester, display_order, credits)
-      VALUES (${q(id(`major-course:${major}:${course}`))}, ${q(majors.get(major).id)}, ${q(courses.get(course).id)}, ${q(type)}, ${semester}, ${i}, ${credits})
+  list.forEach(([course]) =>
+    academicSql.push(`INSERT INTO "MajorCourse" (id, major_id, course_id)
+      VALUES (${q(id(`major-course:${major}:${course}`))}, ${q(majors.get(major).id)}, ${q(courses.get(course).id)})
       ON CONFLICT (major_id, course_id) DO NOTHING;`));
 academicSql.push('COMMIT;');
 
