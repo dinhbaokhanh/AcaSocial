@@ -24,10 +24,10 @@ export type Privacy = ValueOf<typeof Privacy>;
 
 /** Độ dài cột theo ERD, dùng chung cho entity và DTO. */
 export const USER_LIMITS = {
-  USERNAME_MAX: 100,
-  FULL_NAME_MAX: 100,
+  USERNAME_MAX: 255,
+  FULL_NAME_MAX: 255,
   EMAIL_MAX: 255,
   URL_MAX: 255,
   ROLE_MAX: 25,
-  AUDIT_ROLE_MAX: 20,
+  AUDIT_ROLE_MAX: 25,
 } as const;

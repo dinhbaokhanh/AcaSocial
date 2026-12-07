@@ -284,8 +284,6 @@ export interface MajorCourse {
   majorId: string;
   courseId: string;
   course: { id: string; code: string | null; name: string };
-  courseType: 'required' | 'elective';
-  recommendedSemester: number | null;
 }
 
 export interface TagSuggestion {

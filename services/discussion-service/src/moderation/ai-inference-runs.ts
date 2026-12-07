@@ -18,13 +18,15 @@ export interface AiAnalysisResult {
   [key: string]: unknown;
 }
 
-export async function recordInferenceRun(m: EntityManager, job: AIModerationJob, entityId: string, result: AiAnalysisResult) {
+export async function recordInferenceRun(
+  m: EntityManager, job: AIModerationJob, entityId: string, result: AiAnalysisResult, policyVersion: string,
+) {
   await m.query(
     `INSERT INTO ${TABLE} (id, inference_id, entity_type, entity_id, content_version, model_version, policy_version,
        recommended_action, raw_result)
      VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (inference_id) DO NOTHING`,
     [job.id, ContentKind.DISCUSSION, entityId, job.contentVersion, result.modelVersion ?? 'unknown',
-      job.policyVersion, result.recommendedAction, JSON.stringify(result)],
+      policyVersion, result.recommendedAction, JSON.stringify(result)],
   );
 }
 

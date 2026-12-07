@@ -13,7 +13,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { ACADEMIC_LIMITS as L, CatalogStatus, CourseType } from './domain/academic.constants';
+import { ACADEMIC_LIMITS as L, CatalogStatus } from './domain/academic.constants';
 import { valuesOf } from './domain/enum.util';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -36,12 +36,6 @@ export class CatalogDto {
 export class MajorCourseDto {
   @IsUUID() majorId: string;
   @IsUUID() courseId: string;
-  @IsIn(valuesOf(CourseType)) courseType: CourseType;
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsInt() @Min(1) @Max(20) recommendedSemester?: number | null;
-  @IsOptional() @IsInt() @Min(0) displayOrder?: number;
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsInt() @Min(0) @Max(50) credits?: number | null;
 }
 
 export class TopicDto {
@@ -73,7 +67,6 @@ export class UpdateTopicDto extends UpdateCatalogDto {
 }
 
 export class UpdateCourseDto {
-  @IsInt() @Min(1) expectedVersion: number;
   @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString() @Length(2, L.CATALOG_NAME_MAX) name?: string;
   @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString() @Length(0, 10000) description?: string;
 }

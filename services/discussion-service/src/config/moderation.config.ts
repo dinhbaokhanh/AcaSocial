@@ -14,7 +14,7 @@ function int(name: string, fallback: number, min = 1): number {
  * ghi đè bằng biến môi trường, thay vì viết cứng trong service hoặc câu SQL.
  */
 export const moderationConfig = registerAs('moderation', () => ({
-  /** Phiên bản chính sách/prompt ghi vào AIModerationJob.policy_version. */
+  /** Phiên bản chính sách/prompt gửi kèm khi phân tích và ghi vào ai_inference_runs.policy_version. */
   policyVersion: process.env.MODERATION_POLICY_VERSION?.trim() || 'v1',
   /** Chu kỳ worker quét hàng đợi AIModerationJob (ms). */
   workerIntervalMs: int('AI_JOB_POLL_INTERVAL_MS', 3000, 100),

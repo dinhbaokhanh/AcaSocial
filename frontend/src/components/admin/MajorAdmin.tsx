@@ -13,7 +13,6 @@ import {
 } from '@/lib/api/academic'
 import { useConfirm } from '@/lib/confirm/context'
 import { Button } from '@/components/ui/Button'
-import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import type { MajorCourse } from '@/types'
 import {
@@ -349,15 +348,13 @@ export function MajorAdmin() {
           </p>
         )}
         <AdminTable
-          columns={5}
+          columns={3}
           loading={coursesLoading}
           empty="Ngành chưa có môn học nào. Gắn môn vào ngành ở tab Môn học."
           head={
             <tr>
               <th scope="col">Mã môn</th>
               <th scope="col">Môn học</th>
-              <th scope="col">Loại</th>
-              <th scope="col">Học kỳ</th>
               <th scope="col" className={styles.actionsCol}>
                 Thao tác
               </th>
@@ -370,16 +367,6 @@ export function MajorAdmin() {
                 <code className={styles.code}>{row.course.code ?? '—'}</code>
               </td>
               <td data-label="Môn học">{row.course.name}</td>
-              <td data-label="Loại">
-                <Badge
-                  variant={
-                    row.courseType === 'required' ? 'primary' : 'default'
-                  }
-                >
-                  {row.courseType === 'required' ? 'Bắt buộc' : 'Tự chọn'}
-                </Badge>
-              </td>
-              <td data-label="Học kỳ">{row.recommendedSemester ?? '—'}</td>
               <td data-label="Thao tác">
                 <div className={styles.rowActions}>
                   <Button

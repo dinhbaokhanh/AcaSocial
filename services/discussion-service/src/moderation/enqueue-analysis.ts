@@ -10,7 +10,6 @@ import { CaseStatus } from '../domain/moderation.constants';
 export async function enqueueDiscussionAnalysis(
   m: EntityManager,
   post: { id: string; contentVersion: number; title: string; content: string },
-  policyVersion: string,
 ): Promise<ModerationCase> {
   const item = await m.save(ModerationCase, m.create(ModerationCase, {
     entityId: post.id,
@@ -23,7 +22,6 @@ export async function enqueueDiscussionAnalysis(
     caseId: item.id,
     moderationCaseId: item.id,
     contentVersion: post.contentVersion,
-    policyVersion,
     title: post.title,
     content: post.content,
   });

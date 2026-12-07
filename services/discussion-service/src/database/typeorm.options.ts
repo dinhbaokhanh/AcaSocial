@@ -33,6 +33,7 @@ import { ContentReport } from '../moderation/entities/content-report.entity';
 import { ModerationReview } from '../moderation/entities/moderation-review.entity';
 import { ModerationAuditLog } from '../moderation/entities/moderation-audit-log.entity';
 import { AlignErd1792400000000 } from './migrations/1792400000000-align-erd.migration';
+import { AiJobDropPolicyVersion1792500000000 } from './migrations/1792500000000-ai-job-drop-policy-version.migration';
 
 /** 18 bảng của Discussion Service theo ERD, cộng bảng hạ tầng anonymous_aliases. */
 export const ENTITIES = [
@@ -62,4 +63,5 @@ export const MIGRATIONS = [
   AiCases1791800000000,
   DiscussionOnly1792200000000,
   AlignErd1792400000000,
+  AiJobDropPolicyVersion1792500000000,
 ];
