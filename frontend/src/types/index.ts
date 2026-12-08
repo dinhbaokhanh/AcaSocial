@@ -13,10 +13,10 @@ export type PostStatus = "open" | "closed";
 export type VoteType = "upvote" | "downvote";
 export type TargetType = "discussion" | "comment";
 export type SortBy = "newest" | "oldest" | "most_votes" | "most_comments";
-export type RoomType = "major" | "course" | "event" | "forum";
+export type RoomType = "major" | "course" | "forum";
 export type CreatingPolicy = "anyone" | "staff_only";
 export type ReviewPolicy = "direct" | "approval";
-export type RoomStatus = "draft" | "active" | "read_only" | "archived";
+export type RoomStatus = "active" | "read_only" | "archived";
 /** Trạng thái kiểm duyệt bài viết; pending/approved hiển thị công khai, held/hidden thì ẩn. */
 export type ModerationStatus = "pending" | "approved" | "held" | "hidden";
 
@@ -73,8 +73,6 @@ export interface Room {
   roomType: RoomType;
   parentDiscussionRoomId: string | null;
   status: RoomStatus;
-  startAt: string | null;
-  endAt: string | null;
   /** Lấy từ DiscussionRoomConfig. */
   creatingPolicy: CreatingPolicy;
   reviewPolicy: ReviewPolicy;
@@ -148,6 +146,8 @@ export interface CommentHelpful {
   /** Số giảng viên đánh dấu phiên bản trước. */
   outdatedTeacherCount: number;
   markedByMe: boolean;
+  /** Tác giả bài đã đánh dấu bình luận khác. */
+  movesAuthorMark?: boolean;
 }
 
 export interface Comment {

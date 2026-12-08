@@ -1,10 +1,10 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { CreatingPolicy, DEFAULT_ROOM_CONFIG, ReviewPolicy } from '../../domain/room.constants';
 import { DiscussionRoom } from './discussion-room.entity';
 
 /** ERD 1.2 — DiscussionRoomConfig: chính sách tạo nội dung và kiểm duyệt của phòng. */
 @Entity('DiscussionRoomConfig')
-@Index('IDX_DiscussionRoomConfig_discussion_room_id', ['discussionRoomId'])
+@Unique('UQ_DiscussionRoomConfig_discussion_room_id', ['discussionRoomId'])
 export class DiscussionRoomConfig {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_DiscussionRoomConfig' })
   id: string;
@@ -18,7 +18,7 @@ export class DiscussionRoomConfig {
   @Column({ name: 'discussion_room_id', type: 'uuid' })
   discussionRoomId: string;
 
-  @ManyToOne(() => DiscussionRoom, (room) => room.configs, { onDelete: 'CASCADE' })
+  @OneToOne(() => DiscussionRoom, (room) => room.config, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'discussion_room_id', foreignKeyConstraintName: 'FK_DiscussionRoomConfig_discussion_room_id' })
   discussionRoom?: DiscussionRoom;
 }

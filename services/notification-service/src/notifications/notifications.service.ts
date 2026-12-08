@@ -5,7 +5,6 @@ import { Subject, filter } from "rxjs"
 import { InboxEvent } from "./entities/inbox-event.entity"
 import { Notification } from "./entities/notification.entity"
 import { ConfigService } from '@nestjs/config'
-import { isUUID } from 'class-validator'
 import { contextualBody } from './notification-content'
 import { DomainEvent, validateDomainEvent } from './domain-event'
 export type { DomainEvent } from './domain-event'
@@ -37,16 +36,13 @@ export class NotificationsService {
     const recipientId = String(
       event.data.recipientId ?? event.data.receiverId ?? "",
     )
-    const isReport = event.eventType === 'content.reported'
-    if (!isReport && !recipientId) return []
+    if (!recipientId) return []
 
     // The atomic claim below remains the authority for concurrent deliveries.
     // Skip identity lookup for already committed events, even if identity is down.
     if (await this.notifications.manager.existsBy(InboxEvent, { eventId: event.eventId })) return []
 
-    // Only persist a link to the protected case. Report details stay in Discussion.
-    const data: Record<string, unknown> = isReport ? { caseId: event.data.caseId } : { ...event.data }
-    const recipients = isReport ? await this.reportRecipients() : [recipientId]
+    const data: Record<string, unknown> = { ...event.data }
     if (event.eventType === 'comment.created') {
       if (data.isAnonymous === true) {
         data.actorId = null
@@ -81,10 +77,10 @@ export class NotificationsService {
         .orIgnore()
         .returning(["eventId"])
         .execute()
-      if (claim.raw.length === 0 || recipients.length === 0) return []
-      return manager.save(
+      if (claim.raw.length === 0) return []
+      return [await manager.save(
         Notification,
-        recipients.map((recipientId) => manager.create(Notification, {
+        manager.create(Notification, {
           recipientId,
           actorId: this.optionalString(
             data.actorId ?? data.senderId,
@@ -93,25 +89,11 @@ export class NotificationsService {
           title: this.titleFor(event.eventType),
           body: contextualBody(event.eventType, data) ?? this.bodyFor(event.eventType),
           data,
-          priority: isReport || event.eventType.startsWith("system.") ? "high" : "normal",
+          priority: event.eventType.startsWith("system.") ? "high" : "normal",
           readAt: null,
-        })),
-      )
+        }),
+      )]
     })
-  }
-
-  private async reportRecipients(): Promise<string[]> {
-    const base = this.config.getOrThrow<string>('IDENTITY_SERVICE_URL')
-    const response = await fetch(`${base}/internal/users/report-recipients`, {
-      headers: { 'X-Internal-Token': this.config.getOrThrow<string>('INTERNAL_SERVICE_TOKEN') },
-      signal: AbortSignal.timeout(3000),
-    })
-    if (!response.ok) throw new Error(`Identity report recipients lookup failed: ${response.status}`)
-    const recipients = await response.json() as { ids?: unknown }
-    if (!Array.isArray(recipients?.ids) || !recipients.ids.every((id: unknown) => typeof id === 'string' && isUUID(id))) {
-      throw new Error('Identity report recipients lookup returned invalid IDs')
-    }
-    return [...new Set<string>(recipients.ids)]
   }
 
   listForUser(recipientId: string, limit: number) {
@@ -157,7 +139,6 @@ export class NotificationsService {
 
   private titleFor(type: string): string {
     const titles: Record<string, string> = {
-      "content.reported": "Bài viết có báo cáo vi phạm",
       "comment.marked_helpful": "Bình luận của bạn được đánh dấu hữu ích",
       "mention.created": "Bạn được nhắc đến",
       "user.followed": "Bạn có người theo dõi mới",
@@ -170,7 +151,6 @@ export class NotificationsService {
 
   private bodyFor(type: string): string {
     const bodies: Record<string, string> = {
-      "content.reported": "Mở hồ sơ kiểm duyệt để xem lý do và xử lý báo cáo.",
       "comment.marked_helpful": "Một bình luận của bạn vừa được đánh dấu hữu ích.",
       "mention.created": "Bạn vừa được nhắc đến trong một cuộc thảo luận.",
       "user.followed": "Một người dùng vừa bắt đầu theo dõi bạn.",

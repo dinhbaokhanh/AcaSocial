@@ -113,20 +113,21 @@ Lược đồ do migration quản lý (`src/database/`), **không dùng synchron
 
 | Nhóm | Bảng |
 | --- | --- |
-| Phòng | `DiscussionRoom`, `DiscussionRoomConfig` (`creating_policy`, `review_policy`), `RoomAcademicBinding` |
+| Phòng | `DiscussionRoom`, `DiscussionRoomConfig` (`creating_policy`, `review_policy`; UQ `discussion_room_id`), `DiscussionRoomConfigAudit`, `RoomAcademicBinding` |
 | Bài viết | `Discussion`, `DiscussionRevision` (UQ `discussion_id, content_version`), `DiscussionMedia` |
 | Bình luận | `Comment`, `CommentRevision`, `CommentHelpfulMark` (UQ `comment_id, marker_id`) |
 | Tag | `Tag` (UQ `name`), `DiscussionTagAssignment` (nguồn `user`/`ai`, trạng thái `assigned`/`suggested`/`accepted`/`rejected`) |
 | Bình chọn | `DiscussionVote`, `CommentVote` |
-| Kiểm duyệt | `ModerationCase`, `AIModerationJob`, `ContentReport`, `ModerationReview`, `ModerationAuditLog` |
+| Kiểm duyệt | `ModerationCase`, `AIModerationJob`, `ContentReport`, `ModerationReview`, `ModerationAudit` |
 
-Bảng hạ tầng ngoài ERD được giữ lại: `discussion_outbox`, `anonymous_aliases`, `ai_inference_runs` (kết quả AI đầy đủ), `catalog_audits`, `room_policy_audits`. Mọi câu SQL thô tới các bảng này nằm trong một file trợ giúp duy nhất cho mỗi bảng (`common/infra-audit.ts`, `moderation/ai-inference-runs.ts`, `events/outbox.service.ts`).
+Bảng hạ tầng ngoài ERD được giữ lại: `discussion_outbox`, `anonymous_aliases`, `ai_inference_runs` (kết quả AI đầy đủ), `catalog_audits`. Mọi câu SQL thô tới các bảng này nằm trong một file trợ giúp duy nhất cho mỗi bảng (`common/infra-audit.ts`, `moderation/ai-inference-runs.ts`, `events/outbox.service.ts`).
 
 Một số điểm cần biết:
 - `Discussion.visibility` là boolean, luôn suy ra từ `moderation_status` (`pending`/`approved` → hiển thị; `held`/`hidden` → ẩn) qua `visibilityOf()`.
 - Bản sửa chờ duyệt là một `DiscussionRevision` có `revision_type = 'pending'`; `Discussion.pending_revision` là cờ boolean. Tag đề xuất của bản sửa là các `DiscussionTagAssignment` trạng thái `suggested`.
 - ERD không có cột lý do báo cáo nên lý do được ghi ở đầu `ContentReport.details` dạng `[spam] mô tả` (`moderation/report-details.ts`).
-- Giữ đúng chính tả ERD: `AIModerationJob.attemps`, `Discussion.comment_lock_by`.
+- Tác giả bài viết chỉ đánh dấu hữu ích một bình luận mỗi bài; giảng viên không giới hạn.
+- Kiểm duyệt viên không xóa bài, chỉ `allow`/`hold`/`hide`.
 
 ## Chống viết cứng (hard-code)
 

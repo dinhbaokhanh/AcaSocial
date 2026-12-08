@@ -237,7 +237,11 @@ function CommentEntry({
                       )
                     }
                   >
-                    {helpful?.markedByMe ? "Bỏ đánh dấu hữu ích" : "Đánh dấu hữu ích"}
+                    {helpful?.markedByMe
+                      ? "Bỏ đánh dấu hữu ích"
+                      : helpful?.movesAuthorMark
+                        ? "Chuyển đánh dấu hữu ích sang bình luận này"
+                        : "Đánh dấu hữu ích"}
                   </Button>
                 )}
               </>

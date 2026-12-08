@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { Role, User } from './user.entity';
+import { User } from './user.entity';
 import { DisplayUsersDto } from './dto/display-users.dto';
 import { ResolveUsernamesDto } from './dto/resolve-usernames.dto';
 
@@ -42,15 +42,6 @@ export class InternalUsersController {
       where: { username: In(dto.usernames) },
       select: { id: true, username: true },
     });
-  }
-
-  @Get('report-recipients')
-  async reportRecipients() {
-    const admins = await this.users.find({
-      where: { role: Role.ADMIN, isVerified: true },
-      select: { id: true },
-    });
-    return { ids: admins.map(({ id }) => id) };
   }
 
   @Get(':id/display')

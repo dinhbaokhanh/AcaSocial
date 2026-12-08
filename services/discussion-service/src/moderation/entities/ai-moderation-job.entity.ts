@@ -1,22 +1,17 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
-import { AiJobState } from '../../domain/moderation.constants';
+import { AiJobStatus } from '../../domain/moderation.constants';
 import { ModerationCase } from './moderation-case.entity';
 
 /**
- * ERD 1.15 — AIModerationJob: hàng đợi kiểm duyệt tự động.
- * Giữ đúng ERD: có cả case_id (khóa nghiệp vụ, duy nhất cùng content_version) và moderation_case_id (khóa ngoại);
- * hai cột luôn mang cùng giá trị. Tên cột `attemps` giữ đúng chính tả của ERD.
+ * ERD 1.16 — AIModerationJob: hàng đợi kiểm duyệt tự động.
  * result chỉ lưu kết luận ngắn (hành động AI đề xuất); kết quả đầy đủ nằm ở bảng hạ tầng ai_inference_runs.
  */
 @Entity('AIModerationJob')
-@Unique('UQ_AIModerationJob_case_id_content_version', ['caseId', 'contentVersion'])
-@Index('IDX_AIModerationJob_state_available_at', ['state', 'availableAt'])
+@Unique('UQ_AIModerationJob_moderation_case_id_content_version', ['moderationCaseId', 'contentVersion'])
+@Index('IDX_AIModerationJob_status_available_at', ['status', 'availableAt'])
 export class AIModerationJob {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_AIModerationJob' })
   id: string;
-
-  @Column({ name: 'case_id', type: 'uuid' })
-  caseId: string;
 
   @Column({ name: 'content_version', type: 'int' })
   contentVersion: number;
@@ -27,14 +22,14 @@ export class AIModerationJob {
   @Column({ type: 'text' })
   content: string;
 
-  @Column({ type: 'varchar', length: 20, default: AiJobState.PENDING })
-  state: AiJobState;
+  @Column({ type: 'varchar', length: 20, default: AiJobStatus.PENDING })
+  status: AiJobStatus;
 
   @Column({ name: 'available_at', type: 'timestamptz', default: () => 'now()' })
   availableAt: Date;
 
-  @Column({ name: 'attemps', type: 'int', default: 0 })
-  attemps: number;
+  @Column({ type: 'int', default: 0 })
+  attempt: number;
 
   @Column({ name: 'lease_until', type: 'timestamptz', nullable: true })
   leaseUntil: Date | null;

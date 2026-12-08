@@ -4,10 +4,11 @@ import { GatewayUser } from '../common/decorators/current-user.decorator';
 import { authenticated, isStaff, requireAdmin, requireStaff } from '../common/content-policy';
 import { AcademicReferenceService } from '../common/academic-reference.service';
 import { OutboxService } from '../events/outbox.service';
-import { CatalogAuditAction, policyHistory, recordCatalogAudit, recordPolicyAudit } from '../common/infra-audit';
+import { CatalogAuditAction, recordCatalogAudit } from '../common/infra-audit';
 import { CreateRoomDto, ListRoomsQueryDto, UpdateRoomConfigDto, UpdateRoomDto, UpdateRoomStatusDto } from './room.dto';
 import { DiscussionRoom } from './entities/discussion-room.entity';
 import { DiscussionRoomConfig } from './entities/discussion-room-config.entity';
+import { DiscussionRoomConfigAudit } from './entities/discussion-room-config-audit.entity';
 import { RoomAcademicBinding } from './entities/room-academic-binding.entity';
 import { Discussion } from '../discussions/entities/discussion.entity';
 import {
@@ -37,8 +38,6 @@ export class RoomsService {
   async create(dto: CreateRoomDto, user: GatewayUser) {
     requireAdmin(user);
     const actor = user.id!;
-    if (dto.startAt && dto.endAt && dto.endAt <= dto.startAt)
-      throw new BadRequestException('endAt must be after startAt');
     const parent = dto.parentDiscussionRoomId
       ? await this.db.getRepository(DiscussionRoom).findOneBy({ id: dto.parentDiscussionRoomId })
       : null;
@@ -52,12 +51,9 @@ export class RoomsService {
         description: dto.description ?? '',
         roomType: dto.roomType,
         parentDiscussionRoomId: parent?.id ?? null,
-        // Phòng sự kiện có lịch bắt đầu trong tương lai được tạo ở trạng thái nháp.
-        status: dto.roomType === RoomType.EVENT && dto.startAt && dto.startAt > new Date()
-          ? RoomStatus.DRAFT : RoomStatus.ACTIVE,
+        status: RoomStatus.ACTIVE,
         createdBy: actor,
-        startAt: dto.startAt ?? null,
-        endAt: dto.endAt ?? null,
+        updatedBy: actor,
       }));
       await m.insert(DiscussionRoomConfig, {
         discussionRoomId: room.id,
@@ -118,6 +114,7 @@ export class RoomsService {
       const before = { ...room };
       if (dto.name !== undefined) room.name = dto.name;
       if (dto.description !== undefined) room.description = dto.description;
+      room.updatedBy = user.id!;
       await m.save(room);
       await recordCatalogAudit(m, { entityId: id, actorId: user.id!, action: CatalogAuditAction.ROOM_UPDATED, before, after: room });
     });
@@ -133,6 +130,7 @@ export class RoomsService {
         throw new BadRequestException('Invalid room status transition');
       const before = { ...room };
       room.status = dto.status;
+      room.updatedBy = user.id!;
       await m.save(room);
       await recordCatalogAudit(m, {
         entityId: id, actorId: user.id!, action: CatalogAuditAction.ROOM_STATUS_CHANGED,
@@ -184,13 +182,12 @@ export class RoomsService {
     };
   }
 
-  /** Cấu hình hiệu lực của từng phòng (bản ghi DiscussionRoomConfig mới nhất, hoặc mặc định). */
+  /** Cấu hình của từng phòng, thiếu thì dùng mặc định. */
   async configs(roomIds: string[], m: EntityManager = this.db.manager) {
     const rows = roomIds.length ? await m.findBy(DiscussionRoomConfig, { discussionRoomId: In(roomIds) }) : [];
-    return new Map<string, RoomPolicy>(roomIds.map((id) => {
-      const row = rows.filter((r) => r.discussionRoomId === id).at(-1);
-      return [id, row ?? { ...DEFAULT_ROOM_CONFIG }];
-    }));
+    return new Map<string, RoomPolicy>(roomIds.map((id) => [
+      id, rows.find((r) => r.discussionRoomId === id) ?? { ...DEFAULT_ROOM_CONFIG },
+    ]));
   }
 
   async assertCanPost(roomId: string, user: GatewayUser) {
@@ -208,7 +205,12 @@ export class RoomsService {
 
   async policyHistory(roomId: string, user: GatewayUser) {
     requireStaff(user);
-    return policyHistory(this.db.manager, roomId);
+    return this.db.getRepository(DiscussionRoomConfigAudit).createQueryBuilder('a')
+      .innerJoin('a.discussionRoomConfig', 'c')
+      .where('c.discussionRoomId = :roomId', { roomId })
+      .orderBy('a.createdAt', 'DESC')
+      .take(50)
+      .getMany();
   }
 
   async updateConfig(roomId: string, dto: UpdateRoomConfigDto, user: GatewayUser) {
@@ -218,13 +220,23 @@ export class RoomsService {
     await this.db.transaction(async (m) => {
       const room = await m.findOne(DiscussionRoom, { where: { id: roomId }, lock: { mode: 'pessimistic_write' } });
       if (!room) throw new NotFoundException('Room not found');
-      let config = (await m.find(DiscussionRoomConfig, { where: { discussionRoomId: roomId } })).at(-1);
+      let config = await m.findOneBy(DiscussionRoomConfig, { discussionRoomId: roomId });
       config ??= m.create(DiscussionRoomConfig, { discussionRoomId: roomId, ...DEFAULT_ROOM_CONFIG });
-      const before = { creatingPolicy: config.creatingPolicy, reviewPolicy: config.reviewPolicy };
+      const old = { creatingPolicy: config.creatingPolicy, reviewPolicy: config.reviewPolicy };
       if (dto.creatingPolicy !== undefined) config.creatingPolicy = dto.creatingPolicy;
       if (dto.reviewPolicy !== undefined) config.reviewPolicy = dto.reviewPolicy;
-      await m.save(config);
-      await recordPolicyAudit(m, { roomId, actorId: user.id!, before, after: dto });
+      if (config.id && config.creatingPolicy === old.creatingPolicy && config.reviewPolicy === old.reviewPolicy) return;
+      config = await m.save(config);
+      room.updatedBy = user.id!;
+      await m.save(room);
+      await m.insert(DiscussionRoomConfigAudit, {
+        oldCreatingPolicy: old.creatingPolicy,
+        oldReviewPolicy: old.reviewPolicy,
+        newCreatingPolicy: config.creatingPolicy,
+        newReviewPolicy: config.reviewPolicy,
+        changedBy: user.id!,
+        discussionRoomConfigId: config.id,
+      });
     });
     return this.findOne(roomId, user);
   }

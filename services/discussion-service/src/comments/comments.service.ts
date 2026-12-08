@@ -155,7 +155,7 @@ export class CommentsService {
     return { message: 'Comment deleted successfully' };
   }
 
-  /** Đánh dấu bình luận là hữu ích. Gọi lại khi đã đánh dấu thì không tạo thêm bản ghi. */
+  /** Đánh dấu bình luận là hữu ích. Tác giả bài chỉ giữ một dấu mỗi bài: dấu cũ bị gỡ khi đánh dấu bình luận khác. */
   async markHelpful(id: string, user: GatewayUser) {
     const markerId = authenticated(user);
     await this.db.transaction(async (m) => {
@@ -165,10 +165,15 @@ export class CommentsService {
       const role = helpfulMarkerRole(post, user);
       if (!role) throw new ForbiddenException('Only the post author or a teacher can mark comments as helpful');
       if (comment.authorId === markerId) throw new BadRequestException('You cannot mark your own comment');
+      if (role === HelpfulMarkerRole.AUTHOR) {
+        const others = await this.activeAuthorMarks(m, post.id, markerId);
+        const moved = others.filter((mark) => mark.commentId !== id).map((mark) => mark.id);
+        if (moved.length) await m.update(CommentHelpfulMark, { id: In(moved) }, { revokedAt: new Date() });
+      }
       const previous = await m.findOne(CommentHelpfulMark, { where: { commentId: id, markerId }, lock: { mode: 'pessimistic_write' } });
       if (!previous)
         await m.insert(CommentHelpfulMark, {
-          commentId: id, discussionId: post.id, markerId, markerRole: role, commentVersion: comment.contentVersion,
+          commentId: id, markerId, markerRole: role, commentVersion: comment.contentVersion,
         });
       else if (previous.revokedAt || previous.commentVersion !== comment.contentVersion)
         await m.update(CommentHelpfulMark, { id: previous.id }, {
@@ -194,6 +199,16 @@ export class CommentsService {
     return this.presentOne(id, user);
   }
 
+  private activeAuthorMarks(m: EntityManager, discussionId: string, markerId: string) {
+    return m.createQueryBuilder(CommentHelpfulMark, 'mark')
+      .innerJoin(Comment, 'c', 'c.id = mark.commentId')
+      .where('c.discussionId = :discussionId', { discussionId })
+      .andWhere('mark.markerId = :markerId', { markerId })
+      .andWhere('mark.markerRole = :role', { role: HelpfulMarkerRole.AUTHOR })
+      .andWhere('mark.revokedAt IS NULL')
+      .getMany();
+  }
+
   private saveRevision(m: EntityManager, comment: Comment, editorId: string) {
     return m.save(CommentRevision, m.create(CommentRevision, {
       commentId: comment.id, contentVersion: comment.contentVersion, content: comment.content, editedBy: editorId,
@@ -213,6 +228,9 @@ export class CommentsService {
       ? await this.db.getRepository(CommentHelpfulMark).findBy({ commentId: In(items.map((c) => c.id)), revokedAt: IsNull() })
       : [];
     const role = helpfulMarkerRole(post, user);
+    const authorMarks = role === HelpfulMarkerRole.AUTHOR
+      ? await this.activeAuthorMarks(this.db.manager, post.id, user.id!)
+      : [];
     const open = post.status !== PostStatus.CLOSED;
     return presented.map((item, index) => {
       const source = items[index];
@@ -227,6 +245,7 @@ export class CommentsService {
           teacherCount: teachers.filter(current).length,
           outdatedTeacherCount: teachers.filter((mark) => !current(mark)).length,
           markedByMe: !!user.id && own.some((mark) => mark.markerId === user.id),
+          movesAuthorMark: authorMarks.some((mark) => mark.commentId !== source.id),
         },
         canMarkHelpful: !!role && open && item.canInteract && !source.deletedAt && source.authorId !== user.id,
         canVote: item.canVote && open,

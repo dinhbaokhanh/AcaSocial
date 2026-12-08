@@ -25,6 +25,7 @@ export function TopicAdmin() {
   const [code, setCode] = useState(''),
     [name, setName] = useState(''),
     [description, setDescription] = useState(''),
+    [keywords, setKeywords] = useState(''),
     [parentId, setParentId] = useState(''),
     [status, setStatus] = useState<'active' | 'inactive'>('active')
   const [busy, setBusy] = useState(false),
@@ -58,6 +59,7 @@ export function TopicAdmin() {
     setCode(item?.code ?? '')
     setName(item?.name ?? '')
     setDescription(item?.description ?? '')
+    setKeywords(item?.keywords.join(', ') ?? '')
     setParentId(item?.parentTopicId ?? '')
     setStatus(item?.status ?? 'active')
     setModalError('')
@@ -71,6 +73,7 @@ export function TopicAdmin() {
     const body = {
       name: name.trim(),
       description: description.trim(),
+      keywords: keywords.split(','),
       parentTopicId: parentId || null,
     }
     try {
@@ -152,6 +155,11 @@ export function TopicAdmin() {
               {item.description && (
                 <span className={styles.desc}>{item.description}</span>
               )}
+              {item.keywords.length > 0 && (
+                <span className={styles.desc}>
+                  Từ khóa: {item.keywords.join(', ')}
+                </span>
+              )}
             </td>
             <td data-label="Chủ đề cha">
               {(item.parentTopicId && nameById.get(item.parentTopicId)) || '—'}
@@ -224,6 +232,15 @@ export function TopicAdmin() {
               maxLength={10000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <label>
+            Từ khóa
+            <input
+              value={keywords}
+              onChange={(e) => setKeywords(e.target.value)}
+              placeholder="Cách nhau bằng dấu phẩy, ví dụ: đệ quy, quy hoạch động"
               disabled={busy}
             />
           </label>

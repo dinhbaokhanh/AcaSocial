@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { InboxEvent } from './notifications/entities/inbox-event.entity';
 import { Notification } from './notifications/entities/notification.entity';
 import { NotificationsModule } from './notifications/notifications.module';
+import { DropReportNotifications1792600000000 } from './database/migrations/1792600000000-drop-report-notifications.migration';
 
 @Module({
   imports: [
@@ -20,6 +21,8 @@ import { NotificationsModule } from './notifications/notifications.module';
         database: config.get<string>('DB_NAME'),
         entities: [Notification, InboxEvent],
         synchronize: true,
+        migrations: [DropReportNotifications1792600000000],
+        migrationsRun: true,
         logging: false,
       }),
     }),

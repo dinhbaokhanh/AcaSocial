@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { Comment } from './comment.entity';
 
-/** ERD 1.7 — CommentRevision: lịch sử phiên bản nội dung bình luận. */
+/** ERD 1.10 — CommentRevision: lịch sử phiên bản nội dung bình luận. */
 @Entity('CommentRevision')
 @Unique('UQ_CommentRevision_comment_id_content_version', ['commentId', 'contentVersion'])
 export class CommentRevision {

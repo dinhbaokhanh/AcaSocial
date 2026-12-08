@@ -4,7 +4,6 @@ import { ValueOf } from './enum.util';
 export const RoomType = {
   MAJOR: 'major',
   COURSE: 'course',
-  EVENT: 'event',
   FORUM: 'forum',
 } as const;
 export type RoomType = ValueOf<typeof RoomType>;
@@ -14,7 +13,6 @@ export const ACADEMIC_ROOM_TYPES: readonly RoomType[] = [RoomType.MAJOR, RoomTyp
 
 /** DiscussionRoom.status */
 export const RoomStatus = {
-  DRAFT: 'draft',
   ACTIVE: 'active',
   READ_ONLY: 'read_only',
   ARCHIVED: 'archived',
@@ -23,7 +21,6 @@ export type RoomStatus = ValueOf<typeof RoomStatus>;
 
 /** Các bước chuyển trạng thái phòng hợp lệ. */
 export const ROOM_STATUS_TRANSITIONS: Readonly<Record<RoomStatus, readonly RoomStatus[]>> = {
-  [RoomStatus.DRAFT]: [RoomStatus.ACTIVE],
   [RoomStatus.ACTIVE]: [RoomStatus.READ_ONLY],
   [RoomStatus.READ_ONLY]: [RoomStatus.ACTIVE, RoomStatus.ARCHIVED],
   [RoomStatus.ARCHIVED]: [RoomStatus.ACTIVE],

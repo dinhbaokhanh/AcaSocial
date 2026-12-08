@@ -69,7 +69,7 @@ export const moderationApi = {
       `/api/moderation/pending?${new URLSearchParams({ status, page: String(page), ...(discussionRoomId ? { discussionRoomId } : {}), ...(search ? { search } : {}) })}`,
       { method: "GET", auth: true, signal },
     ),
-  review: (item: ReviewTarget, decision: ReviewDecision | "delete", note: string) =>
+  review: (item: ReviewTarget, decision: ReviewDecision, note: string) =>
     apiPatch(`/api/moderation/${item.entityType}/${item.id}`, {
       decision,
       expectedModerationStatus: item.moderationStatus,

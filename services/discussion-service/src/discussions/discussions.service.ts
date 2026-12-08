@@ -83,7 +83,7 @@ export class DiscussionsService {
       throw new BadRequestException('Selected course does not belong to the room major');
     if (selected && binding?.majorCourseId && selected.majorCourseId !== binding.majorCourseId)
       throw new BadRequestException('Course room fixes the academic context');
-    const aiChoices = new Map((dto.aiTags ?? []).filter((t) => tagIds.includes(t.tagId)).map((t) => [t.tagId, t.topicId ?? null]));
+    const aiChoices = new Set((dto.aiTags ?? []).map((t) => t.tagId).filter((tagId) => tagIds.includes(tagId)));
 
     const id = await this.db.transaction(async (m) => {
       await lockRoomForWrite(m, room.id);
@@ -101,7 +101,7 @@ export class DiscussionsService {
         majorCourseId: selected?.majorCourseId ?? binding?.majorCourseId ?? null,
       }));
       await this.attach(m, post.id, dto.mediaIds ?? []);
-      await replaceActiveTags(m, post.id, tagIds, post.contentVersion, undefined, aiChoices.size ? authorId : null, aiChoices);
+      await replaceActiveTags(m, post.id, tagIds, undefined, aiChoices);
       await saveRevision(m, {
         discussionId: post.id, contentVersion: post.contentVersion, title: post.title, content: post.content,
         revisionType: RevisionType.PUBLISHED, editedBy: authorId,
@@ -169,7 +169,7 @@ export class DiscussionsService {
               contentVersion: draft.contentVersion,
               title: draft.title,
               content: draft.content,
-              tagIds: await pendingTagIds(m, post.id, draft.contentVersion),
+              tagIds: await pendingTagIds(m, post.id),
             }
           : null,
       };
@@ -189,6 +189,8 @@ export class DiscussionsService {
         (dto.expectedVersion !== undefined && post.contentVersion !== dto.expectedVersion))
         throw new ConflictException('Discussion changed; reload');
       if (tagIds !== undefined) await requireTags(m, tagIds);
+      if (tagIds?.length === 0 && isOneOf(ACADEMIC_ROOM_TYPES, policy.room.roomType))
+        throw new BadRequestException('At least one tag is required in major and course rooms');
 
       // Tệp đính kèm và chế độ ẩn danh không thuộc nội dung được kiểm duyệt: áp dụng ngay.
       if (dto.isAnonymous !== undefined) post.isAnonymous = dto.isAnonymous;
@@ -203,7 +205,7 @@ export class DiscussionsService {
       if (contentChanged && (policy.requiresApproval || post.pendingRevision) && post.visibility) {
         // Bài đang hiển thị trong phòng cần duyệt: bản sửa chờ duyệt, bản đã đăng vẫn hiển thị.
         const nextTags = tagIds
-          ?? (draft ? await pendingTagIds(m, id, draft.contentVersion) : (await activeTagsByDiscussion(m, [id])).get(id)!.map((t) => t.id));
+          ?? (draft ? await pendingTagIds(m, id) : (await activeTagsByDiscussion(m, [id])).get(id)!.map((t) => t.id));
         const title = dto.title ?? draft?.title ?? post.title;
         const content = dto.content ?? draft?.content ?? post.content;
         await closePendingRevisions(m, id, RevisionType.SUPERSEDED);
@@ -216,7 +218,7 @@ export class DiscussionsService {
           discussionId: id, contentVersion: post.contentVersion, title, content,
           revisionType: RevisionType.PENDING, editedBy: user.id!,
         });
-        await proposeTags(m, id, nextTags, post.contentVersion);
+        await proposeTags(m, id, nextTags);
         await m.save(post);
         if (this.queuesAnalysis)
           await enqueueDiscussionAnalysis(m, { id, contentVersion: post.contentVersion, title, content });
@@ -227,7 +229,7 @@ export class DiscussionsService {
         if (dto.title !== undefined) post.title = dto.title;
         if (dto.content !== undefined) post.content = dto.content;
         post.contentVersion += 1;
-        if (tagIds !== undefined) await replaceActiveTags(m, id, tagIds, post.contentVersion);
+        if (tagIds !== undefined) await replaceActiveTags(m, id, tagIds);
         // Bài chưa hiển thị (đang giữ hoặc đã ẩn) sau khi sửa quay lại hàng chờ duyệt.
         post.moderationStatus = policy.requiresApproval || !post.visibility ? ModerationStatus.HELD : ModerationStatus.PENDING;
         post.visibility = visibilityOf(post.moderationStatus);
@@ -255,7 +257,7 @@ export class DiscussionsService {
     return { message: 'Discussion deleted successfully' };
   }
 
-  async deleteLockedPost(m: EntityManager, post: Discussion) {
+  private async deleteLockedPost(m: EntityManager, post: Discussion) {
     await releaseUsage(m, post.id);
     await m.softDelete(Discussion, { id: post.id });
     await this.outbox.event(m, 'content.deleted', {

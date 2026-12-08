@@ -35,8 +35,7 @@ function manager(overrides = {}) {
 }
 function service(m) {
   const db = { manager: m, transaction: (fn) => fn(m) };
-  const outbox = { event: async () => m.calls.push(['outbox']) };
-  return new CasesService(db, { get: (_key, fallback) => fallback }, outbox, config);
+  return new CasesService(db, { get: (_key, fallback) => fallback }, config);
 }
 
 test('report requires authentication', async () => {
@@ -63,13 +62,11 @@ test('new report opens case, queues AI job and stores reason in details', async 
   await service(m).report(user, dto);
   const inserts = m.calls.filter(([name]) => name === 'insert');
   const job = inserts.find(([, entity]) => entity === AIModerationJob)?.[2];
-  assert.equal(job.caseId, 'case');
   assert.equal(job.moderationCaseId, 'case');
   const report = inserts.find(([, entity]) => entity === ContentReport)?.[2];
   assert.equal(report.details, '[spam] ads');
   assert.equal(report.moderationCaseId, 'case');
   assert.ok(m.calls.some(([name, entity, , column]) => name === 'increment' && entity === ModerationCase && column === 'reportCount'));
-  assert.ok(m.calls.some(([name]) => name === 'outbox'));
 });
 
 test('report reuses the open case of the same version', async () => {

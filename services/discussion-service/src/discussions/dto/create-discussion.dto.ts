@@ -6,7 +6,7 @@ import { LIMITS } from '../../domain/content-limits';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-/** Tag người dùng chọn từ gợi ý của AI: lưu với source = ai và topic_id do AI trả về. */
+/** Tag người dùng chọn từ gợi ý của AI: lưu với source = ai (topicId không lưu). */
 export class AiTagChoiceDto {
   @IsUUID('all') tagId: string;
   @ValidateIf((_, v) => v !== undefined && v !== null) @IsUUID('all') topicId?: string | null;

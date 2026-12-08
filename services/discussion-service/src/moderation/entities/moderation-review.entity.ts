@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Primary
 import { ModerationDecision } from '../../domain/moderation.constants';
 import { ModerationCase } from './moderation-case.entity';
 
-/** ERD 1.17 — ModerationReview: quyết định của kiểm duyệt viên trong một hồ sơ. */
+/** ERD 1.18 — ModerationReview: quyết định của kiểm duyệt viên trong một hồ sơ. */
 @Entity('ModerationReview')
 @Index('IDX_ModerationReview_moderation_case_id', ['moderationCaseId'])
 export class ModerationReview {

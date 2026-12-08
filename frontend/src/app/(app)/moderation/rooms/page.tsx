@@ -5,7 +5,7 @@ import { useRoom } from "@/lib/rooms/context";
 import { roomsApi, type PolicyAudit } from "@/lib/api/rooms";
 import { Button } from "@/components/ui/Button";
 import { ReviewIcon } from "@/components/ui/ReviewIcon";
-import type { CreatingPolicy, Room } from "@/types";
+import type { CreatingPolicy, ReviewPolicy, Room } from "@/types";
 import styles from "../moderation.module.css";
 
 const creatingPolicies: Record<CreatingPolicy, { label: string; hint: string }> = {
@@ -211,11 +211,11 @@ function RoomPolicy({
         {history.map((audit) => (
           <div key={audit.id} className={styles.checks}>
             <p>
-              {new Date(audit.created_at).toLocaleString("vi-VN")} · Người thực
-              hiện: {audit.actor_id}
+              {new Date(audit.createdAt).toLocaleString("vi-VN")} · Người thực
+              hiện: {audit.changedBy}
             </p>
-            <p>Trước: {describe(audit.before)}</p>
-            <p>Sau: {describe(audit.after)}</p>
+            <p>Trước: {describe(audit.oldCreatingPolicy, audit.oldReviewPolicy)}</p>
+            <p>Sau: {describe(audit.newCreatingPolicy, audit.newReviewPolicy)}</p>
           </div>
         ))}
       </details>
@@ -223,21 +223,6 @@ function RoomPolicy({
   );
 }
 
-function describe(value: Record<string, unknown>) {
-  const keys: Record<string, string> = {
-    reviewPolicy: "Duyệt bài viết",
-    creatingPolicy: "Ai được tạo bài viết",
-    // Bản ghi lịch sử trước khi chuyển sang DiscussionRoomConfig.
-    postingPolicy: "Ai được tạo bài viết",
-  };
-  const labels: Record<string, string> = {
-    direct: reviewPolicies.direct.label,
-    approval: reviewPolicies.approval.label,
-    anyone: creatingPolicies.anyone.label,
-    staff_only: creatingPolicies.staff_only.label,
-  };
-  return Object.entries(value)
-    .filter(([key]) => key in keys)
-    .map(([key, v]) => `${keys[key]}: ${labels[String(v)] ?? String(v)}`)
-    .join(" · ");
+function describe(creating: CreatingPolicy, review: ReviewPolicy) {
+  return `Ai được tạo bài viết: ${creatingPolicies[creating]?.label ?? creating} · Duyệt bài viết: ${reviewPolicies[review]?.label ?? review}`;
 }

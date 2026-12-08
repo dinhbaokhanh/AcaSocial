@@ -8,8 +8,6 @@ import remarkGfm from 'remark-gfm'
 import remarkBreaks from 'remark-breaks'
 import { useAuth } from '@/lib/auth/context'
 import { useRoom } from '@/lib/rooms/context'
-import { useConfirm } from '@/lib/confirm/context'
-import { ApiRequestError, getSessionVersion } from '@/lib/api/client'
 import {
   getModerationLabel,
   moderationApi,
@@ -125,9 +123,8 @@ function ModerationWorkspace() {
   const params = useSearchParams()
   const { user, isLoading: authLoading } = useAuth()
   const { rooms, loading: roomsLoading } = useRoom()
-  const { prompt } = useConfirm()
-  const canDelete = user?.role === 'admin' || user?.role === 'moderator'
-  const canReview = !!user && (canDelete || rooms.some((r) => r.canManage))
+  const isModerator = user?.role === 'admin' || user?.role === 'moderator'
+  const canReview = !!user && (isModerator || rooms.some((r) => r.canManage))
   const canLoad = !authLoading && !roomsLoading && canReview
   const { status, room, query, page } = readQueueFilters(params)
   const selected = params.get('post')
@@ -145,9 +142,6 @@ function ModerationWorkspace() {
     message: string
   }>()
   const [notice, setNotice] = useState('')
-  const [deleteFailures, setDeleteFailures] = useState<
-    { id: string; title: string; message: string }[]
-  >([])
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const requestKey = JSON.stringify([
@@ -158,25 +152,13 @@ function ModerationWorkspace() {
     page,
     reload,
   ])
-  const [selection, setSelection] = useState<{
-    key: string
-    posts: PendingContent[]
-  }>({ key: requestKey, posts: [] })
-  if (selection.key !== requestKey) setSelection({ key: requestKey, posts: [] })
   const current = result?.key === requestKey ? result : undefined
   const queue = current?.queue
-  const selectedPosts =
-    selection.key === requestKey && queue
-      ? selection.posts.filter((post) =>
-          queue.data.some(({ id }) => id === post.id)
-        )
-      : []
   const loadError = current?.error
   const loading = !current
   const openedFromQueue = useRef<{ postId: string; url: string }>(null)
   const previousPost = useRef<string | null>(null)
   const rowToFocus = useRef<string | null>(null)
-  const deleting = useRef(false)
 
   const load = useCallback(
     async (signal: AbortSignal, background = false) => {
@@ -314,7 +296,6 @@ function ModerationWorkspace() {
   ) {
     setBusy(true)
     setActionError(undefined)
-    setDeleteFailures([])
     setNotice('')
     try {
       await moderationApi.review(target, decision, note)
@@ -339,58 +320,6 @@ function ModerationWorkspace() {
     }
   }
 
-  function togglePost(post: PendingContent, checked: boolean) {
-    setSelection(({ posts }) => ({
-      key: requestKey,
-      posts: checked
-        ? [...posts, post]
-        : posts.filter(({ id }) => id !== post.id),
-    }))
-  }
-
-  async function deleteSelectedPosts() {
-    if (busy || deleting.current || !canDelete || !selectedPosts.length) return
-    const targets = selectedPosts
-    const session = getSessionVersion()
-    deleting.current = true
-    try {
-      const note = await prompt({
-        title: `Xóa ${targets.length} bài viết?`,
-        message: targets.map((post) => `• ${post.title}`).join('\n'),
-        label: 'Lý do xóa',
-        maxLength: 2000,
-        confirmLabel: `Xóa ${targets.length} bài viết`,
-        danger: true,
-      })
-      if (note === null || getSessionVersion() !== session) return
-      setBusy(true)
-      setNotice('')
-      setDeleteFailures([])
-      const failures = []
-      for (const target of targets) {
-        if (getSessionVersion() !== session) return
-        try {
-          await moderationApi.review(target, 'delete', note)
-        } catch (error) {
-          let message = 'Vui lòng thử lại.'
-          if (error instanceof ApiRequestError && error.status === 409) {
-            message = 'Bài viết đã thay đổi. Hãy kiểm tra lại nội dung.'
-          } else if (error instanceof Error && error.message) {
-            message = error.message
-          }
-          failures.push({ id: target.id, title: target.title, message })
-        }
-      }
-      if (getSessionVersion() !== session) return
-      const deleted = targets.length - failures.length
-      if (deleted > 0) setNotice(`Đã xóa ${deleted} bài viết.`)
-      setDeleteFailures(failures)
-      reloadQueue()
-    } finally {
-      deleting.current = false
-      setBusy(false)
-    }
-  }
   if (authLoading || roomsLoading)
     return <p role="status">Đang tải quyền kiểm duyệt…</p>
   if (!canReview)
@@ -415,7 +344,7 @@ function ModerationWorkspace() {
           </p>
         </div>
         <div className={styles.actions}>
-          {canDelete && (
+          {isModerator && (
             <Link href="/moderation/cases" className={styles.headerLink}>
               Hồ sơ báo cáo
             </Link>
@@ -498,18 +427,6 @@ function ModerationWorkspace() {
           {notice}
         </div>
       )}
-      {deleteFailures.length > 0 && (
-        <div className={styles.alert} role="alert">
-          <strong>Chưa xóa được {deleteFailures.length} bài viết</strong>
-          <ul>
-            {deleteFailures.map(({ id, title, message }) => (
-              <li key={id}>
-                <strong>{title}</strong> · {message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <div className={styles.workspace} aria-busy={loading}>
         {loading ? (
           <section className={styles.surfaceState} role="status">
@@ -578,28 +495,7 @@ function ModerationWorkspace() {
             className={styles.queue}
             aria-label="Danh sách bài viết kiểm duyệt"
           >
-            {canDelete && selectedPosts.length > 0 && (
-              <div className={styles.selectionBar}>
-                <span role="status">
-                  Đã chọn {selectedPosts.length} bài viết
-                </span>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void deleteSelectedPosts()}
-                >
-                  Xóa các bài đã chọn
-                </Button>
-              </div>
-            )}
-            <div
-              className={`${styles.queueHeading} ${canDelete ? styles.queueEntry : ''}`}
-            >
-              {canDelete && (
-                <span className={styles.selectionHeading}>Chọn</span>
-              )}
+            <div className={styles.queueHeading}>
               <div className={styles.queueHead}>
                 <span>Đánh giá AI</span>
                 <span>
@@ -636,25 +532,7 @@ function ModerationWorkspace() {
             ) : (
               <ul className={styles.queueList} role="list">
                 {queue.data.map((post) => (
-                  <li
-                    key={post.id}
-                    className={canDelete ? styles.queueEntry : undefined}
-                  >
-                    {canDelete && (
-                      <label className={styles.selectionControl}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Chọn bài viết ${post.title}`}
-                          checked={selectedPosts.some(
-                            ({ id }) => id === post.id
-                          )}
-                          disabled={busy}
-                          onChange={(event) =>
-                            togglePost(post, event.target.checked)
-                          }
-                        />
-                      </label>
-                    )}
+                  <li key={post.id}>
                     <button
                       id={`review-row-${post.id}`}
                       type="button"

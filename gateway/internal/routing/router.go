@@ -66,7 +66,7 @@ func NewRouter(cfg *config.GatewayConfig) (http.Handler, error) {
 		log.Printf("[Router] %-35s -> %s", pattern, strings.Join(targetHosts, ", "))
 
 		// Middleware chain per-route (ngoài vào trong):
-		// RateLimit → Auth → Cache → sanitize → proxy
+		// RateLimit → Auth → sanitize → proxy
 		var handler http.Handler = reverseProxy
 		if endpoint.Endpoint == "/api/notifications/stream" {
 			handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -82,19 +82,14 @@ func NewRouter(cfg *config.GatewayConfig) (http.Handler, error) {
 		// 1. Xóa header nhạy cảm từ backend trước khi trả về cho client
 		handler = sanitizeBackendResponseHeaders(handler)
 
-		// 2. Caching Redis (wrap sớm — chạy sau Auth để cache key có X-User-ID)
-		if endpoint.CacheTTLSeconds > 0 {
-			handler = middleware.CacheMiddleware(endpoint.CacheTTLSeconds)(handler)
-		}
-
-		// 3. Xác thực JWT + RBAC (wrap sau Cache — chạy trước Cache)
+		// 2. Xác thực JWT + RBAC
 		if endpoint.AuthRequired {
 			handler = middleware.AuthMiddlewareProvider(endpoint.RequiredRoles)(handler)
 		} else if endpoint.AuthOptional {
 			handler = middleware.OptionalAuth(handler)
 		}
 
-		// 4. Rate limiting — dùng giới hạn riêng của route nếu có, fallback về global
+		// 3. Rate limiting — dùng giới hạn riêng của route nếu có, fallback về global
 		// Endpoint nhạy cảm (login, otp) nên có giới hạn thấp hơn global
 		routeLimit := cfg.MaxRequestsPerMinute
 		if endpoint.MaxRequestsPerMinute > 0 {

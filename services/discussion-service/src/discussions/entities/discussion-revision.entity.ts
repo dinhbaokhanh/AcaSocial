@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { RevisionType } from '../../domain/discussion.constants';
 import { Discussion } from './discussion.entity';
 
-/** ERD 1.5 — DiscussionRevision: lịch sử phiên bản nội dung bài viết. */
+/** ERD 1.6 — DiscussionRevision: lịch sử phiên bản nội dung bài viết. */
 @Entity('DiscussionRevision')
 @Unique('UQ_DiscussionRevision_discussion_id_content_version', ['discussionId', 'contentVersion'])
 export class DiscussionRevision {

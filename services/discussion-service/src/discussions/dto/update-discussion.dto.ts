@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsString, IsUUID, Length, Min, ValidateIf,
+  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsString, IsUUID, Length, Min, ValidateIf,
 } from 'class-validator';
 import { LIMITS } from '../../domain/content-limits';
 
@@ -19,7 +19,7 @@ export class UpdateDiscussionDto {
   content?: string;
 
   @ValidateIf((_, v) => v !== undefined)
-  @IsArray() @ArrayMinSize(LIMITS.TAGS_PER_DISCUSSION.min) @ArrayMaxSize(LIMITS.TAGS_PER_DISCUSSION.max)
+  @IsArray() @ArrayMaxSize(LIMITS.TAGS_PER_DISCUSSION.max)
   @ArrayUnique() @IsUUID('all', { each: true })
   tagIds?: string[];
 

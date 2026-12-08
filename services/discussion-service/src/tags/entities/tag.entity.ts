@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
 
-/** ERD 1.10 — Tag: danh mục tag dùng để phân loại bài viết. */
+/** ERD 1.13 — Tag: danh mục tag dùng để phân loại bài viết. */
 @Entity('Tag')
 @Unique('UQ_Tag_name', ['name'])
 export class Tag {

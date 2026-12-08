@@ -2,11 +2,11 @@ import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Primary
 import { AuditAction } from '../../domain/moderation.constants';
 import { ModerationCase } from './moderation-case.entity';
 
-/** ERD 1.18 — ModerationAuditLog: nhật ký thao tác kiểm duyệt. */
-@Entity('ModerationAuditLog')
-@Index('IDX_ModerationAuditLog_moderation_case_id_created_at', ['moderationCaseId', 'createdAt'])
-export class ModerationAuditLog {
-  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_ModerationAuditLog' })
+/** ERD 1.19 — ModerationAudit: nhật ký thao tác kiểm duyệt. */
+@Entity('ModerationAudit')
+@Index('IDX_ModerationAudit_moderation_case_id_created_at', ['moderationCaseId', 'createdAt'])
+export class ModerationAudit {
+  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_ModerationAudit' })
   id: string;
 
   @Column({ name: 'entity_id', type: 'uuid' })
@@ -28,6 +28,6 @@ export class ModerationAuditLog {
   moderationCaseId: string;
 
   @ManyToOne(() => ModerationCase, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'moderation_case_id', foreignKeyConstraintName: 'FK_ModerationAuditLog_moderation_case_id' })
+  @JoinColumn({ name: 'moderation_case_id', foreignKeyConstraintName: 'FK_ModerationAudit_moderation_case_id' })
   moderationCase?: ModerationCase;
 }

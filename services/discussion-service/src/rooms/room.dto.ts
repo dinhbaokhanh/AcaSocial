@@ -1,5 +1,5 @@
-import { Transform, Type } from 'class-transformer';
-import { IsDate, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateIf } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateIf } from 'class-validator';
 import { valuesOf } from '../domain/enum.util';
 import { CreatingPolicy, ReviewPolicy, RoomStatus, RoomType } from '../domain/room.constants';
 import { LIMITS } from '../domain/content-limits';
@@ -30,12 +30,6 @@ export class CreateRoomDto {
 
   @IsOptional() @IsIn(valuesOf(ReviewPolicy))
   reviewPolicy?: ReviewPolicy;
-
-  @IsOptional() @Type(() => Date) @IsDate()
-  startAt?: Date;
-
-  @IsOptional() @Type(() => Date) @IsDate()
-  endAt?: Date;
 }
 
 export class UpdateRoomConfigDto {

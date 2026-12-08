@@ -5,7 +5,6 @@ import { GatewayUser } from '../common/decorators/current-user.decorator';
 import { Discussion } from '../discussions/entities/discussion.entity';
 import { DiscussionRevision } from '../discussions/entities/discussion-revision.entity';
 import { DiscussionMedia } from '../discussions/entities/discussion-media.entity';
-import { DiscussionsService } from '../discussions/discussions.service';
 import { DiscussionRoom } from '../rooms/entities/discussion-room.entity';
 import { closePendingRevisions, latestPendingRevision } from '../discussions/revisions';
 import { acceptProposedTags, rejectProposedTags } from '../tags/tag-assignments';
@@ -21,7 +20,7 @@ import { moderationConfig, type ModerationConfig } from '../config/moderation.co
 import {
   AWAITING_REVIEW_STATUSES, ContentKind, ModerationStatus, RevisionType, visibilityOf,
 } from '../domain/discussion.constants';
-import { AuditAction, ModerationDecision, ReviewQueueFilter } from '../domain/moderation.constants';
+import { AuditAction, ModerationDecision, ReviewDecision, ReviewQueueFilter } from '../domain/moderation.constants';
 import { valuesOf } from '../domain/enum.util';
 import { LIMITS } from '../domain/content-limits';
 
@@ -33,7 +32,7 @@ const QUEUE_STATUSES: Record<ReviewQueueFilter, readonly ModerationStatus[]> = {
 };
 
 /** Trạng thái bài viết sau quyết định của kiểm duyệt viên (khi không có bản sửa chờ duyệt). */
-const STATUS_AFTER_DECISION: Record<Exclude<ModerationDecision, typeof ModerationDecision.DELETE>, ModerationStatus> = {
+const STATUS_AFTER_DECISION: Record<ReviewDecision, ModerationStatus> = {
   [ModerationDecision.ALLOW]: ModerationStatus.APPROVED,
   [ModerationDecision.HOLD]: ModerationStatus.HELD,
   [ModerationDecision.HIDE]: ModerationStatus.HIDDEN,
@@ -45,7 +44,6 @@ export class ModerationService {
     private readonly db: DataSource,
     private readonly media: MediaReferenceService,
     private readonly presenter: ContentPresenter,
-    private readonly discussions: DiscussionsService,
     private readonly outbox: OutboxService,
     @Inject(moderationConfig.KEY) private readonly config: ModerationConfig,
   ) {}
@@ -121,7 +119,7 @@ export class ModerationService {
     const raw = await inferenceResults(m, jobs.map((j) => j.id));
     for (const post of posts) {
       const job = jobs.find((j) => j.moderationCase!.discussionId === post.id && j.contentVersion === post.contentVersion);
-      if (job) result.set(post.id, { state: job.state, step7: raw.get(job.id)?.step7 ?? null });
+      if (job) result.set(post.id, { state: job.status, step7: raw.get(job.id)?.step7 ?? null });
     }
     return result;
   }
@@ -144,37 +142,33 @@ export class ModerationService {
 
       const item = await openCaseFor(m, id, post.contentVersion);
       const revisionRejected = dto.decision !== ModerationDecision.ALLOW && !!draft && post.visibility;
-      if (dto.decision === ModerationDecision.DELETE) {
-        await this.discussions.deleteLockedPost(m, post);
-      } else {
-        if (dto.decision === ModerationDecision.ALLOW) {
-          await this.media.validate((await m.findBy(DiscussionMedia, { discussionId: id })).map((a) => a.mediaId));
-          if (draft) {
-            post.title = draft.title;
-            post.content = draft.content;
-            await acceptProposedTags(m, id, draft.contentVersion, actor);
-            await closePendingRevisions(m, id, RevisionType.PUBLISHED);
-            post.pendingRevision = false;
-          }
-          post.moderationStatus = STATUS_AFTER_DECISION[dto.decision];
-        } else if (draft && post.visibility) {
-          // Từ chối bản sửa: bản đã đăng vẫn hiển thị.
-          await rejectProposedTags(m, id, actor);
-          await closePendingRevisions(m, id, RevisionType.REJECTED);
+      if (dto.decision === ModerationDecision.ALLOW) {
+        await this.media.validate((await m.findBy(DiscussionMedia, { discussionId: id })).map((a) => a.mediaId));
+        if (draft) {
+          post.title = draft.title;
+          post.content = draft.content;
+          await acceptProposedTags(m, id);
+          await closePendingRevisions(m, id, RevisionType.PUBLISHED);
           post.pendingRevision = false;
-          post.moderationStatus = ModerationStatus.APPROVED;
-        } else {
-          post.moderationStatus = STATUS_AFTER_DECISION[dto.decision];
         }
-        post.visibility = visibilityOf(post.moderationStatus);
-        post.moderationNote = note || null;
-        await m.save(post);
+        post.moderationStatus = STATUS_AFTER_DECISION[dto.decision];
+      } else if (draft && post.visibility) {
+        // Từ chối bản sửa: bản đã đăng vẫn hiển thị.
+        await rejectProposedTags(m, id);
+        await closePendingRevisions(m, id, RevisionType.REJECTED);
+        post.pendingRevision = false;
+        post.moderationStatus = ModerationStatus.APPROVED;
+      } else {
+        post.moderationStatus = STATUS_AFTER_DECISION[dto.decision];
       }
+      post.visibility = visibilityOf(post.moderationStatus);
+      post.moderationNote = note || null;
+      await m.save(post);
       await m.insert(ModerationReview, {
         moderationCaseId: item.id, entityId: id, contentVersion: post.contentVersion,
         decision: dto.decision, note, reviewerId: actor,
       });
-      const resolved = await resolveCases(m, id, dto.decision === ModerationDecision.DELETE ? null : post.contentVersion);
+      const resolved = await resolveCases(m, id, post.contentVersion);
       for (const c of resolved)
         await audit(m, { moderationCaseId: c.id, entityId: id, actorId: actor, action: AuditAction.CONTENT_REVIEWED, note: dto.decision });
       // Báo kết quả cho tác giả (không kèm danh tính kiểm duyệt viên).
@@ -183,9 +177,7 @@ export class ModerationService {
           recipientId: post.authorId, discussionId: id, roomId: post.discussionRoomId, title: post.title,
           decision: dto.decision, isRevision: !!draft, revisionRejected, note: note || null,
         });
-      return dto.decision === ModerationDecision.DELETE
-        ? { id, deleted: true }
-        : { id, moderationStatus: post.moderationStatus };
+      return { id, moderationStatus: post.moderationStatus };
     });
   }
 }

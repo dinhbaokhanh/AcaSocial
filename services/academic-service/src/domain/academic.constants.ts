@@ -14,6 +14,8 @@ export const ACADEMIC_LIMITS = {
   TOPIC_CODE_MAX: 80,
   TOPIC_NAME_MAX: 160,
   STATUS_MAX: 20,
+  TOPIC_KEYWORDS_MAX: 50,
+  TOPIC_KEYWORD_MAX: 80,
 } as const;
 
 /** Vai trò do Gateway gửi qua X-User-Role (khai báo gốc ở Identity Service). */

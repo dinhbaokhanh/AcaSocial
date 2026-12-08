@@ -11,10 +11,12 @@ function query(type?: RoomType, parentDiscussionRoomId?: string) {
 
 export type PolicyAudit = {
   id: string;
-  actor_id: string;
-  before: Record<string, unknown>;
-  after: Record<string, unknown>;
-  created_at: string;
+  oldCreatingPolicy: CreatingPolicy;
+  oldReviewPolicy: ReviewPolicy;
+  newCreatingPolicy: CreatingPolicy;
+  newReviewPolicy: ReviewPolicy;
+  changedBy: string;
+  createdAt: string;
 };
 export interface CreateRoomInput {
   name: string;

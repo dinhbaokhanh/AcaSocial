@@ -11,7 +11,7 @@ import {
 /**
  * Thao tác trên DiscussionTagAssignment, dùng chung cho đăng bài, sửa bài và kiểm duyệt.
  * - Tag đang có hiệu lực: status thuộc ACTIVE_TAG_ASSIGNMENT_STATUSES.
- * - Tag của bản sửa chờ duyệt: source = user, status = suggested, content_version = phiên bản nháp.
+ * - Tag của bản sửa chờ duyệt: source = user, status = suggested.
  * Tag.usage_count chỉ đếm tag có hiệu lực và được cập nhật cùng giao dịch.
  */
 export async function requireTags(m: EntityManager, ids: string[]): Promise<Tag[]> {
@@ -37,9 +37,9 @@ export async function activeTagsByDiscussion(m: EntityManager, discussionIds: st
 }
 
 /** Tag của bản sửa đang chờ duyệt. */
-export async function pendingTagIds(m: EntityManager, discussionId: string, contentVersion: number) {
+export async function pendingTagIds(m: EntityManager, discussionId: string) {
   const rows = await m.find(DiscussionTagAssignment, {
-    where: { discussionId, contentVersion, source: TagSource.USER, status: TagAssignmentStatus.SUGGESTED },
+    where: { discussionId, source: TagSource.USER, status: TagAssignmentStatus.SUGGESTED },
     order: { createdAt: 'ASC', id: 'ASC' },
   });
   return rows.map((row) => row.tagId);
@@ -70,11 +70,9 @@ export async function replaceActiveTags(
   m: EntityManager,
   discussionId: string,
   tagIds: string[],
-  contentVersion: number,
   status: TagAssignmentStatus = TagAssignmentStatus.ASSIGNED,
-  reviewedBy: string | null = null,
-  /** Tag người dùng nhận từ gợi ý AI (tagId → topicId): lưu source = ai, status = accepted. */
-  aiChoices: ReadonlyMap<string, string | null> = new Map(),
+  /** Tag người dùng nhận từ gợi ý AI: lưu source = ai, status = accepted. */
+  aiChoices: ReadonlySet<string> = new Set(),
 ) {
   const current = await activeTagIds(m, discussionId);
   const removed = current.filter((id) => !tagIds.includes(id));
@@ -90,46 +88,41 @@ export async function replaceActiveTags(
       DiscussionTagAssignment,
       added.map((tagId) =>
         aiChoices.has(tagId)
-          ? {
-              discussionId, tagId, contentVersion, source: TagSource.AI, status: TagAssignmentStatus.ACCEPTED,
-              topicId: aiChoices.get(tagId) ?? null, reviewedBy,
-            }
-          : { discussionId, tagId, contentVersion, source: TagSource.USER, status, reviewedBy },
+          ? { discussionId, tagId, source: TagSource.AI, status: TagAssignmentStatus.ACCEPTED }
+          : { discussionId, tagId, source: TagSource.USER, status },
       ),
     );
   await adjustUsage(m, removed, -1);
   await adjustUsage(m, added, 1);
 }
 
-/** Ghi tag của bản sửa chờ duyệt (thay bản đề xuất trước đó, nếu có). */
-export async function proposeTags(m: EntityManager, discussionId: string, tagIds: string[], contentVersion: number) {
-  await m.delete(DiscussionTagAssignment, {
-    discussionId, source: TagSource.USER, status: TagAssignmentStatus.SUGGESTED,
-  });
+/** Ghi tag của bản sửa chờ duyệt; đề xuất cũ chuyển sang rejected. */
+export async function proposeTags(m: EntityManager, discussionId: string, tagIds: string[]) {
+  await rejectProposedTags(m, discussionId);
   if (tagIds.length)
     await m.insert(
       DiscussionTagAssignment,
       tagIds.map((tagId) => ({
-        discussionId, tagId, contentVersion, source: TagSource.USER, status: TagAssignmentStatus.SUGGESTED,
+        discussionId, tagId, source: TagSource.USER, status: TagAssignmentStatus.SUGGESTED,
       })),
     );
 }
 
 /** Kiểm duyệt viên duyệt bản sửa: tag đề xuất thành tag có hiệu lực. */
-export async function acceptProposedTags(m: EntityManager, discussionId: string, contentVersion: number, reviewerId: string) {
-  const proposed = await pendingTagIds(m, discussionId, contentVersion);
+export async function acceptProposedTags(m: EntityManager, discussionId: string) {
+  const proposed = await pendingTagIds(m, discussionId);
   await m.delete(DiscussionTagAssignment, {
     discussionId, source: TagSource.USER, status: TagAssignmentStatus.SUGGESTED,
   });
-  await replaceActiveTags(m, discussionId, proposed, contentVersion, TagAssignmentStatus.ACCEPTED, reviewerId);
+  await replaceActiveTags(m, discussionId, proposed, TagAssignmentStatus.ACCEPTED);
 }
 
-/** Kiểm duyệt viên từ chối bản sửa: giữ lại tag đề xuất với trạng thái rejected. */
-export async function rejectProposedTags(m: EntityManager, discussionId: string, reviewerId: string) {
+/** Từ chối bản sửa: giữ lại tag đề xuất với trạng thái rejected. */
+export async function rejectProposedTags(m: EntityManager, discussionId: string) {
   await m.update(
     DiscussionTagAssignment,
     { discussionId, source: TagSource.USER, status: TagAssignmentStatus.SUGGESTED },
-    { status: TagAssignmentStatus.REJECTED, reviewedBy: reviewerId },
+    { status: TagAssignmentStatus.REJECTED },
   );
 }
 

@@ -22,17 +22,10 @@ import {
 import { AdminPagination, CountCell, formatDate } from './AdminList'
 import styles from './AdminList.module.css'
 
-// Loại phòng được phép tạo mới; phòng "event" cũ vẫn hiển thị nhãn qua ROOM_TYPE_LABELS.
-const typeLabels: Record<Exclude<RoomType, 'event'>, string> = {
-  major: ROOM_TYPE_LABELS.major,
-  course: ROOM_TYPE_LABELS.course,
-  forum: ROOM_TYPE_LABELS.forum,
-}
 type RoomStatus = Room['status']
 type LifecycleStatus = 'active' | 'read_only' | 'archived'
 
 const STATUS_BADGE: Record<RoomStatus, BadgeVariant> = {
-  draft: 'muted',
   active: 'verified',
   read_only: 'warning',
   archived: 'default',
@@ -41,17 +34,14 @@ const TYPE_BADGE: Record<RoomType, BadgeVariant> = {
   major: 'primary',
   course: 'faculty',
   forum: 'ai',
-  event: 'default',
 }
 const STATUS_HINT: Record<RoomStatus, string> = {
-  draft: 'Phòng chưa được công bố.',
   active: 'Người dùng xem và đăng bài bình thường.',
   read_only: 'Người dùng vẫn xem được nhưng không thể đăng bài mới.',
   archived: 'Phòng được cất đi, ẩn khỏi danh sách phòng đang hoạt động.',
 }
 // Các bước chuyển trạng thái hợp lệ (khớp quy tắc backend: active → read_only → archived, mở lại về active).
 const NEXT_STATUS: Record<RoomStatus, LifecycleStatus[]> = {
-  draft: ['active'],
   active: ['read_only'],
   read_only: ['archived', 'active'],
   archived: ['active'],
@@ -62,7 +52,6 @@ const ACTION_LABEL: Record<LifecycleStatus, string> = {
   archived: 'Lưu trữ',
 }
 const STATUS_TONE: Record<RoomStatus, string> = {
-  draft: 'stat_draft',
   active: 'stat_active',
   read_only: 'stat_read_only',
   archived: 'stat_archived',
@@ -144,7 +133,6 @@ export function RoomAdmin() {
   }, [rooms])
   const statusCounts = useMemo(() => {
     const counts: Record<RoomStatus, number> = {
-      draft: 0,
       active: 0,
       read_only: 0,
       archived: 0,
@@ -511,10 +499,7 @@ export function RoomAdmin() {
                 setCourses([])
               }}
             >
-              {(editing
-                ? Object.entries(ROOM_TYPE_LABELS)
-                : Object.entries(typeLabels)
-              ).map(([value, label]) => (
+              {Object.entries(ROOM_TYPE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>

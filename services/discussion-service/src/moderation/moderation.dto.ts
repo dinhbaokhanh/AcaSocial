@@ -2,7 +2,8 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { valuesOf } from '../domain/enum.util';
 import { ModerationStatus } from '../domain/discussion.constants';
-import { CaseStatus, ModerationDecision, ReportReason, ReviewQueueFilter } from '../domain/moderation.constants';
+import { CaseStatus, REVIEW_DECISIONS, ReportReason, ReviewQueueFilter } from '../domain/moderation.constants';
+import type { ReviewDecision } from '../domain/moderation.constants';
 import { LIMITS } from '../domain/content-limits';
 
 const MAX_PAGE = 100_000;
@@ -11,8 +12,8 @@ export class ReviewContentDto {
   @IsOptional() @IsIn(valuesOf(ModerationStatus))
   expectedModerationStatus?: ModerationStatus;
 
-  @IsIn(valuesOf(ModerationDecision))
-  decision: ModerationDecision;
+  @IsIn([...REVIEW_DECISIONS])
+  decision: ReviewDecision;
 
   @IsInt() @Min(1)
   expectedVersion: number;

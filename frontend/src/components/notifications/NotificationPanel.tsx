@@ -2,7 +2,6 @@
 
 import { useNotifications } from '@/lib/notifications/context';
 import { Button } from '@/components/ui/Button';
-import { ReviewIcon } from '@/components/ui/ReviewIcon';
 import styles from './NotificationPanel.module.css';
 import { useRouter } from 'next/navigation';
 
@@ -43,7 +42,7 @@ export function NotificationPanel() {
               <button
                 key={item.id}
                 type="button"
-                className={`${styles.item} ${item.read ? styles.read : styles.unread} ${item.type === 'content.reported' ? styles.report : ''}`}
+                className={`${styles.item} ${item.read ? styles.read : styles.unread}`}
                 onClick={() => {
                   if (!item.read) markRead(item.id);
                   if (item.href) {
@@ -52,7 +51,6 @@ export function NotificationPanel() {
                   }
                 }}
               >
-                {item.type === 'content.reported' && <span className={styles.flag}><ReviewIcon kind="flag" /></span>}
                 <div className={styles.content}>
                   <div className={styles.row}>
                     <strong>{item.title}</strong>
@@ -63,7 +61,7 @@ export function NotificationPanel() {
                     <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
                     {item.href && (
                       <span className={styles.openPost}>
-                        {item.type === 'content.reported' ? 'Mở hồ sơ' : 'Xem chi tiết'} <span aria-hidden="true">→</span>
+                        Xem chi tiết <span aria-hidden="true">→</span>
                       </span>
                     )}
                   </div>

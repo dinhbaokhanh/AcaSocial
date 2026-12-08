@@ -28,6 +28,7 @@ export class Course {
   @Column({ type: 'varchar', length: L.CATALOG_NAME_MAX }) name: string;
   @Column({ type: 'text', default: '' }) description: string;
   @Column({ type: 'varchar', length: L.STATUS_MAX, default: CatalogStatus.ACTIVE }) status: CatalogStatus;
+  @Column({ name: 'metadata_version', type: 'int', default: 1 }) metadataVersion: number;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
 }
@@ -62,12 +63,12 @@ export class Topic {
   @Column({ type: 'varchar', length: L.TOPIC_CODE_MAX }) code: string;
   @Column({ type: 'varchar', length: L.TOPIC_NAME_MAX }) name: string;
   @Column({ type: 'text', default: '' }) description: string;
+  @Column({ type: 'jsonb', default: () => "'[]'" }) keywords: string[];
   @Column({ name: 'parent_topic_id', type: 'uuid', nullable: true }) parentTopicId: string | null;
   @ManyToOne(() => Topic, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'parent_topic_id', foreignKeyConstraintName: 'FK_Topic_parent_topic_id' })
   parentTopic?: Topic | null;
   @Column({ type: 'varchar', length: L.STATUS_MAX, default: CatalogStatus.ACTIVE }) status: CatalogStatus;
-  @Column({ name: 'taxonomy_version', type: 'int', default: 1 }) taxonomyVersion: number;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
 }
@@ -84,5 +85,5 @@ export class CourseTopic {
   @Column({ name: 'topic_id', type: 'uuid' }) topicId: string;
   @ManyToOne(() => Topic, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'topic_id', foreignKeyConstraintName: 'FK_CourseTopic_topic_id' }) topic: Topic;
-  @Column({ name: 'relevance_weight', type: 'real', default: 1 }) relevanceWeight: number;
+  @Column({ name: 'relevance_weight', type: 'real', nullable: true }) relevanceWeight: number | null;
 }

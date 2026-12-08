@@ -9,7 +9,7 @@ export interface AcademicContext {
   majorCourseId: string;
   majorId: string;
   courseId: string;
-  allowedTopics: Array<{ topicId: string; relevanceWeight: number }>;
+  allowedTopics: Array<{ topicId: string; relevanceWeight: number | null }>;
 }
 
 @Injectable()

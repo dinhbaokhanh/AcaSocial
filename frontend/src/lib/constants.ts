@@ -76,9 +76,9 @@ export const MAX_TAG_COUNT    = 5;
 export const MIN_TAG_COUNT    = 1;
 
 export const ROOM_TYPE_LABELS = {
-  major: 'Ngành học', course: 'Môn học', event: 'Sự kiện', forum: 'Diễn đàn chung',
+  major: 'Ngành học', course: 'Môn học', forum: 'Diễn đàn chung',
 } as const;
 
 export const ROOM_STATUS_LABELS = {
-  draft: 'Bản nháp', active: 'Hoạt động', read_only: 'Chỉ đọc', archived: 'Lưu trữ',
+  active: 'Hoạt động', read_only: 'Chỉ đọc', archived: 'Lưu trữ',
 } as const;

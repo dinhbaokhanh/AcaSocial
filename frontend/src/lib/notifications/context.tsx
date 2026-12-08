@@ -21,7 +21,6 @@ export type NotificationType =
   | 'mention.created'
   | 'user.followed'
   | 'system.security_warning'
-  | 'content.reported'
   | 'discussion.created'
   | 'discussion.moderated'
   | 'comment.created';
@@ -89,11 +88,6 @@ const demoTemplates: Record<NotificationType, Omit<AppNotification, 'id' | 'crea
     title: 'Kết quả kiểm duyệt bài viết',
     body: 'Bài viết của bạn cần chỉnh sửa trước khi được duyệt.',
   },
-  'content.reported': {
-    type: 'content.reported',
-    title: 'Bài viết có báo cáo vi phạm',
-    body: 'Mở hồ sơ kiểm duyệt để xem lý do và xử lý báo cáo.',
-  },
   'comment.created': {
     type: 'comment.created',
     title: 'Có bình luận mới trên bài viết của bạn',
@@ -114,11 +108,9 @@ interface ApiNotification {
 }
 
 function mapApiNotification(n: ApiNotification): AppNotification {
-  const { caseId, discussionId, roomId, decision } = n.data ?? {};
+  const { discussionId, roomId, decision } = n.data ?? {};
   let href: string | undefined;
-  if (n.type === 'content.reported') {
-    if (typeof caseId === 'string') href = `/moderation/cases?${new URLSearchParams({ case: caseId })}`;
-  } else if (n.type === 'discussion.moderated' && decision === 'delete') {
+  if (n.type === 'discussion.moderated' && decision === 'delete') {
     // Bài đã bị gỡ: không còn trang để mở.
   } else if (typeof discussionId === 'string') {
     href = `/posts/${encodeURIComponent(discussionId)}`;

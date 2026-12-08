@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Discussion } from './discussion.entity';
 
-/** ERD 1.9 — DiscussionMedia: tệp đính kèm; media_id là tham chiếu logic sang Media Service. */
+/** ERD 1.7 — DiscussionMedia: tệp đính kèm; media_id là tham chiếu logic sang Media Service. */
 @Entity('DiscussionMedia')
 export class DiscussionMedia {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_DiscussionMedia' })

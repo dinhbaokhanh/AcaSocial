@@ -25,7 +25,6 @@ import {
   requireStaff,
 } from '../common/content-policy';
 import { GatewayUser } from '../common/decorators/current-user.decorator';
-import { OutboxService } from '../events/outbox.service';
 import { Discussion } from '../discussions/entities/discussion.entity';
 import { ModerationCase } from './entities/moderation-case.entity';
 import { AIModerationJob } from './entities/ai-moderation-job.entity';
@@ -53,7 +52,7 @@ import {
 import {
   ACTIVE_CASE_STATUSES,
   AiJobError,
-  AiJobState,
+  AiJobStatus,
   AiRecommendation,
   AuditAction,
   CaseStatus,
@@ -73,7 +72,6 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly db: DataSource,
     private readonly env: ConfigService,
-    private readonly outbox: OutboxService,
     @Inject(moderationConfig.KEY) private readonly config: ModerationConfig,
   ) {}
 
@@ -142,7 +140,6 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
         actorId: actor,
         action: AuditAction.REPORT_CREATED,
       });
-      await this.outbox.event(m, 'content.reported', { caseId: item.id });
       return { accepted: true };
     });
   }
@@ -169,7 +166,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
                         .subQuery()
                         .select('1')
                         .from(ModerationReview, 'r')
-                        .where('r.entityId = c.entityId')
+                        .where('r.entityId = c.discussionId')
                         .andWhere('r.decision = :deleted')
                         .getQuery()}`,
                   ),
@@ -268,7 +265,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
         },
         ai: job
           ? {
-              state: job.state,
+              state: job.status,
               result: job.result,
               errorCode: job.errorCode,
               analyzedTitle: job.title,
@@ -312,7 +309,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
       );
       await audit(m, {
         moderationCaseId: id,
-        entityId: item.entityId,
+        entityId: item.discussionId,
         actorId: user.id!,
         action: AuditAction.CASE_CLAIMED,
       });
@@ -371,11 +368,11 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
         .where(
           new Brackets((w) =>
             w
-              .where('j.state = :pending AND j.availableAt <= now()', {
-                pending: AiJobState.PENDING,
+              .where('j.status = :pending AND j.availableAt <= now()', {
+                pending: AiJobStatus.PENDING,
               })
-              .orWhere('j.state = :processing AND j.leaseUntil < now()', {
-                processing: AiJobState.PROCESSING,
+              .orWhere('j.status = :processing AND j.leaseUntil < now()', {
+                processing: AiJobStatus.PROCESSING,
               }),
           ),
         )
@@ -384,8 +381,8 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
         .setOnLocked('skip_locked')
         .getOne();
       if (!job) return null;
-      job.state = AiJobState.PROCESSING;
-      job.attemps += 1;
+      job.status = AiJobStatus.PROCESSING;
+      job.attempt += 1;
       job.leaseUntil = new Date(Date.now() + leaseSeconds * 1000);
       await m.save(job);
       return job;
@@ -400,7 +397,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
   ) {
     return m.update(
       AIModerationJob,
-      { id: job.id, attemps: job.attemps },
+      { id: job.id, attempt: job.attempt },
       { leaseUntil: null, ...changes },
     );
   }
@@ -412,17 +409,17 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
       const { maxAttempts, retryDelaySeconds } = this.config;
       await this.db.getRepository(AIModerationJob).update(
         {
-          state: AiJobState.PROCESSING,
+          status: AiJobStatus.PROCESSING,
           leaseUntil: LessThan(new Date()),
-          attemps: MoreThan(maxAttempts - 1),
+          attempt: MoreThan(maxAttempts - 1),
         },
-        { state: AiJobState.FAILED, errorCode: AiJobError.LEASE_EXHAUSTED },
+        { status: AiJobStatus.FAILED, errorCode: AiJobError.LEASE_EXHAUSTED },
       );
       const job = await this.claimJob();
       if (!job) return;
       const startedAt = Date.now();
       const stale = {
-        state: AiJobState.FAILED,
+        status: AiJobStatus.FAILED,
         errorCode: AiJobError.STALE,
       } as const;
       let code: AiJobError = AiJobError.AI_UNAVAILABLE;
@@ -444,7 +441,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
           if (!(await this.isCurrent(m, job)))
             return this.finish(m, job, stale);
           const updated = await this.finish(m, job, {
-            state: AiJobState.SUCCEEDED,
+            status: AiJobStatus.SUCCEEDED,
             result: result.recommendedAction,
             errorCode: null,
           });
@@ -458,7 +455,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
           JSON.stringify({
             event: 'ai.job.finished',
             jobId: job.id,
-            attempt: job.attemps,
+            attempt: job.attempt,
             durationMs: Date.now() - startedAt,
           }),
         );
@@ -467,14 +464,14 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
           JSON.stringify({
             event: 'ai.job.failed',
             jobId: job.id,
-            attempt: job.attemps,
+            attempt: job.attempt,
             durationMs: Date.now() - startedAt,
             code,
           }),
         );
         await this.finish(this.db.manager, job, {
-          state:
-            job.attemps >= maxAttempts ? AiJobState.FAILED : AiJobState.PENDING,
+          status:
+            job.attempt >= maxAttempts ? AiJobStatus.FAILED : AiJobStatus.PENDING,
           availableAt: new Date(Date.now() + retryDelaySeconds * 1000),
           errorCode: code,
         });

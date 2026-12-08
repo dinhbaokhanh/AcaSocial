@@ -1,5 +1,5 @@
 import {
-  Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne,
+  Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToOne,
   PrimaryGeneratedColumn, UpdateDateColumn,
 } from 'typeorm';
 import { RoomStatus, RoomType } from '../../domain/room.constants';
@@ -27,11 +27,8 @@ export class DiscussionRoom {
   @Column({ name: 'created_by', type: 'uuid' })
   createdBy: string;
 
-  @Column({ name: 'start_at', type: 'timestamptz', nullable: true })
-  startAt: Date | null;
-
-  @Column({ name: 'end_at', type: 'timestamptz', nullable: true })
-  endAt: Date | null;
+  @Column({ name: 'updated_by', type: 'uuid' })
+  updatedBy: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
@@ -49,8 +46,8 @@ export class DiscussionRoom {
   })
   parentDiscussionRoom?: DiscussionRoom | null;
 
-  @OneToMany(() => DiscussionRoomConfig, (config) => config.discussionRoom)
-  configs?: DiscussionRoomConfig[];
+  @OneToOne(() => DiscussionRoomConfig, (config) => config.discussionRoom)
+  config?: DiscussionRoomConfig | null;
 
   @OneToOne(() => RoomAcademicBinding, (binding) => binding.discussionRoom)
   academicBinding?: RoomAcademicBinding | null;

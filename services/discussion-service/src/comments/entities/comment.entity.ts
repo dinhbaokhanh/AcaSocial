@@ -5,7 +5,7 @@ import {
 import { Discussion } from '../../discussions/entities/discussion.entity';
 
 /**
- * ERD 1.6 — Comment: bình luận phân cấp cha – con.
+ * ERD 1.9 — Comment: bình luận phân cấp cha – con.
  * Bình luận không qua kiểm duyệt; vi phạm thì bị xóa tay (xóa mềm qua deleted_at).
  */
 @Entity('Comment')

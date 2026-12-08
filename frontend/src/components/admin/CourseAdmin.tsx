@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/auth/context'
 import {
   academicApi,
+  isConflict,
   type CatalogItem,
   type CourseItem,
   type Topic,
@@ -30,7 +31,7 @@ export function CourseAdmin() {
   const [items, setItems] = useState<CourseItem[]>([]),
     [majors, setMajors] = useState<CatalogItem[]>([]),
     [loading, setLoading] = useState(true)
-  const [editing, setEditing] = useState<CatalogItem | null>(null),
+  const [editing, setEditing] = useState<CourseItem | null>(null),
     [showForm, setShowForm] = useState(false)
   const [code, setCode] = useState(''),
     [name, setName] = useState(''),
@@ -44,7 +45,7 @@ export function CourseAdmin() {
   // Gán chủ đề cho môn: topicId -> relevanceWeight hiện tại.
   const [topicCourse, setTopicCourse] = useState<CatalogItem | null>(null),
     [allTopics, setAllTopics] = useState<Topic[]>([]),
-    [chosen, setChosen] = useState<Map<string, number>>(new Map()),
+    [chosen, setChosen] = useState<Map<string, number | null>>(new Map()),
     [topicsLoading, setTopicsLoading] = useState(false),
     [topicQuery, setTopicQuery] = useState('')
   const list = useCatalogList(items)
@@ -83,7 +84,7 @@ export function CourseAdmin() {
     }
   }, [user?.role, load])
 
-  function openForm(item: CatalogItem | null) {
+  function openForm(item: CourseItem | null) {
     setEditing(item)
     setCode(item?.code ?? '')
     setName(item?.name ?? '')
@@ -101,6 +102,7 @@ export function CourseAdmin() {
         await academicApi.updateCourse(editing.id, {
           name: name.trim(),
           description: description.trim(),
+          expectedVersion: editing.metadataVersion,
         })
       else {
         await academicApi.createCourse({
@@ -118,7 +120,13 @@ export function CourseAdmin() {
       )
       await load()
     } catch (e) {
-      setModalError(e instanceof Error ? e.message : 'Không lưu được môn học')
+      setModalError(
+        isConflict(e)
+          ? 'Môn học đã bị thay đổi, hãy tải lại.'
+          : e instanceof Error
+            ? e.message
+            : 'Không lưu được môn học'
+      )
     } finally {
       setBusy(false)
     }
@@ -181,9 +189,13 @@ export function CourseAdmin() {
     setChosen((current) => {
       const next = new Map(current)
       if (next.has(id)) next.delete(id)
-      else next.set(id, 1)
+      else next.set(id, null)
       return next
     })
+  }
+  function setWeight(id: string, value: string) {
+    const weight = value === '' ? null : Math.min(1, Math.max(0, Number(value)))
+    setChosen((current) => new Map(current).set(id, weight))
   }
   async function saveTopics() {
     if (!topicCourse) return
@@ -499,6 +511,20 @@ export function CourseAdmin() {
                       <strong>{t.name}</strong>
                       <code className={styles.code}>{t.code}</code>
                     </span>
+                    {chosen.has(t.id) && (
+                      <input
+                        type="number"
+                        className={styles.weight}
+                        aria-label={`Mức độ liên quan của ${t.name}`}
+                        title="Mức độ liên quan (0–1), để trống nếu chưa đặt"
+                        placeholder="Chưa đặt"
+                        min={0}
+                        max={1}
+                        step={0.1}
+                        value={chosen.get(t.id) ?? ''}
+                        onChange={(e) => setWeight(t.id, e.target.value)}
+                      />
+                    )}
                   </label>
                 ))}
                 {!shownTopics.length && (

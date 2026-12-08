@@ -10,23 +10,14 @@ export type CaseStatus = ValueOf<typeof CaseStatus>;
 
 export const ACTIVE_CASE_STATUSES: readonly CaseStatus[] = [CaseStatus.OPEN, CaseStatus.CLAIMED];
 
-/** ModerationCase.severity */
-export const Severity = {
-  LOW: 'low',
-  MEDIUM: 'medium',
-  HIGH: 'high',
-  CRITICAL: 'critical',
-} as const;
-export type Severity = ValueOf<typeof Severity>;
-
-/** AIModerationJob.state: chờ xử lý, đang xử lý, hoàn thành hoặc xảy ra lỗi. */
-export const AiJobState = {
+/** AIModerationJob.status: chờ xử lý, đang xử lý, hoàn thành hoặc xảy ra lỗi. */
+export const AiJobStatus = {
   PENDING: 'pending',
   PROCESSING: 'processing',
   SUCCEEDED: 'succeeded',
   FAILED: 'failed',
 } as const;
-export type AiJobState = ValueOf<typeof AiJobState>;
+export type AiJobStatus = ValueOf<typeof AiJobStatus>;
 
 /** AIModerationJob.error_code */
 export const AiJobError = {
@@ -55,7 +46,7 @@ export const ReportStatus = {
 } as const;
 export type ReportStatus = ValueOf<typeof ReportStatus>;
 
-/** ModerationReview.decision: duyệt, tạm giữ, ẩn hoặc xóa nội dung. */
+/** ModerationReview.decision. DELETE chỉ còn ở bản ghi cũ. */
 export const ModerationDecision = {
   ALLOW: 'allow',
   HOLD: 'hold',
@@ -64,7 +55,10 @@ export const ModerationDecision = {
 } as const;
 export type ModerationDecision = ValueOf<typeof ModerationDecision>;
 
-/** ModerationAuditLog.action */
+export const REVIEW_DECISIONS = [ModerationDecision.ALLOW, ModerationDecision.HOLD, ModerationDecision.HIDE] as const;
+export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
+
+/** ModerationAudit.action */
 export const AuditAction = {
   CASE_OPENED: 'case.opened',
   CASE_CLAIMED: 'case.claimed',

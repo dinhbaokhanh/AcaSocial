@@ -16,6 +16,7 @@ import { PostPublication1791000000000 } from '../events/post-publication.migrati
 import { AnonymousAlias } from '../common/anonymous-alias.entity';
 import { DiscussionRoom } from '../rooms/entities/discussion-room.entity';
 import { DiscussionRoomConfig } from '../rooms/entities/discussion-room-config.entity';
+import { DiscussionRoomConfigAudit } from '../rooms/entities/discussion-room-config-audit.entity';
 import { RoomAcademicBinding } from '../rooms/entities/room-academic-binding.entity';
 import { Discussion } from '../discussions/entities/discussion.entity';
 import { DiscussionRevision } from '../discussions/entities/discussion-revision.entity';
@@ -31,18 +32,19 @@ import { ModerationCase } from '../moderation/entities/moderation-case.entity';
 import { AIModerationJob } from '../moderation/entities/ai-moderation-job.entity';
 import { ContentReport } from '../moderation/entities/content-report.entity';
 import { ModerationReview } from '../moderation/entities/moderation-review.entity';
-import { ModerationAuditLog } from '../moderation/entities/moderation-audit-log.entity';
+import { ModerationAudit } from '../moderation/entities/moderation-audit.entity';
 import { AlignErd1792400000000 } from './migrations/1792400000000-align-erd.migration';
 import { AiJobDropPolicyVersion1792500000000 } from './migrations/1792500000000-ai-job-drop-policy-version.migration';
+import { ErdFinal1792600000000 } from './migrations/1792600000000-erd-final.migration';
 
-/** 18 bảng của Discussion Service theo ERD, cộng bảng hạ tầng anonymous_aliases. */
+/** 19 bảng của Discussion Service theo ERD, cộng bảng hạ tầng anonymous_aliases. */
 export const ENTITIES = [
-  DiscussionRoom, DiscussionRoomConfig, RoomAcademicBinding,
+  DiscussionRoom, DiscussionRoomConfig, DiscussionRoomConfigAudit, RoomAcademicBinding,
   Discussion, DiscussionRevision, DiscussionMedia,
   Comment, CommentRevision, CommentHelpfulMark,
   Tag, DiscussionTagAssignment,
   DiscussionVote, CommentVote,
-  ModerationCase, AIModerationJob, ContentReport, ModerationReview, ModerationAuditLog,
+  ModerationCase, AIModerationJob, ContentReport, ModerationReview, ModerationAudit,
   AnonymousAlias,
 ];
 
@@ -64,4 +66,5 @@ export const MIGRATIONS = [
   DiscussionOnly1792200000000,
   AlignErd1792400000000,
   AiJobDropPolicyVersion1792500000000,
+  ErdFinal1792600000000,
 ];

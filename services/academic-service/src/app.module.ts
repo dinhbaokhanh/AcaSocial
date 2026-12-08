@@ -1,10 +1,12 @@
-import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { AcademicController } from './academic.controller';
-import { AcademicService } from './academic.service';
-import { InternalTokenGuard } from './access';
-import { ENTITIES, MIGRATIONS } from './database/typeorm.options';
+import { Module } from '@nestjs/common'
+import { ConfigModule, ConfigService } from '@nestjs/config'
+import { TypeOrmModule } from '@nestjs/typeorm'
+import { AcademicController } from './academic.controller'
+import { AcademicService } from './academic.service'
+import { InternalTokenGuard } from './access'
+import { Course, CourseTopic, Major, MajorCourse, Topic } from './entities'
+
+const ENTITIES = [Major, Course, MajorCourse, Topic, CourseTopic]
 
 @Module({
   imports: [
@@ -21,9 +23,7 @@ import { ENTITIES, MIGRATIONS } from './database/typeorm.options';
         database: config.get<string>('DB_NAME', 'academic_db'),
         uuidExtension: 'pgcrypto',
         entities: ENTITIES,
-        migrations: MIGRATIONS,
-        migrationsRun: true,
-        synchronize: false,
+        synchronize: true,
       }),
     }),
     TypeOrmModule.forFeature(ENTITIES),

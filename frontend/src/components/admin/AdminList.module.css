@@ -302,6 +302,11 @@
   align-items: center;
   gap: 8px;
 }
+.checkList .choice .weight {
+  width: 96px !important;
+  margin: 0 0 0 auto;
+  padding: 4px 8px;
+}
 
 /* Danh sách người dùng */
 .toolbarAction {

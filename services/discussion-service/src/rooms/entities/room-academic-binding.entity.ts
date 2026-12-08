@@ -2,7 +2,7 @@ import { Column, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn, Unique } 
 import { DiscussionRoom } from './discussion-room.entity';
 
 /**
- * ERD 1.3 — RoomAcademicBinding: liên kết phòng với ngành/môn của Academic Service.
+ * ERD 1.4 — RoomAcademicBinding: liên kết phòng với ngành/môn của Academic Service.
  * major_id, major_course_id là tham chiếu logic (khác database, không có khóa ngoại).
  * Quan hệ 1–1 với phòng nên discussion_room_id là duy nhất.
  */

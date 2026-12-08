@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { ReportStatus } from '../../domain/moderation.constants';
 import { ModerationCase } from './moderation-case.entity';
 
-/** ERD 1.16 — ContentReport: mỗi người chỉ báo cáo một phiên bản của một nội dung một lần. */
+/** ERD 1.17 — ContentReport: mỗi người chỉ báo cáo một phiên bản của một nội dung một lần. */
 @Entity('ContentReport')
 @Unique('UQ_ContentReport_entity_id_reporter_id_content_version', ['entityId', 'reporterId', 'contentVersion'])
 export class ContentReport {

@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { VoteType } from '../../domain/discussion.constants';
 import { Discussion } from '../../discussions/entities/discussion.entity';
 
-/** ERD 1.12 — DiscussionVote: mỗi người dùng có tối đa một lượt bình chọn cho mỗi bài viết. */
+/** ERD 1.8 — DiscussionVote: mỗi người dùng có tối đa một lượt bình chọn cho mỗi bài viết. */
 @Entity('DiscussionVote')
 @Unique('UQ_DiscussionVote_user_id_discussion_id', ['userId', 'discussionId'])
 export class DiscussionVote {

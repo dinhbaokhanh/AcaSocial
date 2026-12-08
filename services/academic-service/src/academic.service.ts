@@ -141,7 +141,8 @@ export class AcademicService {
       const before = await m.findOne(Course, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!before) throw new NotFoundException('Course not found');
       const changes = { ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.description !== undefined ? { description: dto.description } : {}) };
-      await m.update(Course, { id }, changes);
+      const result = await m.createQueryBuilder().update(Course).set({ ...changes, metadataVersion: () => 'metadata_version + 1' }).where('id = :id AND metadata_version = :version', { id, version: dto.expectedVersion }).execute();
+      if (!result.affected) throw new ConflictException('Content changed; reload before editing');
       const after = await m.findOneByOrFail(Course, { id });
       await recordCatalogAudit(m, { entityId: id, actorId: actor, action: CatalogAuditAction.COURSE_UPDATED, before, after });
       return after;
@@ -197,7 +198,7 @@ export class AcademicService {
     if (!before) throw new NotFoundException('Course not found');
     const status = (await m.exists(MajorCourse, { where: { courseId } })) ? CatalogStatus.ACTIVE : CatalogStatus.INACTIVE;
     if (before.status === status) return;
-    await m.update(Course, { id: courseId }, { status });
+    await m.createQueryBuilder().update(Course).set({ status, metadataVersion: () => 'metadata_version + 1' }).where('id = :id', { id: courseId }).execute();
     const after = await m.findOneByOrFail(Course, { id: courseId });
     await recordCatalogAudit(m, {
       entityId: courseId,
@@ -214,6 +215,7 @@ export class AcademicService {
       this.db.getRepository(Topic).create({
         ...dto,
         description: dto.description ?? '',
+        keywords: dto.keywords ?? [],
         parentTopicId: dto.parentTopicId ?? null,
       }),
     );
@@ -231,7 +233,7 @@ export class AcademicService {
       if (items.length)
         await manager.insert(
           CourseTopic,
-          items.map((item) => ({ courseId, topicId: item.topicId, relevanceWeight: item.relevanceWeight ?? 1 })),
+          items.map((item) => ({ courseId, topicId: item.topicId, relevanceWeight: item.relevanceWeight ?? null })),
         );
       return manager.getRepository(CourseTopic).find({ where: { courseId }, relations: ['topic'] });
     });

@@ -1,7 +1,7 @@
 import { EntityManager, In } from 'typeorm';
 import { ModerationCase } from './entities/moderation-case.entity';
 import { ContentReport } from './entities/content-report.entity';
-import { ModerationAuditLog } from './entities/moderation-audit-log.entity';
+import { ModerationAudit } from './entities/moderation-audit.entity';
 import { ACTIVE_CASE_STATUSES, AuditAction, CaseStatus, ReportStatus } from '../domain/moderation.constants';
 
 /** Hồ sơ đang mở của một phiên bản bài viết; tạo mới nếu chưa có (mọi quyết định kiểm duyệt đều thuộc một hồ sơ). */
@@ -13,18 +13,14 @@ export async function openCaseFor(m: EntityManager, discussionId: string, conten
   });
   if (existing) return existing;
   const created = await m.save(ModerationCase, m.create(ModerationCase, {
-    entityId: discussionId, discussionId, contentVersion, status: CaseStatus.OPEN, reportCount: 0,
+    discussionId, contentVersion, status: CaseStatus.OPEN, reportCount: 0,
   }));
   return created;
 }
 
-/** Đóng các hồ sơ đang mở (của một phiên bản, hoặc mọi phiên bản khi nội dung bị xóa) và báo cáo thuộc hồ sơ. */
-export async function resolveCases(m: EntityManager, discussionId: string, contentVersion: number | null) {
-  const cases = await m.findBy(ModerationCase, {
-    discussionId,
-    status: In([...ACTIVE_CASE_STATUSES]),
-    ...(contentVersion === null ? {} : { contentVersion }),
-  });
+/** Đóng các hồ sơ đang mở của một phiên bản bài viết và báo cáo thuộc hồ sơ. */
+export async function resolveCases(m: EntityManager, discussionId: string, contentVersion: number) {
+  const cases = await m.findBy(ModerationCase, { discussionId, contentVersion, status: In([...ACTIVE_CASE_STATUSES]) });
   if (!cases.length) return [];
   const ids = cases.map((c) => c.id);
   await m.update(ModerationCase, { id: In(ids) }, { status: CaseStatus.RESOLVED, resolvedAt: new Date() });
@@ -36,5 +32,5 @@ export function audit(
   m: EntityManager,
   entry: { moderationCaseId: string; entityId: string; actorId: string; action: AuditAction; note?: string },
 ) {
-  return m.insert(ModerationAuditLog, { ...entry, note: entry.note ?? '' });
+  return m.insert(ModerationAudit, { ...entry, note: entry.note ?? '' });
 }
