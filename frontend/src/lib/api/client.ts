@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/lib/constants';
+import { API_BASE_URL, REFRESH_TOKEN_KEY, TOKEN_KEY } from '@/lib/constants';
 import type { ApiError, AuthTokens } from '@/types';
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -81,29 +81,29 @@ export function expireSession() {
 function setAccessToken(token: string | null): void {
   _accessToken = token;
   if (typeof window !== 'undefined') {
-    if (token) localStorage.setItem('sn_access_token', token);
-    else localStorage.removeItem('sn_access_token');
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
   }
 }
 
 export function getAccessToken(): string | null {
   if (_accessToken) return _accessToken;
   if (typeof window !== 'undefined') {
-    _accessToken = localStorage.getItem('sn_access_token');
+    _accessToken = localStorage.getItem(TOKEN_KEY);
   }
   return _accessToken;
 }
 
 function setRefreshToken(token: string | null): void {
   if (typeof window !== 'undefined') {
-    if (token) localStorage.setItem('sn_refresh_token', token);
-    else localStorage.removeItem('sn_refresh_token');
+    if (token) localStorage.setItem(REFRESH_TOKEN_KEY, token);
+    else localStorage.removeItem(REFRESH_TOKEN_KEY);
   }
 }
 
 export function getRefreshToken(): string | null {
   if (typeof window !== 'undefined') {
-    return localStorage.getItem('sn_refresh_token');
+    return localStorage.getItem(REFRESH_TOKEN_KEY);
   }
   return null;
 }

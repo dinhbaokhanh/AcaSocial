@@ -138,10 +138,6 @@ export const CATALOG_STATUS_LABELS: Record<CatalogStatus, string> = {
   active: 'Hoạt động',
   inactive: 'Không hoạt động',
 }
-const CATALOG_TONE: Record<CatalogStatus, string> = {
-  active: 'stat_active',
-  inactive: 'stat_archived',
-}
 
 export function CatalogStatusBadge({ status }: { status: CatalogStatus }) {
   return (

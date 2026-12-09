@@ -26,6 +26,7 @@ import { RoomChooser } from '@/components/rooms/RoomChooser'
 import { RoomPicker } from '@/components/rooms/RoomPicker'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/lib/toast/context'
+import { MAX_TAG_COUNT, MAX_TITLE_LENGTH, MIN_TAG_COUNT } from '@/lib/constants'
 
 // Bản nháp: giữ nội dung đang soạn khi tải lại trang, đổi không gian hoặc lưu thất bại.
 const DRAFT_KEY = 'acasocial:post-draft:v2'
@@ -231,8 +232,8 @@ function PostComposer({
     setSelectedTags((current) => {
       if (current.some((item) => item.id === tag.id))
         return current.filter((item) => item.id !== tag.id)
-      if (current.length >= 5) {
-        setFieldErrors((e) => ({ ...e, tags: 'Bạn có thể chọn tối đa 5 tag.' }))
+      if (current.length >= MAX_TAG_COUNT) {
+        setFieldErrors((e) => ({ ...e, tags: `Bạn có thể chọn tối đa ${MAX_TAG_COUNT} tag.` }))
         return current
       }
       setFieldErrors((e) => ({ ...e, tags: undefined }))
@@ -313,12 +314,13 @@ function PostComposer({
     const t = title.trim()
     if (!t) errors.title = 'Vui lòng nhập tiêu đề.'
     else if (t.length < 10) errors.title = 'Tiêu đề phải có ít nhất 10 ký tự.'
-    else if (t.length > 300) errors.title = 'Tiêu đề tối đa 300 ký tự.'
+    else if (t.length > MAX_TITLE_LENGTH)
+      errors.title = `Tiêu đề tối đa ${MAX_TITLE_LENGTH} ký tự.`
     const c = content.trim()
     if (!c) errors.content = 'Vui lòng nhập nội dung bài viết.'
     else if (c.length < 20)
       errors.content = 'Nội dung phải có ít nhất 20 ký tự.'
-    if (tagsRequired && selectedTags.length === 0)
+    if (tagsRequired && selectedTags.length < MIN_TAG_COUNT)
       errors.tags = 'Chọn ít nhất một tag từ danh mục hoặc dùng AI gợi ý tag.'
     return errors
   }
@@ -582,7 +584,8 @@ function PostComposer({
         {/* Bước 5: tag (danh mục chuẩn hoặc AI gợi ý) */}
         <div className={styles.tagSection}>
           <label className={styles.label}>
-            Tag ({tagsRequired ? 'bắt buộc' : 'không bắt buộc'}, tối đa 5)
+            Tag ({tagsRequired ? 'bắt buộc' : 'không bắt buộc'}, tối đa{' '}
+            {MAX_TAG_COUNT})
           </label>
           <div
             className={`${styles.selectedTags} ${fieldErrors.tags ? styles.fieldInvalid : ''}`}

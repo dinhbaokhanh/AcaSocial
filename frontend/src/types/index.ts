@@ -353,7 +353,3 @@ export interface RequestChangeEmailPayload {
 export interface ConfirmChangeEmailPayload {
   otp: string;
 }
-
-export interface DeleteAccountPayload {
-  password: string;
-}

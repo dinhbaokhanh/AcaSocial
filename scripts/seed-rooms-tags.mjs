@@ -8,6 +8,7 @@
 //
 // - academic_db."MajorCourse": gán môn vào ngành (MÔ PHỎNG).
 // - discussion_db."Tag": 30 nhãn trong services/ai-service/taxonomy.json + tag Marketing.
+//   Tag của taxonomy v2 không còn dùng bị xóa nếu chưa bài nào gắn; còn bài gắn thì giữ và in cảnh báo.
 // - discussion_db."DiscussionRoom" (+ DiscussionRoomConfig, RoomAcademicBinding): 1 room/ngành, 1 room con/môn, 1 diễn đàn chung.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -27,14 +28,23 @@ const majorCourses = {
   CNTT: [
     ['CTDL', 3, 3, 'required'], ['OOP', 3, 3, 'required'], ['HDH', 4, 3, 'required'],
     ['CSDL', 4, 3, 'required'], ['MMT', 4, 3, 'required'], ['WEB', 5, 3, 'required'],
-    ['KNPM', 5, 3, 'required'], ['MMH', 5, 3, 'elective'], ['TTTN', 8, 6, 'required'],
+    ['NMCNPM', 5, 3, 'required'], ['NMATTT', 5, 3, 'elective'], ['DBCLPM', 6, 3, 'required'],
+    ['TTTN', 8, 6, 'required'],
   ],
   ATTT: [
     ['HDH', 3, 3, 'required'], ['MMT', 3, 3, 'required'], ['CSDL', 3, 3, 'elective'],
-    ['MMH', 4, 3, 'required'], ['KTXN', 6, 3, 'required'], ['TTTN', 8, 6, 'required'],
+    ['NMATTT', 4, 3, 'required'], ['DBCLPM', 6, 3, 'elective'], ['TTTN', 8, 6, 'required'],
   ],
   MKT: [['MKT1', 2, 3, 'required'], ['MKT2', 5, 3, 'elective'], ['TTTN', 8, 6, 'required']],
 };
+
+// Môn đổi mã ở taxonomy v3 (scripts/seed-academic.mjs): id room vẫn sinh từ mã cũ để giữ room đã có.
+const legacyRoomCode = { NMCNPM: 'KNPM', NMATTT: 'MMH', DBCLPM: 'KTXN' };
+
+// Tag của taxonomy v2 không còn trong taxonomy v3 (Giao dịch & Đồng thời, Kiểm thử phần mềm, Quản lý dự án IT,
+// Mật mã đối xứng, Hàm băm & MAC, An toàn ứng dụng web, Pentest & Báo cáo, Mật mã học cơ sở, Kiểm thử xâm nhập).
+const retiredTagIds = ['006', '013', '014', '015', '016', '017', '018', '029', '030']
+  .map((n) => `dddddddd-0004-4001-8001-000000000${n}`);
 
 // Marketing nằm ngoài phạm vi taxonomy của ai-service nhưng room Marketing vẫn cần tag để đăng bài.
 const extraTags = [
@@ -89,9 +99,10 @@ for (const [major, list] of Object.entries(majorCourses)) {
 // ---- academic_db: "MajorCourse" ----
 const academicSql = ['BEGIN;'];
 for (const [major, list] of Object.entries(majorCourses))
-  list.forEach(([course]) =>
-    academicSql.push(`INSERT INTO "MajorCourse" (id, major_id, course_id)
-      VALUES (${q(id(`major-course:${major}:${course}`))}, ${q(majors.get(major).id)}, ${q(courses.get(course).id)})
+  list.forEach(([course, semester, credits, type]) =>
+    academicSql.push(`INSERT INTO "MajorCourse" (id, major_id, course_id, course_type, recommended_semester, credits)
+      VALUES (${q(id(`major-course:${major}:${course}`))}, ${q(majors.get(major).id)}, ${q(courses.get(course).id)},
+        ${q(type)}, ${semester}, ${credits})
       ON CONFLICT (major_id, course_id) DO NOTHING;`));
 academicSql.push('COMMIT;');
 
@@ -115,6 +126,12 @@ const mcIds = new Map(
 
 // ---- discussion_db: Tag + DiscussionRoom (bảng theo ERD) ----
 const sql = ['BEGIN;'];
+// Tag đổi tên ở taxonomy v3 nhưng giữ id (vd. TCP & Tắc nghẽn -> Tầng Giao vận): đổi tên theo id, bài đã gắn giữ nguyên.
+for (const t of tags)
+  sql.push(`UPDATE "Tag" SET name = ${q(t.name)}, description = ${q(t.description)}, updated_at = now()
+    WHERE id = ${q(t.tag_id)} AND name <> ${q(t.name)} AND NOT EXISTS (SELECT 1 FROM "Tag" WHERE name = ${q(t.name)});`);
+sql.push(`DELETE FROM "Tag" WHERE id IN (${retiredTagIds.map(q).join(', ')})
+  AND NOT EXISTS (SELECT 1 FROM "DiscussionTagAssignment" a WHERE a.tag_id = "Tag".id);`);
 // Seed cũ dùng id kiểu dddddddd-0004-0001-0001-… (version 0, bị @IsUUID từ chối):
 // đổi sang id trong taxonomy cho những tag chưa được bài viết nào gắn.
 for (const t of tags)
@@ -148,9 +165,14 @@ for (const [majorCode, list] of Object.entries(majorCourses)) {
   { majorId: major.id, majorCourseId: null });
   for (const [courseCode] of list) {
     const course = courses.get(courseCode);
-    room({ key: `${majorKey}-${courseCode.toLowerCase()}`, name: `${course.name} · ${majorCode}`, type: 'course', parent: majorKey,
-      description: `Hỏi đáp và thảo luận học phần ${course.name} của ngành ${major.name}.` },
-    { majorId: major.id, majorCourseId: mcIds.get(`${majorCode}:${courseCode}`) });
+    const key = `${majorKey}-${(legacyRoomCode[courseCode] ?? courseCode).toLowerCase()}`;
+    const name = `${course.name} · ${majorCode}`;
+    const description = `Hỏi đáp và thảo luận học phần ${course.name} của ngành ${major.name}.`;
+    room({ key, name, type: 'course', parent: majorKey, description },
+      { majorId: major.id, majorCourseId: mcIds.get(`${majorCode}:${courseCode}`) });
+    if (legacyRoomCode[courseCode])
+      sql.push(`UPDATE "DiscussionRoom" SET name = ${q(name)}, description = ${q(description)}, updated_at = now()
+        WHERE id = ${q(id(`room:${key}`))} AND name <> ${q(name)};`);
   }
 }
 room({ ...forumRoom, type: 'forum' }, null);
@@ -159,3 +181,6 @@ psql('discussion_db', sql.join('\n'));
 
 const [[roomCount, tagCount]] = psql('discussion_db', 'SELECT (SELECT count(*) FROM "DiscussionRoom"), (SELECT count(*) FROM "Tag");');
 console.log(`Đã seed. Hiện có ${roomCount} room, ${tagCount} tag, ${mcIds.size} major_course.`);
+const kept = psql('discussion_db', `SELECT name FROM "Tag" WHERE id IN (${retiredTagIds.map(q).join(', ')}) ORDER BY name;`);
+if (kept.length)
+  console.warn(`Giữ ${kept.length} tag v2 vì đã có bài gắn (AI không còn gợi ý): ${kept.map(([n]) => n).join(', ')}`);

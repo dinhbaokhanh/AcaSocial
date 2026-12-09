@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { mediaApi, type MediaUploadResponse } from "@/lib/api/media";
 import { tagsApi } from "@/lib/api/tags";
+import { MAX_TAG_COUNT, MAX_TITLE_LENGTH } from "@/lib/constants";
 import type { Discussion, Tag, UpdateDiscussionPayload } from "@/types";
 import styles from "./post-detail.module.css";
 
@@ -85,7 +86,7 @@ export function EditPostForm({ post, busy, onSave, onCancel }: {
         ...(canEditFiles && (mediaIds.length !== initialMedia.length || mediaIds.some((id, index) => id !== initialMedia[index])) ? { mediaIds } : {}),
       });
     }}>
-      <Input id="edit-title" label="Tiêu đề" value={title} minLength={10} maxLength={300} onChange={(e) => setTitle(e.target.value)} required />
+      <Input id="edit-title" label="Tiêu đề" value={title} minLength={10} maxLength={MAX_TITLE_LENGTH} onChange={(e) => setTitle(e.target.value)} required />
       <MarkdownEditor id="edit-content" label="Nội dung" value={content} minLength={20} maxLength={100000} rows={8} onChange={setContent} required />
       <fieldset className={styles.editTags} disabled={busy}>
         <legend>Tag của bài viết</legend>
@@ -97,14 +98,14 @@ export function EditPostForm({ post, busy, onSave, onCancel }: {
           ))}
         </div>
         <Input id="edit-tag-search" type="search" label="Tìm tag để thêm" value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} />
-        <select aria-label="Thêm tag" value="" disabled={tags.length >= 5} onChange={(event) => {
+        <select aria-label="Thêm tag" value="" disabled={tags.length >= MAX_TAG_COUNT} onChange={(event) => {
           const selected = tagOptions.find((item) => item.id === event.target.value);
           if (selected) setTags((current) => [...current, selected]);
         }}>
           <option value="">Chọn tag</option>
           {tagOptions.filter((option) => !tags.some((tag) => tag.id === option.id)).map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
         </select>
-        {tags.length >= 5 && <p>Bài viết có tối đa 5 tag.</p>}
+        {tags.length >= MAX_TAG_COUNT && <p>Bài viết có tối đa {MAX_TAG_COUNT} tag.</p>}
         {tagError && <p role="alert">Không tải được danh mục tag. <Button type="button" variant="ghost" onClick={() => setTagRetry((value) => value + 1)}>Thử lại</Button></p>}
       </fieldset>
       {loadingFiles && <p role="status">Đang tải tệp đính kèm…</p>}

@@ -51,11 +51,6 @@ const ACTION_LABEL: Record<LifecycleStatus, string> = {
   read_only: 'Chuyển sang chỉ đọc',
   archived: 'Lưu trữ',
 }
-const STATUS_TONE: Record<RoomStatus, string> = {
-  active: 'stat_active',
-  read_only: 'stat_read_only',
-  archived: 'stat_archived',
-}
 
 export function RoomAdmin() {
   const { user, isLoading } = useAuth()
@@ -129,15 +124,6 @@ export function RoomAdmin() {
           r.parentDiscussionRoomId,
           (counts.get(r.parentDiscussionRoomId) ?? 0) + 1
         )
-    return counts
-  }, [rooms])
-  const statusCounts = useMemo(() => {
-    const counts: Record<RoomStatus, number> = {
-      active: 0,
-      read_only: 0,
-      archived: 0,
-    }
-    for (const r of rooms) counts[r.status] += 1
     return counts
   }, [rooms])
   const filtered = useMemo(() => {

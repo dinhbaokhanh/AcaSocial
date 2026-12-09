@@ -8,7 +8,3 @@ export type ValueOf<T> = T[keyof T];
 export function valuesOf<T extends Record<string, string>>(values: T): ValueOf<T>[] {
   return Object.values(values) as ValueOf<T>[];
 }
-
-export function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
-  return typeof value === 'string' && (list as readonly string[]).includes(value);
-}

@@ -308,7 +308,3 @@ export function useNotifications(): NotificationContextValue {
 
   return context;
 }
-
-export function createDemoNotification(type: NotificationType): Omit<AppNotification, 'id' | 'createdAt' | 'read'> {
-  return demoTemplates[type];
-}

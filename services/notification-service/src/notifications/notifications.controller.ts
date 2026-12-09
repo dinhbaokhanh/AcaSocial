@@ -13,7 +13,6 @@ import { Observable, interval, map, merge } from "rxjs";
 import { MessageEvent } from "@nestjs/common";
 import { CurrentUserId } from "./common/gateway-user";
 import { ListNotificationsDto } from "./dto/list-notifications.dto";
-import { Notification } from "./entities/notification.entity";
 import { GatewayAuthGuard } from "./gateway-auth.guard";
 import { NotificationsService } from "./notifications.service";
 
