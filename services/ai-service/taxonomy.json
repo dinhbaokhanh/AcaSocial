@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "1.0.0",
   "generated_at": "2026-12-09",
   "scope": "CNTT + ATTT + TTTN (MKT deferred)",
   "labeling_rules": [
@@ -689,7 +689,7 @@
     }
   ],
   "deferred": {
-    "version": "v3",
+    "version": "v2",
     "reason": "MKT — chờ đủ dữ liệu gán nhãn",
     "courses": [
       {

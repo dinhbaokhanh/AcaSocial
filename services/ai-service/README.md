@@ -2,11 +2,8 @@
 
 Gợi ý tag (topic) cho bài đăng dựa trên [taxonomy.json](taxonomy.json): 10 môn + 20 topic con. Cổng **8087**, chỉ gọi nội bộ.
 
-Taxonomy v3 (2026-12-09) thay so với v2: CSDL có Lập trình SQL (thay Giao dịch & Đồng thời); Mạng máy tính có
-Tầng Giao vận, Tầng Mạng (giữ id của TCP & Tắc nghẽn, Địa chỉ IP); Nhập môn CNPM (thay Kỹ nghệ phần mềm) có Vẽ UML,
-Viết Scenario; Nhập môn tin học và ATTT (thay Mật mã học cơ sở) có Lỗ hổng & điểm yếu, Tấn công & mã độc; Đảm bảo
-chất lượng phần mềm (thay Kiểm thử xâm nhập) có System Test, Unit Test. Đổi taxonomy thì chạy lại
-`scripts/seed-academic.mjs` và `scripts/seed-rooms-tags.mjs` để Topic và Tag trong DB khớp `topic_id`/`tag_id`.
+Đổi taxonomy thì chạy lại `scripts/seed-academic.mjs` và `scripts/seed-rooms-tags.mjs` để Topic và Tag trong DB khớp
+`topic_id`/`tag_id`.
 
 ## Cách hoạt động
 
@@ -21,7 +18,7 @@ chất lượng phần mềm (thay Kiểm thử xâm nhập) có System Test, Un
 
 Không khớp từ khóa thì chỉ gợi ý khi tag gần nhất có cosine ≥ `TAG_MIN_SIMILARITY` (mặc định 0.89) **và** gần hơn
 lớp `_none`. Ngưỡng chọn bằng [ai-lab/scripts/calibrate.py](ai-lab/scripts/calibrate.py), so bài thật với 78 văn bản
-gõ linh tinh (gõ phím ngẫu nhiên, âm tiết ngẫu nhiên, từ xáo trộn, 2–225 từ). Số liệu của taxonomy v3:
+gõ linh tinh (gõ phím ngẫu nhiên, âm tiết ngẫu nhiên, từ xáo trộn, 2–225 từ). Số liệu:
 
 | Cosine cao nhất với tag | min | median | max |
 |---|---|---|---|
@@ -85,9 +82,8 @@ Thư mục [ai-lab/](ai-lab/) chứa dữ liệu, các baseline và script đán
 | Bài có dấu | 0.85 | 0.74 | 0.91 |
 | Bài không dấu | 0.76 | 0.68 | 0.50 |
 
-Bộ test_external được gán nhãn lại theo taxonomy v3 nhưng không thêm bài mới, nên các chủ đề mới có rất ít bài kiểm
-tra ngoài (Viết Scenario: 0, Vẽ UML, Lập trình SQL: 1, Tấn công & mã độc: 0). Dữ liệu gán nhãn (`raw.jsonl`, 242 bài)
-có 7–11 bài cho mỗi chủ đề mới.
+Bộ test_external phân bố không đều, một số chủ đề con có rất ít bài kiểm tra ngoài (Viết Scenario: 0, Vẽ UML,
+Lập trình SQL: 1, Tấn công & mã độc: 0). Dữ liệu gán nhãn (`raw.jsonl`, 242 bài) có 7–11 bài cho mỗi chủ đề này.
 
 Chạy lại: `python ai-lab/scripts/eval_service.py`. Lưu ý: cấu hình được chọn sau khi đã xem kết quả trên
 `test_external`, nên các số trên có thể hơi lạc quan; bài thật thu thập sau này nên dùng làm bộ kiểm tra cuối.
