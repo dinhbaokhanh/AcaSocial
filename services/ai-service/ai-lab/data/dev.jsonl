@@ -1,0 +1,49 @@
+{"id": "003", "title": "Làm đồ án full-stack nên bắt đầu từ đâu", "content": "Nhóm mình làm web bán sách, FE dùng React còn BE dùng NestJS. Nên dựng API trước hay làm giao diện trước, và gọi API từ React thế nào cho gọn?", "tags": ["lap-trinh-frontend", "lap-trinh-backend"]}
+{"id": "016", "title": "Tính số lỗi trang với LRU", "content": "Chuỗi tham chiếu 7 0 1 2 0 3 0 4 2 3, có 3 frame. Mình tính FIFO ra 10 lỗi trang nhưng LRU lại ra khác đáp án, ai check giúp.", "tags": ["quan-ly-bo-nho"]}
+{"id": "017", "title": "Thrashing là gì", "content": "Thầy giảng thrashing mà mình chưa hiểu sao tăng số tiến trình lại làm hiệu suất CPU giảm.", "tags": ["quan-ly-bo-nho"]}
+{"id": "018", "title": "Phân trang và phân đoạn", "content": "Paging với segmentation khác nhau thế nào, cái nào bị phân mảnh trong, cái nào bị phân mảnh ngoài?", "tags": ["quan-ly-bo-nho"]}
+{"id": "027", "title": "Big-O với Big-Theta khác gì?", "content": "Khi nào thì ghi Θ thay vì O ạ?", "tags": ["do-phuc-tap-thuat-toan"]}
+{"id": "029", "title": "Độ phức tạp đệ quy Fibonacci", "content": "Fibonacci đệ quy thường sao lại là O(2^n), còn dùng mảng lưu lại thì O(n)? Ai phân tích giúp mình.", "tags": ["do-phuc-tap-thuat-toan"]}
+{"id": "034", "title": "Floyd-Warshall cài bằng C++ bị sai", "content": "Mình cài Floyd 3 vòng for mà kết quả sai, có phải do thứ tự vòng lặp k, i, j không mn?", "tags": ["giai-thuat-do-thi"]}
+{"id": "035", "title": "Sắp xếp topo là gì vậy?", "content": "Có ví dụ thực tế nào không ạ", "tags": ["giai-thuat-do-thi"]}
+{"id": "047", "title": "Có nên chuẩn hóa hết không?", "content": "Thầy bảo chuẩn hóa càng cao càng tốt nhưng đi làm lại nghe nói hay denormalize để query nhanh, vậy đúng là sao?", "tags": ["chuan-hoa-csdl"]}
+{"id": "054", "title": "Vẽ ERD cho hệ thống thư viện", "content": "Quan hệ nhiều-nhiều giữa Sách và Độc giả thì chuyển sang bảng thế nào?", "tags": ["co-so-du-lieu"]}
+{"id": "055", "title": "Có nên đánh index cho mọi cột", "content": "Đánh nhiều index thì có làm chậm INSERT không mn?", "tags": ["co-so-du-lieu"]}
+{"id": "057", "title": "VLSM chia thế nào cho đúng", "content": "Đề có 4 phòng cần 60, 30, 12, 2 host. Mình nên chia theo thứ tự nào?", "tags": ["tang-mang"]}
+{"id": "066", "title": "Sliding window là j", "content": "ai giải thích sliding window dễ hiểu giúp mk vs", "tags": ["tang-giao-van"]}
+{"id": "067", "title": "Fast retransmit", "content": "Tại sao nhận 3 ACK trùng thì gửi lại luôn mà không chờ timeout?", "tags": ["tang-giao-van"]}
+{"id": "072", "title": "Interface và abstract class", "content": "Trong Java khi nào nên dùng interface, khi nào dùng abstract class?", "tags": ["oop-co-ban"]}
+{"id": "076", "title": "Từ khóa super dùng khi nào?", "content": "Gọi constructor lớp cha bắt buộc phải dùng super à?", "tags": ["oop-co-ban"]}
+{"id": "085", "title": "Bài tập lớn quản lý sinh viên bằng Java", "content": "Bài tập lớn yêu cầu quản lý sinh viên bằng Java dùng ArrayList, mn có gợi ý cách tổ chức chương trình không?", "tags": ["lap-trinh-oop"]}
+{"id": "093", "title": "Upload file trong Express", "content": "Dùng multer upload ảnh thì nên lưu file trên server hay đẩy lên cloud?", "tags": ["lap-trinh-backend"]}
+{"id": "107", "title": "Git bị conflict khi merge", "content": "Nhóm mình hay bị conflict khi merge vào main, nên dùng quy trình chia branch nào?", "tags": ["nhap-mon-cnpm"]}
+{"id": "108", "title": "Kanban khác Scrum chỗ nào?", "content": "Nhóm nhỏ thì nên dùng cái nào ạ", "tags": ["nhap-mon-cnpm"]}
+{"id": "113", "title": "Mô hình thác nước và xoắn ốc", "content": "Mô hình xoắn ốc phù hợp với dự án kiểu gì, khác thác nước ở đâu?", "tags": ["nhap-mon-cnpm"]}
+{"id": "118", "title": "IV trong CBC để lm j", "content": "IV có cần giữ bí mật ko mn", "tags": ["nhap-mon-attt"]}
+{"id": "123", "title": "Tính chất của hàm băm mật mã", "content": "Kháng tiền ảnh, kháng tiền ảnh thứ hai và kháng va chạm khác nhau sao?", "tags": ["nhap-mon-attt"]}
+{"id": "125", "title": "Rainbow table", "content": "Rainbow table hoạt động thế nào mà crack được mật khẩu nhanh vậy?", "tags": ["nhap-mon-attt"]}
+{"id": "126", "title": "Nghịch lý ngày sinh", "content": "Tại sao hash 128 bit chỉ cần khoảng 2^64 lần thử để tìm va chạm?", "tags": ["nhap-mon-attt"]}
+{"id": "136", "title": "Burp Suite không bắt được HTTPS", "content": "Mình cài Burp mà không bắt được request HTTPS, cài chứng chỉ thế nào?", "tags": ["lo-hong-diem-yeu"]}
+{"id": "137", "title": "Lỗ hổng IDOR", "content": "Đổi id trên URL là xem được đơn hàng người khác, lỗi này thuộc mục nào trong OWASP Top 10?", "tags": ["lo-hong-diem-yeu"]}
+{"id": "146", "title": "Leo thang đặc quyền trên Linux", "content": "Đã có shell user thường, tìm file SUID để lên root như thế nào?", "tags": ["tan-cong-ma-doc"]}
+{"id": "150", "title": "Thầy cô nào hướng dẫn mảng bảo mật", "content": "Khoa mình có thầy cô nào nhận hướng dẫn đề tài ATTT không mn?", "tags": ["chon-thay-co"]}
+{"id": "152", "title": "Hạn đăng ký đề tài", "content": "Đăng ký đề tài tốt nghiệp trên cổng sinh viên hết hạn chưa vậy?", "tags": ["chon-thay-co"]}
+{"id": "154", "title": "Có nên chọn thầy chấm chặt", "content": "Nghe nói có thầy chấm chặt nhưng hướng dẫn rất kỹ, mn chọn GVHD theo tiêu chí gì?", "tags": ["chon-thay-co"]}
+{"id": "163", "title": "Lịch bảo vệ đồ án tốt nghiệp", "content": "Bảo vệ tốt nghiệp đợt này có lịch chưa mn?", "tags": ["thuc-tap-tot-nghiep"]}
+{"id": "169", "title": "Viết báo cáo lỗi XSS tìm được", "content": "Mình tìm được reflected XSS khi pentest web lab, viết bước tái hiện trong báo cáo thế nào cho rõ?", "tags": ["lo-hong-diem-yeu"]}
+{"id": "170", "title": "Viết test cho REST API", "content": "Test API Express bằng Jest với supertest, có cần database riêng cho môi trường test không?", "tags": ["dam-bao-chat-luong-pm", "lap-trinh-backend"]}
+{"id": "173", "title": "Lưu JWT ở localStorage có an toàn không", "content": "React lưu token ở localStorage thì XSS có lấy mất được không, nên chuyển sang cookie httpOnly?", "tags": ["lap-trinh-frontend", "lo-hong-diem-yeu"]}
+{"id": "174", "title": "ORM hay viết SQL thuần", "content": "Làm backend với Prisma thì query phức tạp có nên viết raw SQL không?", "tags": ["lap-trinh-backend", "lap-trinh-sql"]}
+{"id": "180", "title": "Mua laptop cho sinh viên IT", "content": "Tầm 20 triệu nên mua laptop nào để code và chơi game nhẹ?", "tags": []}
+{"id": "184", "title": "Học Machine Learning cần toán gì", "content": "Muốn học ML thì cần ôn đại số tuyến tính và xác suất đến mức nào?", "tags": []}
+{"id": "186", "title": "Wifi trường hôm nay lag quá", "content": "Có ai bị giống mình không", "tags": []}
+{"id": "187", "title": "Điểm rèn luyện", "content": "Tham gia hiến máu được cộng bao nhiêu điểm rèn luyện vậy ạ?", "tags": []}
+{"id": "190", "title": "Quán cà phê yên tĩnh để học", "content": "Gần trường có quán nào yên tĩnh, có ổ cắm để ngồi học cả buổi không?", "tags": []}
+{"id": "200", "title": "Ai bán lại xe đạp ko", "content": "mk cần mua xe đạp cũ đi học, ai bán lại ib mk nha", "tags": []}
+{"id": "209", "title": "Lấy top 3 sản phẩm bán chạy mỗi danh mục", "content": "Mình dùng ROW_NUMBER() OVER (PARTITION BY ...) nhưng không biết lọc rank <= 3 ở đâu, viết thẳng trong WHERE thì lỗi.", "tags": ["lap-trinh-sql"]}
+{"id": "214", "title": "Biểu đồ lớp mức phân tích", "content": "Biểu đồ lớp ở bước phân tích có cần ghi đủ kiểu dữ liệu và phương thức không, hay chỉ cần tên lớp và quan hệ ạ?", "tags": ["ve-uml"]}
+{"id": "220", "title": "User story khác scenario thế nào", "content": "Thầy bảo viết user story kèm tiêu chí chấp nhận, vậy có cần viết scenario chi tiết từng bước nữa không?", "tags": ["viet-scenario"]}
+{"id": "226", "title": "DDoS khác DoS chỗ nào", "content": "Botnet được dựng lên thế nào để tấn công từ chối dịch vụ, web nhỏ của sinh viên có chống được kiểu này không?", "tags": ["tan-cong-ma-doc"]}
+{"id": "231", "title": "kiem thu chap nhan la ai lam", "content": "UAT do khach hang lam hay tester lam vay mn, do an nhom mk co can lam ko", "tags": ["system-test"]}
+{"id": "235", "title": "pytest fixture dung de lam gi", "content": "mk moi hoc pytest, fixture voi setUp trong unittest khac nhau sao mn", "tags": ["unit-test"]}
+{"id": "239", "title": "QA và QC khác nhau gì", "content": "Đảm bảo chất lượng với kiểm soát chất lượng phần mềm khác nhau ở đâu, review code thuộc cái nào ạ?", "tags": ["dam-bao-chat-luong-pm"]}

@@ -15,7 +15,7 @@ _TONE_CANON = dict(zip("oá oà oả oã oạ oé oè oẻ oẽ oẹ uý uỳ u�
 
 
 def expand_teencode(text: str) -> str:
-    """Chữ thường, NFC, mở rộng teencode phổ biến; GIỮ dấu."""
+    """Chữ thường, NFC, mở rộng teencode, giữ dấu."""
     text = unicodedata.normalize("NFC", text.lower()).replace("đc", "dc")
     return _TEENCODE_RE.sub(lambda m: TEENCODE[m.group(1)], text)
 
@@ -39,6 +39,6 @@ def plain(text: str) -> str:
 
 
 def accent_ratio(text: str) -> float:
-    """Tỉ lệ chữ cái mang dấu tiếng Việt; bài viết có dấu bình thường khoảng 0.3."""
+    """Tỉ lệ chữ cái mang dấu tiếng Việt."""
     letters = [c for c in text if c.isalpha()]
     return sum(1 for c in letters if strip_accents(c) != c) / len(letters) if letters else 0.0

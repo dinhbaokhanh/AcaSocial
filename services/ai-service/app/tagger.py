@@ -1,11 +1,6 @@
-"""Gợi ý tag cho bài đăng.
+"""Gợi ý tag cho bài đăng bằng embedding và prototype của từng tag, kèm so khớp từ khóa.
 
-- Bài viết CÓ DẤU: embedding multilingual-e5-large + prototype mỗi tag. Prototype = trung bình embedding
-  (mô tả tag trong taxonomy + các bài gán nhãn của tag đó). Gần lớp "_none" nhất -> lạc đề.
-  Tag khớp từ khóa có dấu được cộng `keyword_bonus` khi xếp hạng.
-- Bài viết KHÔNG DẤU: embedding kém hẳn (đúng môn 0.44 so với 0.85 trên bộ test ngoài), nên dùng so khớp
-  từ khóa trước, không khớp từ khóa nào thì mới dùng embedding (đúng môn 0.72).
-Prototype được tính sẵn bởi `python -m app.build_prototypes` và lưu ở model/prototypes.npz.
+Prototype được tính bằng `python -m app.build_prototypes`, lưu ở model/prototypes.npz.
 """
 import json
 from dataclasses import dataclass
@@ -48,7 +43,7 @@ class TagSuggestion:
 
 @dataclass
 class TagAnalysis:
-    status: str  # ok | low_confidence (nội dung không đủ rõ / vô nghĩa) | off_topic (không thuộc môn chuyên ngành)
+    status: str  # ok | low_confidence | off_topic
     tags: list[TagSuggestion]
     related: list[TagSuggestion]
 
@@ -80,12 +75,6 @@ class PrototypeTagger:
         return self.analyze(title, content).tags
 
     def analyze(self, title: str, content: str) -> TagAnalysis:
-        """Gợi ý chính (`tags`) là quyết định được đánh giá trong ai-lab; `related` là vài tag sát nút tag chính.
-
-        Không khớp từ khóa thì chỉ gợi ý khi tag gần nhất đạt `min_similarity` VÀ gần hơn lớp `_none`.
-        Văn bản gõ linh tinh có cosine cao nhất 0.887, bài học thuật có dấu thấp nhất 0.895 (ai-lab/calibrate.py),
-        nên ngưỡng 0.89 chặn được văn bản vô nghĩa. Bài không dấu không tách được bằng ngưỡng, phải dựa vào từ khóa.
-        Không có gợi ý chính thì cũng không có tag phụ: không đẩy tag đoán mò cho người dùng chọn."""
         sims = self.embed([post_doc(title, content)])[0] @ self.prototypes.T
         sim_of = {slug: float(s) for slug, s in zip(self.slugs, sims)}
 
@@ -98,9 +87,8 @@ class PrototypeTagger:
         accented = accent_ratio(raw) >= ACCENTED_MIN_RATIO
         keyword_hits = {} if accented else self.keywords.scores(raw, accented=False)
         keyword_hits = {**course_hits, **keyword_hits}
-        # Bài có dấu: embedding chấm các tag sát nút nhau (thường chênh < 0.01), từ khóa có dấu dùng để tách.
         boosted = set(self.keywords.scores(raw, accented=True)) if accented and self.keyword_bonus else set()
-        boosted -= {self.tags[s]["parent"] for s in boosted}  # khớp cả môn lẫn topic con -> ưu tiên topic con
+        boosted -= {self.tags[s]["parent"] for s in boosted}  # ưu tiên topic con hơn môn
         rank_of = {s: v + (self.keyword_bonus if s in boosted else 0.0) for s, v in sim_of.items()}
         make = lambda s: TagSuggestion(s, round(sim_of[s], 4),
                                        "keyword" if s in keyword_hits or s in boosted else "embedding")

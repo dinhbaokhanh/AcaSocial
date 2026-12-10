@@ -1,0 +1,49 @@
+{"id": "001", "title": "Deadlock xảy ra khi nào?", "content": "Mình đang học HĐH, thầy nói deadlock cần 4 điều kiện nhưng mình không hiểu điều kiện circular wait là gì, ai giải thích giúp với.", "tags": ["deadlock"]}
+{"id": "002", "title": "Singleton có phải là OOP không?", "content": "Mn ơi cho mk hỏi Singleton là design pattern hay là khái niệm OOP vậy? Sao nó lại dùng private constructor, mk đọc ko hiểu lắm.", "tags": ["design-pattern"]}
+{"id": "009", "title": "Nên dùng NestJS hay ExpressJS cho dự án mới?", "content": "Mình đang phân vân giữa NestJS và ExpressJS cho dự án backend mới. Mn có kinh nghiệm gì chia sẻ không?", "tags": ["lap-trinh-backend"]}
+{"id": "014", "title": "Bài tập đồ thị cấp phát tài nguyên", "content": "Vẽ resource allocation graph xong thấy có chu trình, vậy là chắc chắn deadlock đúng không? Hay còn phụ thuộc số instance của mỗi tài nguyên?", "tags": ["deadlock"]}
+{"id": "020", "title": "Bảng trang nhiều cấp", "content": "Địa chỉ logic 32 bit, trang 4KB, mỗi entry 4 byte thì bảng trang chiếm bao nhiêu bộ nhớ? Sao người ta lại chia thành bảng trang 2 cấp?", "tags": ["quan-ly-bo-nho"]}
+{"id": "028", "title": "Tại sao tìm kiếm nhị phân là O(log n)", "content": "Mình hiểu cách binary search chạy nhưng không hiểu tại sao độ phức tạp lại ra log n.", "tags": ["do-phuc-tap-thuat-toan"]}
+{"id": "030", "title": "Code này O(n) hay O(log n) z", "content": "while (i < n) { i = i * 2; } thì độ phức tạp bn vậy mn, mk nghĩ là O(n)", "tags": ["do-phuc-tap-thuat-toan"]}
+{"id": "038", "title": "Cài đặt danh sách liên kết đơn bằng C", "content": "Hàm xóa node ở giữa danh sách của mình cứ bị segmentation fault, mình nghĩ do con trỏ nhưng không biết sửa.", "tags": ["ctdl-giai-thuat"]}
+{"id": "039", "title": "Lỗi khi cài Merge sort", "content": "Mk cài merge sort dùng mảng phụ mà bị lỗi chỉ số khi trộn 2 nửa, ai xem giúp mk với.", "tags": ["ctdl-giai-thuat"]}
+{"id": "043", "title": "3NF và BCNF khác nhau gì", "content": "Có ví dụ nào thỏa 3NF nhưng không thỏa BCNF không ạ?", "tags": ["chuan-hoa-csdl"]}
+{"id": "049", "title": "Kiểm tra lịch khả tuần tự xung đột", "content": "Cho lịch S gồm T1, T2 đọc ghi A và B, mình vẽ đồ thị ưu tiên thấy có chu trình thì kết luận không khả tuần tự đúng không?", "tags": ["co-so-du-lieu"]}
+{"id": "050", "title": "Khóa 2 pha chặt", "content": "Strict 2PL khác 2PL thường ở điểm nào, tại sao nó tránh được cascading rollback?", "tags": ["co-so-du-lieu"]}
+{"id": "061", "title": "Địa chỉ IP private", "content": "Mấy dải 10.x, 172.16.x, 192.168.x là private đúng không, sao máy mình lại nhận IP 169.254?", "tags": ["tang-mang"]}
+{"id": "069", "title": "DNS phân giải tên miền thế nào", "content": "Khi gõ google.com thì máy hỏi DNS theo thứ tự nào, truy vấn đệ quy với lặp khác nhau gì?", "tags": ["mang-may-tinh"]}
+{"id": "071", "title": "Hub và switch khác nhau gì", "content": "Sao giờ không ai dùng hub nữa vậy ạ", "tags": ["mang-may-tinh"]}
+{"id": "078", "title": "Observer pattern ứng dụng ở đâu", "content": "Ngoài ví dụ trong sách thì Observer dùng thực tế chỗ nào, event listener có phải là Observer không?", "tags": ["design-pattern"]}
+{"id": "081", "title": "Strategy pattern vs if else", "content": "dùng strategy thay if-else có đáng ko mn, thấy code dài hơn", "tags": ["design-pattern"]}
+{"id": "094", "title": "Deploy web lên đâu miễn phí", "content": "Mình làm xong web đồ án, muốn deploy free thì dùng Vercel, Render hay gì ạ?", "tags": ["lap-trinh-web"]}
+{"id": "098", "title": "Lỗi CORS khi gọi API", "content": "Frontend React chạy port 3000 gọi API Express port 5000 bị lỗi CORS, phải sửa ở phía nào?", "tags": ["lap-trinh-frontend", "lap-trinh-backend"]}
+{"id": "099", "title": "Unit test hàm có gọi database", "content": "Mình dùng Jest, hàm cần test có gọi DB thì mock thế nào?", "tags": ["unit-test"]}
+{"id": "101", "title": "Viết test case cho form đăng nhập", "content": "Bài tập yêu cầu viết test case cho chức năng đăng nhập, mình nên liệt kê những trường hợp nào?", "tags": ["system-test"]}
+{"id": "109", "title": "Dùng Jira hay Trello cho đồ án", "content": "Nhóm 5 người làm đồ án 3 tháng thì quản lý task bằng gì tiện?", "tags": ["nhap-mon-cnpm"]}
+{"id": "110", "title": "Nhóm có bạn ko làm", "content": "nhóm mk có 1 bạn ko làm gì, chia task trên trello r mà vẫn ko làm, mn xử lý sao", "tags": ["nhap-mon-cnpm"]}
+{"id": "117", "title": "DES bị phá vì sao", "content": "Khóa DES 56 bit thì vét cạn mất bao lâu, 3DES khắc phục thế nào?", "tags": ["nhap-mon-attt"]}
+{"id": "121", "title": "MD5 còn an toàn không", "content": "Sao người ta bảo MD5 bị tìm ra va chạm rồi mà vẫn thấy dùng để kiểm tra file tải về?", "tags": ["nhap-mon-attt"]}
+{"id": "127", "title": "Lưu mật khẩu trong database", "content": "Web mình làm bằng Express, lưu mật khẩu dùng bcrypt hay SHA-256 thì tốt hơn, cost factor bao nhiêu là đủ?", "tags": ["nhap-mon-attt", "lap-trinh-backend"]}
+{"id": "129", "title": "Chữ ký số hoạt động thế nào", "content": "Ký bằng khóa bí mật, kiểm tra bằng khóa công khai, vậy khác mã hóa RSA chỗ nào?", "tags": ["nhap-mon-attt"]}
+{"id": "132", "title": "SQL injection qua form đăng nhập", "content": "Nhập ' OR 1=1 -- là bypass được login, tại sao prepared statement lại chặn được?", "tags": ["lo-hong-diem-yeu"]}
+{"id": "133", "title": "Stored XSS và Reflected XSS", "content": "Hai loại này khác nhau thế nào, chỉ escape output là đủ chưa?", "tags": ["lo-hong-diem-yeu"]}
+{"id": "143", "title": "Giai đoạn recon", "content": "Thu thập thông tin thụ động và chủ động khi pentest gồm những công cụ gì?", "tags": ["tan-cong-ma-doc"]}
+{"id": "145", "title": "Scan port bằng Nmap", "content": "nmap -sS với -sT khác gì, sao -sS cần quyền root?", "tags": ["tan-cong-ma-doc"]}
+{"id": "149", "title": "Xin thầy hướng dẫn thế nào", "content": "Mình muốn làm đề tài tốt nghiệp về AI, nên email xin thầy hướng dẫn như thế nào cho lịch sự?", "tags": ["chon-thay-co"]}
+{"id": "158", "title": "Phỏng vấn intern hỏi gì", "content": "Tuần sau mình phỏng vấn intern Java, thường bị hỏi những gì?", "tags": ["chon-cong-ty"]}
+{"id": "160", "title": "Review môi trường thực tập", "content": "Có ai từng thực tập ở công ty outsource lớn chưa, môi trường và mentor thế nào?", "tags": ["chon-cong-ty"]}
+{"id": "162", "title": "Viết báo cáo thực tập", "content": "Báo cáo thực tập cuối kỳ cần bao nhiêu trang, có mẫu của khoa không?", "tags": ["thuc-tap-tot-nghiep"]}
+{"id": "175", "title": "React có phải MVC không", "content": "React có theo MVC không, dự án lớn nên tổ chức component theo pattern nào?", "tags": ["lap-trinh-frontend", "design-pattern"]}
+{"id": "181", "title": "Gửi xe ở trường", "content": "Nhà xe khu B có còn chỗ không, sáng nào cũng kín", "tags": []}
+{"id": "185", "title": "CLB guitar tuyển thành viên", "content": "CLB guitar trường mình tuyển thành viên mới, ai thích thì inbox nhé", "tags": []}
+{"id": "189", "title": "Chuẩn đầu ra tiếng Anh", "content": "Chuẩn đầu ra tiếng Anh là TOEIC 450 hay 500 vậy mn?", "tags": []}
+{"id": "194", "title": "Flutter hay React Native", "content": "Muốn làm app mobile cho cả Android và iOS thì nên học Flutter hay React Native?", "tags": []}
+{"id": "197", "title": "Thư viện mở cửa đến mấy giờ?", "content": "Cuối tuần có mở không ạ", "tags": []}
+{"id": "201", "title": "Lịch thi cuối kỳ", "content": "Lịch thi kỳ này đã có trên cổng chưa mn?", "tags": []}
+{"id": "210", "title": "View với CTE khác gì", "content": "Khi nào nên tạo VIEW, khi nào dùng WITH cho câu truy vấn dài vậy mọi người?", "tags": ["lap-trinh-sql"]}
+{"id": "215", "title": "Dùng StarUML hay draw.io", "content": "Nhóm mình vẽ biểu đồ trạng thái cho đơn hàng, tool nào xuất ảnh đẹp mà dán vào báo cáo không bị vỡ nét?", "tags": ["ve-uml"]}
+{"id": "221", "title": "Kịch bản rút tiền ATM", "content": "Khách đang rút tiền mà máy hết tiền mặt thì mô tả ở bước nào trong kịch bản, có tách thành use case riêng không?", "tags": ["viet-scenario"]}
+{"id": "227", "title": "Tấn công brute force mật khẩu", "content": "Giới hạn số lần đăng nhập sai với captcha có đủ chống brute force và credential stuffing không ạ?", "tags": ["tan-cong-ma-doc"]}
+{"id": "232", "title": "Lập kế hoạch test cho web bán vé", "content": "Bài tập lớn yêu cầu viết test plan kiểm thử toàn bộ hệ thống web bán vé, cần ghi những mục nào ạ?", "tags": ["system-test"]}
+{"id": "236", "title": "Có nên test hàm private không", "content": "Viết unit test cho lớp Java có mấy hàm private, có nên đổi sang public để test không mọi người?", "tags": ["unit-test"]}
+{"id": "241", "title": "OSPF không học được route", "content": "Bài lab cấu hình OSPF cho 3 router mà bảng định tuyến không có mạng của nhau, cần kiểm tra gì ạ?", "tags": ["tang-mang"]}

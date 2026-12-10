@@ -1,7 +1,5 @@
-"""Tính prototype cho từng tag và lưu vào model/prototypes.npz.
+"""Tính prototype cho từng tag từ ai-lab/data/raw.jsonl, lưu vào model/prototypes.npz.
 
-Dùng toàn bộ bài đã gán nhãn trong ai-lab/data/raw.jsonl (train + dev + test tổng hợp).
-test_external KHÔNG được dùng để giữ nó làm bộ đánh giá độc lập.
     python -m app.build_prototypes
 """
 import json

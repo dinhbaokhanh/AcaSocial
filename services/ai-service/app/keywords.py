@@ -1,8 +1,4 @@
-"""So khớp từ khóa trong taxonomy - dùng cho bài viết không dấu, nơi embedding hoạt động kém.
-
-Bài có dấu: so keyword có dấu trên văn bản còn dấu (tránh "lượng" khớp nhầm "luồng").
-Bài không dấu: bỏ dấu cả bài lẫn keyword rồi so.
-"""
+"""So khớp từ khóa trong taxonomy, cho cả bài có dấu và không dấu."""
 import re
 
 from app.text import canonical, plain
