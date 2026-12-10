@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "generated_at": "2026-12-09",
-  "scope": "CNTT + ATTT + TTTN (MKT deferred)",
+  "scope": "CNTT + ATTT + TTTN",
   "labeling_rules": [
     "Gán tối đa 3 nhãn, chỉ dùng slug.",
     "Luôn gán nhãn CỤ THỂ NHẤT: khớp topic con thì gán topic con, KHÔNG gán kèm nhãn môn (nhãn môn được suy ra tự động qua 'parent').",
@@ -687,19 +687,5 @@
         "review cong ty"
       ]
     }
-  ],
-  "deferred": {
-    "version": "v2",
-    "reason": "MKT — chờ đủ dữ liệu gán nhãn",
-    "courses": [
-      {
-        "course_code": "MKT1",
-        "name": "Marketing căn bản"
-      },
-      {
-        "course_code": "MKT2",
-        "name": "Marketing truyền thông xã hội"
-      }
-    ]
-  }
+  ]
 }

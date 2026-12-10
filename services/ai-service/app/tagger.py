@@ -2,6 +2,7 @@
 
 - Bài viết CÓ DẤU: embedding multilingual-e5-large + prototype mỗi tag. Prototype = trung bình embedding
   (mô tả tag trong taxonomy + các bài gán nhãn của tag đó). Gần lớp "_none" nhất -> lạc đề.
+  Tag khớp từ khóa có dấu được cộng `keyword_bonus` khi xếp hạng.
 - Bài viết KHÔNG DẤU: embedding kém hẳn (đúng môn 0.44 so với 0.85 trên bộ test ngoài), nên dùng so khớp
   từ khóa trước, không khớp từ khóa nào thì mới dùng embedding (đúng môn 0.72).
 Prototype được tính sẵn bởi `python -m app.build_prototypes` và lưu ở model/prototypes.npz.
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from app.config import TAG_MAX_RELATED, TAG_MIN_SIMILARITY, TAG_RELATED_MAX_GAP
+from app.config import TAG_KEYWORD_BONUS, TAG_MAX_RELATED, TAG_MIN_SIMILARITY, TAG_RELATED_MAX_GAP
 from app.keywords import KeywordMatcher
 from app.text import accent_ratio, expand_teencode
 
@@ -55,7 +56,7 @@ class TagAnalysis:
 class PrototypeTagger:
     def __init__(self, encoder, prototypes: np.ndarray, slugs: list[str], tags: dict, prefix: str = "query: ",
                  min_similarity: float = TAG_MIN_SIMILARITY, related_max_gap: float = TAG_RELATED_MAX_GAP,
-                 max_related: int = TAG_MAX_RELATED):
+                 max_related: int = TAG_MAX_RELATED, keyword_bonus: float = TAG_KEYWORD_BONUS):
         self.encoder = encoder
         self.prototypes = prototypes
         self.slugs = slugs
@@ -65,6 +66,7 @@ class PrototypeTagger:
         self.min_similarity = min_similarity
         self.related_max_gap = related_max_gap
         self.max_related = max_related
+        self.keyword_bonus = keyword_bonus
 
     @classmethod
     def load(cls, encoder, path: Path = PROTOTYPES_PATH):
@@ -93,22 +95,28 @@ class PrototypeTagger:
             if tag.get("parent") in course_hits and sim_of[slug] >= max(self.min_similarity, sim_of[NONE]):
                 if sim_of[slug] > sim_of[tag["parent"]]:
                     course_hits[slug] = 1
-        keyword_hits = {} if accent_ratio(raw) >= ACCENTED_MIN_RATIO else self.keywords.scores(raw, accented=False)
+        accented = accent_ratio(raw) >= ACCENTED_MIN_RATIO
+        keyword_hits = {} if accented else self.keywords.scores(raw, accented=False)
         keyword_hits = {**course_hits, **keyword_hits}
-        make = lambda s: TagSuggestion(s, round(sim_of[s], 4), "keyword" if s in keyword_hits else "embedding")
+        # Bài có dấu: embedding chấm các tag sát nút nhau (thường chênh < 0.01), từ khóa có dấu dùng để tách.
+        boosted = set(self.keywords.scores(raw, accented=True)) if accented and self.keyword_bonus else set()
+        boosted -= {self.tags[s]["parent"] for s in boosted}  # khớp cả môn lẫn topic con -> ưu tiên topic con
+        rank_of = {s: v + (self.keyword_bonus if s in boosted else 0.0) for s, v in sim_of.items()}
+        make = lambda s: TagSuggestion(s, round(sim_of[s], 4),
+                                       "keyword" if s in keyword_hits or s in boosted else "embedding")
 
         if keyword_hits:
             ranked = sorted(keyword_hits, key=lambda s: (-keyword_hits[s], -sim_of[s]))
             parents = {self.tags[s]["parent"] for s in ranked if self.tags[s]["parent"]}
             return TagAnalysis("ok", [make(s) for s in ranked if s not in parents][:MAX_TAGS], [])
 
-        by_embedding = [s for s in sorted(sim_of, key=lambda s: -sim_of[s]) if s != NONE]
+        by_embedding = [s for s in sorted(rank_of, key=lambda s: -rank_of[s]) if s != NONE]
         best = by_embedding[0]
-        if sim_of[best] < self.min_similarity:
+        if rank_of[best] < self.min_similarity:
             return TagAnalysis("low_confidence", [], [])
-        if sim_of[NONE] > sim_of[best]:
+        if rank_of[NONE] > rank_of[best]:
             return TagAnalysis("off_topic", [], [])
 
-        floor = max(self.min_similarity, sim_of[NONE], sim_of[best] - self.related_max_gap)
-        related = [s for s in by_embedding[1:] if sim_of[s] >= floor and s != self.tags[best]["parent"]]
+        floor = max(self.min_similarity, rank_of[NONE], rank_of[best] - self.related_max_gap)
+        related = [s for s in by_embedding[1:] if rank_of[s] >= floor and s != self.tags[best]["parent"]]
         return TagAnalysis("ok", [make(best)], [make(s) for s in related][:self.max_related])
