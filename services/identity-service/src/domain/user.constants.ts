@@ -15,6 +15,13 @@ export const Role = {
 } as const;
 export type Role = ValueOf<typeof Role>;
 
+export const ASSIGNABLE_ROLES = [
+  Role.TEACHER,
+  Role.MODERATOR,
+  Role.STUDENT,
+] as const;
+export type AssignableRoles = (typeof ASSIGNABLE_ROLES)[number];
+
 /** Phạm vi hiển thị hồ sơ (User.privacy). */
 export const Privacy = {
   PUBLIC: 'public',
