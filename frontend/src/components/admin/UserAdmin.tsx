@@ -12,6 +12,8 @@ import { AdminPagination, AdminTable, formatDate } from './AdminList'
 import styles from './AdminList.module.css'
 
 const ROLES: Role[] = ['student', 'teacher', 'moderator', 'admin']
+// Hệ thống chỉ có một admin nên không cho chọn admin khi đổi quyền (khớp ASSIGNABLE_ROLES ở identity-service).
+const ASSIGNABLE_ROLES: Role[] = ['student', 'teacher', 'moderator']
 const ROLE_BADGE: Record<Role, BadgeVariant> = {
   student: 'default',
   teacher: 'faculty',
@@ -337,9 +339,9 @@ export function UserAdmin() {
               <dd>{formatDate(editing.createdAt)}</dd>
             </dl>
 
-            {editing.id === actor.id ? (
+            {editing.role === 'admin' ? (
               <p className={styles.notice}>
-                Bạn không thể tự đổi quyền của chính mình.
+                Không thể đổi quyền của quản trị viên.
               </p>
             ) : (
               <>
@@ -350,7 +352,7 @@ export function UserAdmin() {
                 )}
                 <fieldset className={styles.choices} disabled={busy}>
                   <legend>Chuyển sang</legend>
-                  {ROLES.filter((r) => r !== editing.role).map((r) => (
+                  {ASSIGNABLE_ROLES.filter((r) => r !== editing.role).map((r) => (
                     <label
                       key={r}
                       className={`${styles.choice} ${target === r ? styles.choiceActive : ''}`}
@@ -381,12 +383,6 @@ export function UserAdmin() {
                     onChange={(e) => setReason(e.target.value)}
                   />
                 </label>
-                {target === 'admin' && (
-                  <p className={styles.hint}>
-                    Quản trị viên có toàn quyền trên hệ thống, kể cả phân quyền
-                    cho người khác.
-                  </p>
-                )}
               </>
             )}
 

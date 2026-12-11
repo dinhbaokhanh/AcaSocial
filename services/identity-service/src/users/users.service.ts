@@ -91,19 +91,13 @@ export class UsersService {
 
   private changeRoleInTransaction(id: string, dto: ChangeUserRoleDto, actor: User) {
     return this.userRepo.manager.transaction(async (manager) => {
-      // Serialize changes to the administrator count across targets and instances.
-      await manager.query("SELECT pg_advisory_xact_lock(hashtext('acasocial.admin-membership'))");
       const currentActor = await manager.findOneBy(User, { id: actor.id });
       if (currentActor?.role !== Role.ADMIN) throw new ForbiddenException('Admin role required');
       const user = await manager.findOne(User, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!user) throw new NotFoundException('User not found');
-      if (user.id === actor.id && dto.role !== Role.ADMIN)
-        throw new ForbiddenException('Administrators cannot demote themselves');
+      // Hệ thống chỉ có một admin: không ai được cấp quyền admin và quyền của admin không thể bị đổi.
+      if (user.role === Role.ADMIN) throw new ForbiddenException('The admin role cannot be changed');
       if (user.role === dto.role) return this.getProfile(user);
-      if (user.role === Role.ADMIN && dto.role !== Role.ADMIN) {
-        const admins = await manager.count(User, { where: { role: Role.ADMIN } });
-        if (admins <= 1) throw new ForbiddenException('The system must retain at least one admin');
-      }
       const oldRole = user.role;
       user.role = dto.role;
       user.passwordChangedAt = new Date();
