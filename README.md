@@ -303,13 +303,14 @@ này để xác định user. Frontend không cần gọi trực tiếp service 
 
 ### Kiểm tra bài viết với mô hình Bước 7
 
-Docker Compose dựng `step7-service` cùng các backend. Mô hình có sẵn trong repo và được
-mở nén lúc dựng image. Để dùng bản đi kèm, để trống `STEP7_MODERATION_URL` trong `.env`
-gốc hoặc bỏ dòng URL cũ, rồi chạy từ thư mục AcaSocial.
+Docker Compose chạy Step 7 và mô hình gợi ý tag trong cùng `ai-service`. Docker giải nén
+trọng số Step 7 từ `services/ai-service/app/step7/model` khi dựng image. Để dùng mô hình
+đi kèm, để trống `STEP7_MODERATION_URL` trong `.env` gốc hoặc bỏ dòng URL cũ. Nếu từng
+chạy container `acasocial-step7-service-1`, dừng container đó sau khi `ai-service` sẵn sàng.
 
 ```powershell
 docker compose up -d --build
-docker compose exec -T discussion-service node -e "fetch(process.env.STEP7_MODERATION_URL + '/api/v1/health', {signal: AbortSignal.timeout(5000)}).then(r => { if (!r.ok) throw Error(r.status); return r.text(); }).then(console.log).catch(e => { console.error(e.message); process.exitCode = 1; })"
+docker compose exec -T discussion-service node -e "fetch(process.env.AI_SERVICE_URL + '/internal/ai/moderate/health', {signal: AbortSignal.timeout(5000)}).then(r => { if (!r.ok) throw Error(r.status); return r.text(); }).then(console.log).catch(e => { console.error(e.message); process.exitCode = 1; })"
 ```
 
 Khi health trả `status: ok`, đăng một bài mới trong phòng thử bằng tài khoản thành viên.

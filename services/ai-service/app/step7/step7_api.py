@@ -21,6 +21,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 LABELS = ("CLEAN", "OFFENSIVE", "HATE", "SPAM")
+SERVICE_DIR = Path(__file__).resolve().parent
 REQUIRED_MODEL_FILES = (
     "config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json", "prompt_config.json",
 )
@@ -414,7 +415,7 @@ class JobStore:
 
 class PostgresJobStore(JobStore):
     def __init__(self, acasocial_path, port=5433, import_sqlite=None):
-        from postgres_bridge import PostgresConnection
+        from .postgres_bridge import PostgresConnection
 
         self.postgres = PostgresConnection(acasocial_path, port)
         try:
@@ -487,13 +488,54 @@ def work_queue(store, score, thresholds, stop, wake):
             LOGGER.exception("Không thể lưu kết quả cho tác vụ %s.", job.id)
 
 
+@dataclass
+class Step7Worker:
+    store: JobStore
+    thread: Thread
+    wake: Event
+
+    def check_ready(self):
+        if not self.thread.is_alive():
+            raise ConnectionError("Worker Step 7 chưa sẵn sàng.")
+        try:
+            self.store.ping()
+        except (sqlite3.Error, ConnectionError) as error:
+            raise ConnectionError("Cơ sở dữ liệu kiểm duyệt chưa sẵn sàng.") from error
+
+    def submit(self, text):
+        text = clean_text(text)
+        if not text:
+            raise ValueError("Bài viết trống sau khi chuẩn hóa.")
+        job_id = self.store.enqueue(text)
+        self.wake.set()
+        return job_id
+
+
+@contextmanager
+def run_worker(service_dir, store):
+    stop, wake = Event(), Event()
+    try:
+        thresholds = Thresholds(**loads((service_dir / "thresholds.json").read_text(encoding="utf-8")))
+        score = load_scorer(service_dir / "model")
+        thread = Thread(target=work_queue, args=(store, score, thresholds, stop, wake), daemon=True)
+        thread.start()
+        try:
+            yield Step7Worker(store, thread, wake)
+        finally:
+            stop.set()
+            wake.set()
+            thread.join(timeout=5)
+    finally:
+        store.close()
+
+
 def create_app(service_dir=None, database_path=None, *, acasocial_path=None, use_postgres=False,
                postgres_port=5433, import_sqlite=None):
     from fastapi import FastAPI, HTTPException, Query
     from fastapi.responses import Response
     from pydantic import BaseModel, Field
 
-    service_dir = Path(service_dir) if service_dir is not None else Path(__file__).resolve().parent
+    service_dir = Path(service_dir) if service_dir is not None else SERVICE_DIR
     database_path = Path(database_path) if database_path is not None else service_dir / "moderation.sqlite3"
 
     class ModerationRequest(BaseModel):
@@ -504,45 +546,31 @@ def create_app(service_dir=None, database_path=None, *, acasocial_path=None, use
 
     @asynccontextmanager
     async def lifespan(app):
-        thresholds = Thresholds(**loads((service_dir / "thresholds.json").read_text(encoding="utf-8")))
-        score = load_scorer(service_dir / "model")
         if use_postgres or acasocial_path is not None:
             store = PostgresJobStore(acasocial_path, postgres_port, import_sqlite)
         else:
             store = JobStore(database_path)
-        stop, wake = Event(), Event()
-        worker = Thread(target=work_queue, args=(store, score, thresholds, stop, wake), daemon=True)
-        app.state.store = store
-        app.state.wake = wake
-        app.state.worker = worker
-        worker.start()
-        try:
+        with run_worker(service_dir, store) as worker:
+            app.state.store = store
+            app.state.worker = worker
             yield
-        finally:
-            stop.set()
-            wake.set()
-            worker.join(timeout=5)
-            store.close()
 
     app = FastAPI(title="API kiểm duyệt tiếng Việt", version="1.0", lifespan=lifespan)
 
     @app.get("/api/v1/health")
     def health():
-        if not app.state.worker.is_alive():
-            raise HTTPException(status_code=503, detail="Worker chưa sẵn sàng.")
         try:
-            app.state.store.ping()
-        except (sqlite3.Error, ConnectionError):
-            raise HTTPException(status_code=503, detail="Cơ sở dữ liệu kiểm duyệt chưa sẵn sàng.")
+            app.state.worker.check_ready()
+        except ConnectionError as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
         return {"status": "ok"}
 
     @app.post("/api/v1/moderate", status_code=202)
     def moderate(request: ModerationRequest):
-        text = clean_text(request.text)
-        if not text:
-            raise HTTPException(status_code=422, detail="Bài viết trống sau khi chuẩn hóa.")
-        job_id = app.state.store.enqueue(text)
-        app.state.wake.set()
+        try:
+            job_id = app.state.worker.submit(request.text)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
         return {"id": job_id, "status": "queued"}
 
     @app.get("/api/v1/moderate/{job_id}")

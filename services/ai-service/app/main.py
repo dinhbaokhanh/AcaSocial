@@ -1,27 +1,39 @@
-"""AI service: gợi ý tag cho bài đăng.
+"""AI service: gợi ý tag và kiểm duyệt bài đăng.
 
     uvicorn app.main:app --port 8087
 """
 import hmac
-from contextlib import asynccontextmanager
+import os
+from contextlib import ExitStack, asynccontextmanager
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from sentence_transformers import SentenceTransformer
+from starlette.concurrency import run_in_threadpool
 
-from app.config import INTERNAL_SERVICE_TOKEN, MODEL_NAME
+from app.config import INTERNAL_SERVICE_TOKEN, MODEL_NAME, STEP7_ENABLED
 from app.tagger import PrototypeTagger
-from app.moderation import ModerationRequest, ModerationResult, Step7ModerationResult, moderate
+from app.moderation import (
+    POLICY_VERSION, ModerationRequest, ModerationResult, Step7ModerationResult, moderate, moderate_with_local_step7,
+)
+from app.step7.step7_api import SERVICE_DIR, PostgresJobStore, Step7Worker, run_worker
 
 state: dict = {}
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    state["tagger"] = PrototypeTagger.load(SentenceTransformer(MODEL_NAME))
-    yield
-    state.clear()
+    with ExitStack() as resources:
+        try:
+            state["tagger"] = PrototypeTagger.load(SentenceTransformer(MODEL_NAME))
+            if STEP7_ENABLED:
+                port = int(os.getenv("PGPORT", "5432"))
+                store = PostgresJobStore(None, port)
+                state["step7"] = resources.enter_context(run_worker(SERVICE_DIR, store))
+            yield
+        finally:
+            state.clear()
 
 
 app = FastAPI(title="AcaSocial AI Service", lifespan=lifespan)
@@ -37,11 +49,28 @@ def require_internal_token(x_internal_token: str = Header(default="")):
     response_model=Step7ModerationResult | ModerationResult,
     dependencies=[Depends(require_internal_token)],
 )
-def moderate_post(req: ModerationRequest):
+async def moderate_post(req: ModerationRequest):
+    worker: Step7Worker | None = state.get("step7")
+    if worker is None and (req.policyVersion != POLICY_VERSION or len(req.content) > 20000):
+        raise HTTPException(status_code=422, detail="Unsupported moderation policy version or content length")
     try:
-        return moderate(req)
-    except Exception:
-        raise HTTPException(status_code=503, detail="AI analysis unavailable; use manual review")
+        if worker is not None:
+            return await moderate_with_local_step7(req, worker)
+        return await run_in_threadpool(moderate, req)
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="AI analysis unavailable; use manual review") from error
+
+
+@app.get("/internal/ai/moderate/health")
+def moderation_health():
+    worker: Step7Worker | None = state.get("step7")
+    if worker is None:
+        raise HTTPException(status_code=503, detail="Step 7 is not configured")
+    try:
+        worker.check_ready()
+    except ConnectionError as error:
+        raise HTTPException(status_code=503, detail="Step 7 is unavailable") from error
+    return {"status": "ok"}
 
 
 class TagRequest(BaseModel):

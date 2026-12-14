@@ -68,7 +68,7 @@ export class DiscussionsService {
   }
 
   private get queuesAnalysis(): boolean {
-    return Boolean(this.moderation.step7Url);
+    return this.moderation.step7Enabled || Boolean(this.moderation.step7Url);
   }
 
   async create(user: GatewayUser, dto: CreateDiscussionDto) {
