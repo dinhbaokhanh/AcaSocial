@@ -3,6 +3,7 @@ import os
 MODEL_NAME = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-large")
 INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN", "")
 PORT = int(os.getenv("PORT", "8087"))
+STEP7_ENABLED = os.getenv("STEP7_ENABLED", "false").strip().lower() == "true"
 
 # Ngưỡng gợi ý, chọn bằng ai-lab/scripts/calibrate.py.
 TAG_MIN_SIMILARITY = float(os.getenv("TAG_MIN_SIMILARITY", "0.89"))
