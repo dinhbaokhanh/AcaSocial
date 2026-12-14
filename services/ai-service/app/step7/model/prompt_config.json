@@ -1,0 +1,24 @@
+{
+  "prompt_start": "<|user|>\nPhân loại nội dung bài đăng sau:\n",
+  "prompt_end": "\n<|assistant|>\nNhãn: ",
+  "control_tokens": [
+    "<|endoftext|>",
+    "<|pad|>",
+    "<|unk|>",
+    "<|user|>",
+    "<|assistant|>"
+  ],
+  "label_order": [
+    "CLEAN",
+    "OFFENSIVE",
+    "HATE",
+    "SPAM"
+  ],
+  "label_token_ids": {
+    "CLEAN": 1442,
+    "OFFENSIVE": 1443,
+    "HATE": 1444,
+    "SPAM": 1445
+  },
+  "max_length": 512
+}

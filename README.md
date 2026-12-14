@@ -301,25 +301,20 @@ trùng.
 Gateway xác thực JWT và forward `X-User-ID`; notification-service dùng header
 này để xác định user. Frontend không cần gọi trực tiếp service nội bộ.
 
-### Kiểm tra bài viết với mô hình Bước 7 trên Windows
+### Kiểm tra bài viết với mô hình Bước 7
 
-1. Giữ dịch vụ Bước 7 chạy trên máy Windows và kiểm tra
-   `Invoke-RestMethod http://127.0.0.1:8000/api/v1/health`. Dùng dữ liệu thử nghiệm khi chạy local.
-2. Thêm `STEP7_MODERATION_URL=http://host.docker.internal:8000` vào `.env` ở thư mục gốc
-   AcaSocial, rồi chạy lệnh sau trong PowerShell.
+Docker Compose chạy Step 7 và mô hình gợi ý tag trong cùng `ai-service`. Docker giải nén
+trọng số Step 7 từ `services/ai-service/app/step7/model` khi dựng image. Để dùng mô hình
+đi kèm, để trống `STEP7_MODERATION_URL` trong `.env` gốc hoặc bỏ dòng URL cũ. Nếu từng
+chạy container `acasocial-step7-service-1`, dừng container đó sau khi `ai-service` sẵn sàng.
 
-   ```powershell
-   docker compose up -d --build discussion-service
-   docker compose exec discussion-service node -e "fetch(process.env.STEP7_MODERATION_URL + '/api/v1/health', {signal: AbortSignal.timeout(5000)}).then(r => { if (!r.ok) throw Error(r.status); return r.text(); }).then(console.log).catch(e => { console.error(e.message); process.exitCode = 1; })"
-   ```
+```powershell
+docker compose up -d --build
+docker compose exec -T discussion-service node -e "fetch(process.env.AI_SERVICE_URL + '/internal/ai/moderate/health', {signal: AbortSignal.timeout(5000)}).then(r => { if (!r.ok) throw Error(r.status); return r.text(); }).then(console.log).catch(e => { console.error(e.message); process.exitCode = 1; })"
+```
 
-   Khi chạy `discussion-service` trực tiếp trên Windows, dùng `STEP7_MODERATION_URL=http://127.0.0.1:8000`.
-   Worker kiểm duyệt gọi Bước 7 qua URL này. Gợi ý tag khi soạn bài tiếp tục gọi
-   `/internal/ai/tag` qua `AI_SERVICE_URL` và dùng mô hình embedding của `ai-service`.
-3. Mở frontend AcaSocial và đăng một bài trong room thử nghiệm. Đăng nhập với vai trò
-   kiểm duyệt viên và mở `/moderation`. Cột danh sách tự cập nhật khi bài đang được
-   phân tích. Khi hoàn tất, cột hiển thị nhãn `CLEAN`, `OFFENSIVE`, `HATE` hoặc `SPAM`.
-   Chọn bài để xem điểm rủi ro và đề xuất xử lý.
+Khi health trả `status: ok`, đăng một bài mới trong phòng thử bằng tài khoản thành viên.
+Dùng tài khoản kiểm duyệt viên mở `/moderation` để xem kết quả của bài.
 
 Hệ thống tự đưa bài mới và phiên bản sửa vào hàng chờ. Bước 7 phân tích tiêu đề và phần đầu
 nội dung trong giới hạn ngữ cảnh của mô hình. Room quyết định cách hiển thị bài trong khi

@@ -79,7 +79,8 @@ export class DiscussionsService {
   }
 
   private get queuesStep7Analysis(): boolean {
-    return Boolean(this.config.get<string>('STEP7_MODERATION_URL', '').trim());
+    return this.config.get<string>('STEP7_ENABLED', '').trim().toLowerCase() === 'true'
+      || Boolean(this.config.get<string>('STEP7_MODERATION_URL', '').trim());
   }
 
   async create(user: GatewayUser, dto: CreateDiscussionDto) {

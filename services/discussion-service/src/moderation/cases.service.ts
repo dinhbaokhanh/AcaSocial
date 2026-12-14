@@ -93,16 +93,17 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
   }
   private async analyze(job: { title: string; content: string; policy_version: string }) {
     const step7Url = this.config.get<string>('STEP7_MODERATION_URL', '').trim();
+    const embeddedStep7 = this.config.get<string>('STEP7_ENABLED', '').trim().toLowerCase() === 'true';
+    const content = (embeddedStep7 || step7Url) && job.content.length > 20_000
+      ? Array.from(job.content).slice(0, 20_000).join('')
+      : job.content;
     if (step7Url) {
-      const content = job.content.length > 20_000
-        ? Array.from(job.content).slice(0, 20_000).join('')
-        : job.content;
       return analyzeWithStep7(step7Url, job.title, content, job.policy_version);
     }
 
     const response = await fetch(`${this.config.get('AI_SERVICE_URL', 'http://localhost:8087')}/internal/ai/moderate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Token': this.config.get('INTERNAL_SERVICE_TOKEN', '') },
-      body: JSON.stringify({ title: job.title, content: job.content, policyVersion: job.policy_version }), signal: AbortSignal.timeout(45000),
+      body: JSON.stringify({ title: job.title, content, policyVersion: job.policy_version }), signal: AbortSignal.timeout(45000),
     });
     if (!response.ok) throw new Error('AI_UNAVAILABLE');
     return response.json();

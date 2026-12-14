@@ -1,5 +1,7 @@
 ai-lab
 **/__pycache__
+**/node_modules
+.hf
 .venv
 venv
 .env
