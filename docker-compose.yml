@@ -173,6 +173,28 @@ services:
       postgres:
         condition: service_healthy
 
+  step7-service:
+    build:
+      context: ./services/step7-service
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${STEP7_DB_NAME:-discussion_db}
+      PGUSER: ${DB_USERNAME}
+      PGPASSWORD: ${DB_PASSWORD}
+    networks:
+      - internal
+    depends_on:
+      academic-db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/api/v1/health', timeout=4).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
   discussion-service:
     build:
       context: ./services/discussion-service
@@ -188,8 +210,7 @@ services:
       IDENTITY_SERVICE_URL: http://identity-service:8081
       ACADEMIC_SERVICE_URL: http://academic-service:8086
       AI_SERVICE_URL: http://ai-service:8087
-      STEP7_ENABLED: ${STEP7_ENABLED:-true}
-      STEP7_MODERATION_URL: ${STEP7_MODERATION_URL:-}
+      STEP7_MODERATION_URL: ${STEP7_MODERATION_URL:-http://step7-service:8002}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
       DB_PORT: 5432
       DB_USERNAME: ${DB_USERNAME}
@@ -197,7 +218,7 @@ services:
     networks:
       - internal
     depends_on:
-      ai-service:
+      step7-service:
         condition: service_started
       nats:
         condition: service_healthy
@@ -233,12 +254,6 @@ services:
     restart: unless-stopped
     environment:
       PORT: 8087
-      STEP7_ENABLED: ${STEP7_ENABLED:-true}
-      PGHOST: postgres
-      PGPORT: 5432
-      PGDATABASE: ${STEP7_DB_NAME:-discussion_db}
-      PGUSER: ${DB_USERNAME}
-      PGPASSWORD: ${DB_PASSWORD}
       LLM_CHAT_URL: ${LLM_CHAT_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -247,11 +262,8 @@ services:
       - '8087:8087'
     networks:
       - internal
-    depends_on:
-      academic-db-init:
-        condition: service_completed_successfully
     healthcheck:
-      test: ['CMD', 'python', '-c', "import os, urllib.request as http; base = 'http://localhost:8087'; http.urlopen(base + '/health', timeout=2).close(); os.environ.get('STEP7_ENABLED', '').strip().lower() != 'true' or http.urlopen(base + '/internal/ai/moderate/health', timeout=2).close()"]
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://localhost:8087/health')"]
       interval: 15s
       timeout: 5s
       retries: 5

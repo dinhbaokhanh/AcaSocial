@@ -69,12 +69,6 @@ chuyên ngành); hai trường hợp sau thì `tags` và `related` rỗng. `scor
 phải xác suất.
 `GET /health` trả `{"status": "ok"}` khi model đã nạp xong (mất khoảng 30–60 giây lúc khởi động).
 
-## Kiểm duyệt Step 7
-
-Docker Compose nạp mô hình Step 7 từ `app/step7/model` cùng mô hình gợi ý tag. `discussion-service` gọi
-`POST /internal/ai/moderate` với header `X-Internal-Token`. Worker xử lý hàng đợi PostgreSQL `step7.jobs`
-trong `discussion_db` theo mặc định. `GET /internal/ai/moderate/health` kiểm tra worker và kết nối PostgreSQL.
-
 ## Chạy local
 
 ```bash

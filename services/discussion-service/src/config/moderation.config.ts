@@ -28,7 +28,6 @@ export const moderationConfig = registerAs('moderation', () => ({
   aiTimeoutMs: int('AI_MODERATION_TIMEOUT_MS', 45_000, 1000),
   /** Độ dài nội dung tối đa gửi sang mô hình Step7. */
   step7MaxChars: int('STEP7_MAX_CHARS', 20_000),
-  step7Enabled: process.env.STEP7_ENABLED?.trim().toLowerCase() === 'true',
   step7Url: process.env.STEP7_MODERATION_URL?.trim() || '',
   aiServiceUrl: process.env.AI_SERVICE_URL?.trim() || 'http://localhost:8087',
   /** Số báo cáo tối đa một người dùng gửi trong một giờ. */

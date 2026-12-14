@@ -318,11 +318,13 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async analyze(job: AIModerationJob): Promise<AiAnalysisResult> {
-    const { step7Enabled, step7Url, step7MaxChars, aiServiceUrl, aiTimeoutMs, policyVersion } = this.config;
-    const content = step7Enabled || step7Url
-      ? Array.from(job.content).slice(0, step7MaxChars).join('')
-      : job.content;
+    const { step7Url, step7MaxChars, aiServiceUrl, aiTimeoutMs, policyVersion } = this.config;
     if (step7Url) {
+      const chars = Array.from(job.content);
+      const content =
+        chars.length > step7MaxChars
+          ? chars.slice(0, step7MaxChars).join('')
+          : job.content;
       return analyzeWithStep7(step7Url, job.title, content, policyVersion);
     }
     const response = await fetch(`${aiServiceUrl}/internal/ai/moderate`, {
@@ -333,7 +335,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
       },
       body: JSON.stringify({
         title: job.title,
-        content,
+        content: job.content,
         policyVersion,
       }),
       signal: AbortSignal.timeout(aiTimeoutMs),
