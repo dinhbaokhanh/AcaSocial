@@ -67,8 +67,8 @@ export class DiscussionsService {
     };
   }
 
-  private get queuesAnalysis(): boolean {
-    return this.moderation.step7Enabled || Boolean(this.moderation.step7Url);
+  private get shouldQueueModerationAnalysis(): boolean {
+    return this.moderation.localModerationEnabled || Boolean(this.moderation.externalModerationUrl);
   }
 
   async create(user: GatewayUser, dto: CreateDiscussionDto) {
@@ -106,7 +106,7 @@ export class DiscussionsService {
         discussionId: post.id, contentVersion: post.contentVersion, title: post.title, content: post.content,
         revisionType: RevisionType.PUBLISHED, editedBy: authorId,
       });
-      if (this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post);
+      if (this.shouldQueueModerationAnalysis) await enqueueDiscussionAnalysis(m, post);
       await this.outbox.event(m, 'discussion.created', { discussionId: post.id, title: post.title, recipientId: authorId });
       return post.id;
     });
@@ -220,7 +220,7 @@ export class DiscussionsService {
         });
         await proposeTags(m, id, nextTags);
         await m.save(post);
-        if (this.queuesAnalysis)
+        if (this.shouldQueueModerationAnalysis)
           await enqueueDiscussionAnalysis(m, { id, contentVersion: post.contentVersion, title, content });
         return;
       }
@@ -242,7 +242,7 @@ export class DiscussionsService {
         });
       }
       await m.save(post);
-      if (contentChanged && this.queuesAnalysis) await enqueueDiscussionAnalysis(m, post);
+      if (contentChanged && this.shouldQueueModerationAnalysis) await enqueueDiscussionAnalysis(m, post);
     });
     return this.findOne(id, user, false);
   }

@@ -11,6 +11,7 @@ import { useRoom } from '@/lib/rooms/context'
 import {
   getModerationLabel,
   moderationApi,
+  moderationReviewSignalLabels,
   type ModerationQueue,
   type PendingContent,
   type ReviewDecision,
@@ -46,18 +47,21 @@ const decisionLabels = {
 }
 const aiSuggestions = {
   low_risk: {
-    label: 'Rủi ro thấp',
+    label: 'Hợp lệ',
+    icon: 'check',
     text: 'Có thể duyệt sau khi kiểm tra bài.',
   },
   review: {
     label: 'Cần xem xét',
+    icon: 'clock',
     text: 'Xem kỹ nội dung trước khi quyết định.',
   },
   review_high: {
     label: 'Rủi ro cao',
+    icon: 'block',
     text: 'Ưu tiên kiểm tra nội dung có dấu hiệu vi phạm.',
   },
-}
+} as const
 const aiStatuses = {
   pending: 'Chờ phân tích',
   processing: 'Đang phân tích',
@@ -540,7 +544,7 @@ function ModerationWorkspace() {
                       className={styles.queueRow}
                       onClick={() => openPost(post.id)}
                     >
-                      <AiLabel analysis={post.aiAnalysis} />
+                      <AiQueueBadge analysis={post.aiAnalysis} />
                       <span className={styles.queuePost}>
                         <span className={styles.queueText}>
                           <strong>{post.title}</strong>
@@ -589,34 +593,20 @@ function ModerationWorkspace() {
   )
 }
 
-function AiLabel({ analysis }: { analysis: PendingContent['aiAnalysis'] }) {
+function AiQueueBadge({ analysis }: { analysis: PendingContent['aiAnalysis'] }) {
   const result = analysis?.state === 'succeeded' ? analysis.step7 : null
-  const verdict = result ? (getModerationLabel(result) ?? undefined) : undefined
-  const needsReview = !!result && !verdict
-  const icon = !verdict ? 'clock' : verdict === 'CLEAN' ? 'check' : 'block'
-  const pendingLabel = analysis ? aiStatuses[analysis.state] : 'Chưa có kết quả'
-  const label =
-    needsReview && result
-      ? aiSuggestions[result.route].label
-      : verdict === 'CLEAN'
-        ? 'Hợp lệ'
-        : verdict
-          ? 'Cảnh báo'
-          : pendingLabel
+  const suggestion = result && aiSuggestions[result.route]
+  const verdict = result && getModerationLabel(result)
+  const label = suggestion?.label ?? (analysis ? aiStatuses[analysis.state] : 'Chưa có kết quả')
+
   return (
     <span
       className={styles.queueVerdict}
-      data-verdict={verdict}
-      data-state={needsReview ? 'review' : analysis?.state}
-      title={
-        verdict
-          ? aiLabels[verdict]
-          : result
-            ? aiSuggestions[result.route].label
-            : undefined
-      }
+      data-risk={result?.route}
+      data-state={analysis?.state}
+      title={verdict ? aiLabels[verdict] : undefined}
     >
-      <ReviewIcon kind={icon} />
+      <ReviewIcon kind={suggestion?.icon ?? 'clock'} />
       {label}
     </span>
   )
@@ -655,20 +645,18 @@ function AiSuggestion({
           <p>{suggestion.text}</p>
           {verdict && (
             <p className={styles.muted}>
-              {ruleReason ? 'Nhãn theo quy tắc' : 'Nhãn dự đoán'}{' '}
-              <strong>{verdict}</strong> · {aiLabels[verdict]}
+              {verdict === 'SPAM' && !result.label_source ? 'AI nghi ngờ thư rác' : (
+                <>
+                  {ruleReason ? 'Nhãn theo quy tắc' : 'Nhãn dự đoán'}{' '}
+                  <strong>{verdict}</strong> · {aiLabels[verdict]}
+                </>
+              )}
             </p>
           )}
           {ruleReason && <p className={styles.muted}>{ruleReason}</p>}
-          <p className={styles.muted}>
-            Điểm rủi ro của mô hình{' '}
-            <strong>
-              {result.violation_score.toLocaleString('vi-VN', {
-                style: 'percent',
-                maximumFractionDigits: 1,
-              })}
-            </strong>
-          </p>
+          {result.review_signals?.map((signal) => (
+            <p key={signal} className={styles.muted}>{moderationReviewSignalLabels[signal]}</p>
+          ))}
         </>
       ) : (
         <p className={styles.muted}>

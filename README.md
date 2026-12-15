@@ -304,9 +304,13 @@ này để xác định user. Frontend không cần gọi trực tiếp service 
 ### Kiểm tra bài viết với mô hình Bước 7
 
 Docker Compose chạy Step 7 và mô hình gợi ý tag trong cùng `ai-service`. Docker giải nén
-trọng số Step 7 từ `services/ai-service/app/step7/model` khi dựng image. Để dùng mô hình
+trọng số Step 7 từ `services/ai-service/app/content_moderation/model` khi dựng image. Để dùng mô hình
 đi kèm, để trống `STEP7_MODERATION_URL` trong `.env` gốc hoặc bỏ dòng URL cũ. Nếu từng
 chạy container `acasocial-step7-service-1`, dừng container đó sau khi `ai-service` sẵn sàng.
+
+Đặt `STEP7_DB_PASSWORD` riêng trong `.env` trước khi chạy Compose. Job `ai-db-init` tạo `ai_db` và
+tài khoản `ai_user` để vận hành hàng đợi nội bộ Step 7. Có thể đổi tên qua `STEP7_DB_NAME` và
+`STEP7_DB_USERNAME`.
 
 ```powershell
 docker compose up -d --build

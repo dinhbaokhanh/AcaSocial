@@ -234,19 +234,6 @@
   width: 14px;
   height: 14px;
 }
-.queueVerdict[data-verdict='CLEAN'] {
-  background: #e2f6ee;
-  color: #176346;
-}
-.queueVerdict[data-verdict]:not([data-verdict='CLEAN']) {
-  background: #ffe9eb;
-  color: #ad304a;
-}
-.queueVerdict[data-state='processing'],
-.queueVerdict[data-state='review'] {
-  background: #fff3d6;
-  color: #875800;
-}
 @container moderation-queue (max-width: 520px) {
   .queueHead,
   .queueRow {
@@ -328,15 +315,19 @@
   background: #e2f6ee;
   color: #176346;
 }
-.badge[data-risk='low_risk'] {
+.badge[data-risk='low_risk'],
+.queueVerdict[data-risk='low_risk'] {
   background: #e2f6ee;
   color: #176346;
 }
-.badge[data-risk='review'] {
+.badge[data-risk='review'],
+.queueVerdict[data-risk='review'],
+.queueVerdict[data-state='processing'] {
   background: #fff3d6;
   color: #875800;
 }
-.badge[data-risk='review_high'] {
+.badge[data-risk='review_high'],
+.queueVerdict[data-risk='review_high'] {
   background: #ffe9eb;
   color: #ad304a;
 }
