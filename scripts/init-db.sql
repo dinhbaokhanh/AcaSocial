@@ -12,3 +12,5 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'notification_db')\gex
 SELECT 'CREATE DATABASE academic_db'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'academic_db')\gexec
 
+SELECT 'CREATE DATABASE ai_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'ai_db')\gexec

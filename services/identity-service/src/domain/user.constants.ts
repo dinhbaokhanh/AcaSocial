@@ -22,14 +22,12 @@ export const ASSIGNABLE_ROLES = [
 ] as const;
 export type AssignableRoles = (typeof ASSIGNABLE_ROLES)[number];
 
-/** Phạm vi hiển thị hồ sơ (User.privacy). */
 export const Privacy = {
   PUBLIC: 'public',
   PRIVATE: 'private',
 } as const;
 export type Privacy = ValueOf<typeof Privacy>;
 
-/** Độ dài cột theo ERD, dùng chung cho entity và DTO. */
 export const USER_LIMITS = {
   USERNAME_MAX: 255,
   FULL_NAME_MAX: 255,
