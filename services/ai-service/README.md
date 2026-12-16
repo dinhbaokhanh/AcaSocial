@@ -75,9 +75,58 @@ phải xác suất.
 
 ## Kiểm duyệt Step 7
 
-Docker Compose nạp mô hình Step 7 từ `app/step7/model` cùng mô hình gợi ý tag. `discussion-service` gọi
+Docker Compose nạp mô hình Step 7 từ `app/content_moderation/model` cùng mô hình gợi ý tag. `discussion-service` gọi
 `POST /internal/ai/moderate` với header `X-Internal-Token`. Worker xử lý hàng đợi PostgreSQL `step7.jobs`
-trong `discussion_db` theo mặc định. `GET /internal/ai/moderate/health` kiểm tra worker và kết nối PostgreSQL.
+trong `ai_db` bằng tài khoản riêng `ai_user` theo mặc định. Cấu hình kết nối nằm trong `STEP7_DB_NAME`,
+`STEP7_DB_USERNAME` và `STEP7_DB_PASSWORD` ở `.env` gốc. Job `ai-db-init` tạo database và tài khoản trước
+khi AI Service khởi động. Discussion Service lưu bản kết quả dùng cho màn hình duyệt trong
+`discussion_db.ai_inference_runs`. `GET /internal/ai/moderate/health` kiểm tra worker và kết nối PostgreSQL.
+
+Step 7 kết hợp nhãn từ checkpoint với bộ phân loại văn bản đã huấn luyện trong
+`app/content_moderation/model/classification_head.npz`. Kết quả lưu điểm phân loại trong
+`classification_scores` và SHA-256 bộ phân loại trong `classifier_sha256`. Điểm
+`violation_score` và quyết định chuyển người duyệt tiếp tục dùng đầu ra checkpoint và các quy tắc kiểm duyệt.
+
+Để huấn luyện lại bộ phân loại từ thư mục `services/ai-service`, dùng ZIP chứa `data_train.csv`
+với nhãn `CLEAN`, `OFFENSIVE`, `HATE` và `SPAM`. Dùng `--exclude-csv` để loại các bài AcaSocial
+đã dành cho đánh giá khỏi dữ liệu huấn luyện.
+
+```bash
+python ai-lab/scripts/train_moderation_classifier.py /path/to/dataset.zip --exclude-csv /path/to/holdout.csv --model-dir /path/to/unpacked-model --output-dir /path/to/candidate
+```
+
+### Kiểm thử hồi quy kiểm duyệt
+
+Từ thư mục gốc của dự án, chấm bộ ca hồi quy trên checkpoint trong container AI đang chạy bằng PowerShell.
+
+```powershell
+$OutputEncoding = [Text.UTF8Encoding]::new()
+Get-Content -Raw -Encoding UTF8 services/ai-service/tests/evaluate_content_moderation.py |
+  docker compose exec -T ai-service python -B -
+```
+
+Thêm `--strict` sau dấu `-` cuối lệnh để trả mã lỗi khi có ca trượt.
+[Kết quả mốc](tests/content_moderation_baseline.json) ghi lại checkpoint, ngưỡng và kết quả trước khi chỉnh chính sách.
+
+### Hiệu chỉnh ngưỡng kiểm duyệt
+
+Chuẩn bị CSV có các cột `split,label,title,content`. Dùng `validation` để chọn ngưỡng và `test` để đo lại.
+Nhãn hợp lệ là `CLEAN`, `OFFENSIVE`, `HATE`, `SPAM`, `THREAT` và `PRIVACY`. Có thể thêm cột `group`
+để đặt các biến thể của cùng một bài vào chung một tập.
+
+Từ thư mục `services/ai-service`, chạy script với checkpoint đã giải nén.
+
+```bash
+python ai-lab/scripts/calibrate_moderation.py /path/to/labeled.csv --model-dir /path/to/model
+```
+
+Báo cáo so sánh số bài hợp lệ bị gắn cờ và số vi phạm bỏ sót ở từng nhóm. `candidate_for_shadow`
+bằng `true` khi ngưỡng thử nghiệm giảm gắn cờ nhầm trên tập `test` và giữ được số ca phát hiện của
+từng nhóm vi phạm. Dùng báo cáo cùng thông tin về số lượng và nguồn mẫu trước khi chọn ngưỡng thử nghiệm.
+
+Đặt JSON `candidate_thresholds` từ báo cáo vào `STEP7_SHADOW_THRESHOLDS` để chấm song song trong AI Service.
+Kết quả chính tiếp tục dùng ngưỡng hiện tại. Kết quả so sánh được lưu ở `step7.shadow` trong
+`ai_inference_runs.raw_result`, cùng SHA-256 checkpoint, ngưỡng và lý do của mỗi kết quả.
 
 ## Chạy local
 

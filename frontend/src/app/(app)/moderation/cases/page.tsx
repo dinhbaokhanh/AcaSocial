@@ -7,7 +7,10 @@ import { Button } from '@/components/ui/Button';
 import { ReviewIcon } from '@/components/ui/ReviewIcon';
 import { Select } from '@/components/ui/Select';
 import { apiGet, apiPost, getSessionVersion } from '@/lib/api/client';
-import { getModerationLabel, moderationApi, REPORT_REASONS, type PendingContent, type Step7AnalysisResult } from '@/lib/api/moderation';
+import {
+  getModerationLabel, moderationApi, moderationReviewSignalLabels, REPORT_REASONS,
+  type PendingContent, type Step7AnalysisResult,
+} from '@/lib/api/moderation';
 import { useAuth } from '@/lib/auth/context';
 import { useConfirm } from '@/lib/confirm/context';
 import styles from './cases.module.css';
@@ -28,7 +31,7 @@ const aiStates: Record<string, string> = {
   stale: 'Kết quả đã cũ',
 };
 const step7Routes = {
-  low_risk: 'Rủi ro thấp',
+  low_risk: 'Hợp lệ',
   review: 'Cần xem xét',
   review_high: 'Rủi ro cao, cần xem xét',
 };
@@ -346,7 +349,7 @@ function CaseRow({ item, href, userId, busy, onClaim }: {
           <strong>{item.post.title}</strong>
           <span className={styles.meta}>
             {summarizeReasons(item.reports)}
-            {step7 && ` · AI: ${step7Routes[step7.route]} ${(step7.violation_score * 100).toFixed(0)}%`}
+            {step7 && ` · AI: ${step7Routes[step7.route]}`}
             {item.post.deleted && ' · Bài viết đã xóa'}
           </span>
         </span>
@@ -417,10 +420,21 @@ function CaseCard({ item, busy, onClaim, onReview }: {
         {isCurrent && item.ai?.state === 'succeeded' && (
           <>
             {step7 ? (
-              <p>{step7Routes[step7.route]}{label && <> · {step7.label_source ? 'Nhãn theo quy tắc ' : 'Nhãn dự đoán '}<strong>{label}</strong></>}
-                {' · Điểm rủi ro '}{(step7.violation_score * 100).toFixed(1)}%
+              <p>
+                {step7Routes[step7.route]}
+                {label && (
+                  <>
+                    {' · '}
+                    {label === 'SPAM' && !step7.label_source ? 'AI nghi ngờ thư rác' : (
+                      <>{step7.label_source ? 'Nhãn theo quy tắc ' : 'Nhãn dự đoán '}<strong>{label}</strong></>
+                    )}
+                  </>
+                )}
               </p>
             ) : item.ai.result && <p>Gợi ý {actionLabels[item.ai.result] ?? item.ai.result}</p>}
+            {step7?.review_signals?.map((signal) => (
+              <p key={signal}>{moderationReviewSignalLabels[signal]}</p>
+            ))}
             {item.ai.categories.length > 0 && (
               <ul className={styles.reports}>
                 {item.ai.categories.map((category, index) => (

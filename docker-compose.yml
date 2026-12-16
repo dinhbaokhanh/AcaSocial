@@ -77,6 +77,40 @@ services:
       postgres:
         condition: service_healthy
 
+  ai-db-init:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      DB_USERNAME: ${DB_USERNAME}
+      PGPASSWORD: ${DB_PASSWORD}
+      STEP7_ENABLED: ${STEP7_ENABLED:-true}
+      STEP7_DB_NAME: ${STEP7_DB_NAME:-ai_db}
+      STEP7_DB_USERNAME: ${STEP7_DB_USERNAME:-ai_user}
+      STEP7_DB_PASSWORD: ${STEP7_DB_PASSWORD:-}
+    volumes:
+      - ./scripts/init-ai-db.sql:/scripts/init-ai-db.sql:ro
+    command:
+      - sh
+      - -ec
+      - |
+        enabled=$$(printf '%s' "$$STEP7_ENABLED" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+        [ "$$enabled" = "true" ] || exit 0
+        if [ -z "$$STEP7_DB_PASSWORD" ] || [ "$$STEP7_DB_USERNAME" = "$$DB_USERNAME" ]; then
+          printf '%s\n' 'Step 7 requires a dedicated PostgreSQL user and password.' >&2
+          exit 1
+        fi
+        psql -X -w -h postgres -U "$$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -f /scripts/init-ai-db.sql
+        owner=$$(PGPASSWORD="$$STEP7_DB_PASSWORD" psql -X -w -h postgres -U "$$STEP7_DB_USERNAME" -d "$$STEP7_DB_NAME" -Atc 'SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database()')
+        if [ "$$owner" != "$$STEP7_DB_USERNAME" ]; then
+          printf '%s\n' 'The Step 7 PostgreSQL user must own its database.' >&2
+          exit 1
+        fi
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # ===== Services =====
 
   identity-service:
@@ -234,11 +268,12 @@ services:
     environment:
       PORT: 8087
       STEP7_ENABLED: ${STEP7_ENABLED:-true}
+      STEP7_SHADOW_THRESHOLDS: ${STEP7_SHADOW_THRESHOLDS:-}
       PGHOST: postgres
       PGPORT: 5432
-      PGDATABASE: ${STEP7_DB_NAME:-discussion_db}
-      PGUSER: ${DB_USERNAME}
-      PGPASSWORD: ${DB_PASSWORD}
+      PGDATABASE: ${STEP7_DB_NAME:-ai_db}
+      PGUSER: ${STEP7_DB_USERNAME:-ai_user}
+      PGPASSWORD: ${STEP7_DB_PASSWORD:-}
       LLM_CHAT_URL: ${LLM_CHAT_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -248,7 +283,7 @@ services:
     networks:
       - internal
     depends_on:
-      academic-db-init:
+      ai-db-init:
         condition: service_completed_successfully
     healthcheck:
       test: ['CMD', 'python', '-c', "import os, urllib.request as http; base = 'http://localhost:8087'; http.urlopen(base + '/health', timeout=2).close(); os.environ.get('STEP7_ENABLED', '').strip().lower() != 'true' or http.urlopen(base + '/internal/ai/moderate/health', timeout=2).close()"]

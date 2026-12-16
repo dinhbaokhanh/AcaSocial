@@ -12,12 +12,22 @@ from pydantic import BaseModel, Field
 from sentence_transformers import SentenceTransformer
 from starlette.concurrency import run_in_threadpool
 
-from app.config import INTERNAL_SERVICE_TOKEN, MODEL_NAME, STEP7_ENABLED
-from app.tagger import PrototypeTagger
-from app.moderation import (
-    POLICY_VERSION, ModerationRequest, ModerationResult, Step7ModerationResult, moderate, moderate_with_local_step7,
+from app.config import INTERNAL_SERVICE_TOKEN, LOCAL_MODERATION_ENABLED, MODEL_NAME
+from app.content_moderation.engine import (
+    MODERATION_DIR,
+    ContentModerationWorker,
+    PostgresJobStore,
+    run_moderation_worker,
 )
-from app.step7.step7_api import SERVICE_DIR, PostgresJobStore, Step7Worker, run_worker
+from app.moderation import (
+    POLICY_VERSION,
+    ModerationRequest,
+    ModerationResult,
+    ModerationResultWithModel,
+    moderate_with_configured_provider,
+    moderate_with_local_model,
+)
+from app.tagger import PrototypeTagger
 
 state: dict = {}
 
@@ -27,10 +37,10 @@ async def lifespan(_: FastAPI):
     with ExitStack() as resources:
         try:
             state["tagger"] = PrototypeTagger.load(SentenceTransformer(MODEL_NAME))
-            if STEP7_ENABLED:
+            if LOCAL_MODERATION_ENABLED:
                 port = int(os.getenv("PGPORT", "5432"))
                 store = PostgresJobStore(None, port)
-                state["step7"] = resources.enter_context(run_worker(SERVICE_DIR, store))
+                state["moderation_worker"] = resources.enter_context(run_moderation_worker(MODERATION_DIR, store))
             yield
         finally:
             state.clear()
@@ -46,24 +56,24 @@ def require_internal_token(x_internal_token: str = Header(default="")):
 
 @app.post(
     "/internal/ai/moderate",
-    response_model=Step7ModerationResult | ModerationResult,
+    response_model=ModerationResultWithModel | ModerationResult,
     dependencies=[Depends(require_internal_token)],
 )
 async def moderate_post(req: ModerationRequest):
-    worker: Step7Worker | None = state.get("step7")
+    worker: ContentModerationWorker | None = state.get("moderation_worker")
     if worker is None and (req.policyVersion != POLICY_VERSION or len(req.content) > 20000):
         raise HTTPException(status_code=422, detail="Unsupported moderation policy version or content length")
     try:
         if worker is not None:
-            return await moderate_with_local_step7(req, worker)
-        return await run_in_threadpool(moderate, req)
+            return await moderate_with_local_model(req, worker)
+        return await run_in_threadpool(moderate_with_configured_provider, req)
     except Exception as error:
         raise HTTPException(status_code=503, detail="AI analysis unavailable; use manual review") from error
 
 
 @app.get("/internal/ai/moderate/health")
 def moderation_health():
-    worker: Step7Worker | None = state.get("step7")
+    worker: ContentModerationWorker | None = state.get("moderation_worker")
     if worker is None:
         raise HTTPException(status_code=503, detail="Step 7 is not configured")
     try:

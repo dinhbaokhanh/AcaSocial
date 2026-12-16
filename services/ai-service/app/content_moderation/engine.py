@@ -1,12 +1,14 @@
 import argparse
 import csv
 import logging
+import os
 import re
 import sqlite3
 import unicodedata
 from contextlib import asynccontextmanager, closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import lru_cache
+from hashlib import file_digest
 from io import StringIO
 from json import dumps, loads
 from math import isfinite
@@ -21,7 +23,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 LABELS = ("CLEAN", "OFFENSIVE", "HATE", "SPAM")
-SERVICE_DIR = Path(__file__).resolve().parent
+MODERATION_DIR = Path(__file__).resolve().parent
 REQUIRED_MODEL_FILES = (
     "config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json", "prompt_config.json",
 )
@@ -36,6 +38,7 @@ DIRECT_INSULT_PATTERN = re.compile(
     r"|may[\W_]+ngu[\W_]+nhu[\W_]+cho"
     r"|dmm?[\W_]+oc[\W_]+cho"
     r"|(?:du[\W_]*ma[\W_]*may|dit[\W_]*me[\W_]*may)[\W_]+an[\W_]+cut"
+    r"|ai[\W_]+(?:khong|ko)[\W_]+(?:cho|xem)[\W_]+(?:thi[\W_]+)?la[\W_]+con[\W_]+cho(?=\s*(?:[.!?,;:]|$))"
     r")\b"
 )
 # Preserve accents here so that an animal described as sleeping (ngủ) stays distinct.
@@ -45,6 +48,16 @@ TARGETED_DOG_INSULT_PATTERN = re.compile(
     r"[\W_]+(?:(?:đúng|dung)[\W_]+)?(?:là|la)[\W_]+con[\W_]+(?:chó|cho)[\W_]+ngu\b",
     re.IGNORECASE,
 )
+QUOTE_PATTERN = re.compile(r"""“[^”]*”|‘[^’]*’|"[^"]*"|'[^']*'""")
+QUOTE_CONTEXT_PATTERN = re.compile(
+    r"\b(?:trich (?:dan|lai)|la vi du|loi thoai|trong (?:phim|truyen)|phan tich|giai thich)\b"
+)
+DIRECT_THREAT_PATTERN = re.compile(
+    r"\b(?:tao|tau) (?:se |sap |nhat dinh se )(?:danh|dap|dam|giet) (?:may|mi)\b"
+)
+PRIVATE_CONTACT_PATTERN = re.compile(r"\b(?:so dien thoai rieng|dia chi nha)\b")
+DISCLOSURE_CONTEXT_PATTERN = re.compile(r"\b(?:dung noi voi|chua dong y|goi lam phien)\b")
+PHONE_PATTERN = re.compile(r"(?<!\w)(?:\+?84|0)(?:[ .()-]*\d){9}(?!\w)")
 LOGGER = logging.getLogger(__name__)
 
 
@@ -63,14 +76,39 @@ def clean_text(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
-def contains_direct_insult(text: str) -> bool:
-    if TARGETED_DOG_INSULT_PATTERN.search(unicodedata.normalize("NFC", text)):
-        return True
-    folded = "".join(
+def fold_accents(text: str) -> str:
+    return "".join(
         char for char in unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
         if unicodedata.category(char) != "Mn"
     )
-    return DIRECT_INSULT_PATTERN.search(folded) is not None
+
+
+def without_discussed_quotes(text: str) -> str:
+    def replace_quote(match):
+        before = text[max(0, match.start() - 80):match.start()]
+        after = text[match.end():match.end() + 80]
+        if QUOTE_CONTEXT_PATTERN.search(fold_accents(before + " " + after)):
+            return " "
+        return match.group()
+
+    return QUOTE_PATTERN.sub(replace_quote, text)
+
+
+def contains_direct_insult(text: str) -> bool:
+    return bool(
+        TARGETED_DOG_INSULT_PATTERN.search(unicodedata.normalize("NFC", text))
+        or DIRECT_INSULT_PATTERN.search(fold_accents(text))
+    )
+
+
+def detect_review_signals(text: str) -> list[str]:
+    folded = fold_accents(text)
+    signals = []
+    if DIRECT_THREAT_PATTERN.search(folded):
+        signals.append("direct_threat")
+    if PRIVATE_CONTACT_PATTERN.search(folded) and DISCLOSURE_CONTEXT_PATTERN.search(folded) and PHONE_PATTERN.search(text):
+        signals.append("private_contact")
+    return signals
 
 
 def contains_repetitive_filler(text: str) -> bool:
@@ -96,6 +134,7 @@ def contains_repetitive_filler(text: str) -> bool:
 class Thresholds:
     high_precision: float | None
     high_recall: float | None
+    min_label_margin: float = 0.20
 
     def __post_init__(self):
         for value in (self.high_precision, self.high_recall):
@@ -103,6 +142,12 @@ class Thresholds:
                 type(value) not in (int, float) or not isfinite(value) or not 0 <= value <= 1
             ):
                 raise ValueError("Ngưỡng kiểm duyệt phải nằm trong khoảng 0 đến 1.")
+        if (
+            type(self.min_label_margin) not in (int, float)
+            or not isfinite(self.min_label_margin)
+            or not 0 <= self.min_label_margin <= 1
+        ):
+            raise ValueError("Khoảng cách điểm giữa hai nhãn phải nằm trong khoảng 0 đến 1.")
         if self.high_precision is not None and self.high_recall is not None:
             if self.high_precision < self.high_recall:
                 raise ValueError("Ngưỡng ưu tiên Precision phải lớn hơn hoặc bằng ngưỡng ưu tiên Recall.")
@@ -130,6 +175,10 @@ RULE_NOTES = {
     "direct_insult_rule": "Quy tắc nhận diện được mẫu lời lẽ xúc phạm trực tiếp.",
     "repetition_rule": "Quy tắc phát hiện một cụm từ lặp lại chiếm phần lớn văn bản.",
 }
+SIGNAL_NOTES = {
+    "direct_threat": "Phát hiện dấu hiệu đe dọa trực tiếp.",
+    "private_contact": "Phát hiện dấu hiệu chia sẻ thông tin liên hệ riêng tư.",
+}
 ROUTE_NOTES = {
     "low_risk": "Điểm rủi ro dưới ngưỡng xem xét. Người duyệt có thể kiểm tra bài theo quy trình thông thường.",
     "review": "Bài viết cần được xem lại trong ngữ cảnh của cả tiêu đề và nội dung.",
@@ -139,7 +188,8 @@ ROUTE_NOTES = {
 
 def moderation_notes(result):
     explanation = RULE_NOTES.get(result.get("label_source")) or LABEL_NOTES[result["moderation_label"]]
-    return [explanation, ROUTE_NOTES[result["route"]]]
+    signals = [SIGNAL_NOTES[signal] for signal in result.get("review_signals", ())]
+    return [explanation, *signals, ROUTE_NOTES[result["route"]]]
 
 
 def make_decision(probabilities, thresholds, *, text: str = ""):
@@ -152,6 +202,7 @@ def make_decision(probabilities, thresholds, *, text: str = ""):
     scores = dict(zip(LABELS, probabilities, strict=True))
     violation_score = 1.0 - scores["CLEAN"]
     label = max(scores, key=scores.__getitem__)
+    rule_text = without_discussed_quotes(text)
     result = {
         "label": label,
         "model_label": label,
@@ -160,13 +211,19 @@ def make_decision(probabilities, thresholds, *, text: str = ""):
         "route": thresholds.route(violation_score),
     }
     if label == "CLEAN":
-        if contains_direct_insult(text):
+        if contains_direct_insult(rule_text):
             result.update(label="OFFENSIVE", label_source="direct_insult_rule")
         elif contains_repetitive_filler(text):
             result.update(label="SPAM", label_source="repetition_rule")
-    if result["label"] != label and result["route"] == "low_risk":
+
+    signals = detect_review_signals(rule_text)
+    if signals:
+        result["review_signals"] = signals
+    runner_up = max(score for candidate, score in scores.items() if candidate != label)
+    uncertain_label = label != "CLEAN" and scores[label] - runner_up < thresholds.min_label_margin
+    if (result["label"] != label or signals or uncertain_label) and result["route"] == "low_risk":
         result["route"] = "review"
-    result["moderation_label"] = label_for_review(result["label"], result["route"])
+    result["moderation_label"] = None if uncertain_label else label_for_review(result["label"], result["route"])
     result["notes"] = moderation_notes(result)
     return result
 
@@ -248,6 +305,19 @@ def load_scorer(model_dir, *, scan_long_text=True):
         return worst
 
     return score
+
+
+def checkpoint_sha256(model_dir):
+    with (model_dir / "model.safetensors").open("rb") as checkpoint:
+        return file_digest(checkpoint, "sha256").hexdigest()
+
+
+def classification_head_for(model_dir, checkpoint):
+    if not (model_dir / "classification_head.json").is_file():
+        return None
+    from .classification_head import load_classification_head
+
+    return load_classification_head(model_dir, checkpoint, LABELS)
 
 
 @dataclass(frozen=True)
@@ -462,7 +532,47 @@ class PostgresJobStore(JobStore):
         self.postgres.close()
 
 
-def work_queue(store, score, thresholds, stop, wake):
+def apply_classification(result, probabilities, min_label_margin):
+    scores = dict(zip(LABELS, probabilities, strict=True))
+    label = max(scores, key=scores.__getitem__)
+    result["base_model_label"] = result["model_label"]
+    result["model_label"] = label
+    result["classification_scores"] = scores
+    if result.get("label_source") or result["route"] == "low_risk":
+        return
+    runner_up = max(score for name, score in scores.items() if name != label)
+    result["label"] = label
+    result["moderation_label"] = (
+        label if label != "CLEAN" and scores[label] - runner_up >= min_label_margin else None
+    )
+    result["notes"] = moderation_notes(result)
+
+
+def inference_result(probabilities, text, thresholds, checkpoint, shadow_thresholds=None, *, classifier=None):
+    result = make_decision(probabilities, thresholds, text=text)
+    result["checkpoint_sha256"] = checkpoint
+    result["thresholds"] = asdict(thresholds)
+    classification_scores = None
+    if classifier is not None:
+        classification_scores = classifier.score(text, probabilities)
+        apply_classification(result, classification_scores, thresholds.min_label_margin)
+        result["classifier_sha256"] = classifier.sha256
+    if shadow_thresholds is not None:
+        shadow = make_decision(probabilities, shadow_thresholds, text=text)
+        if classification_scores is not None:
+            apply_classification(shadow, classification_scores, shadow_thresholds.min_label_margin)
+        result["shadow"] = {
+            "thresholds": asdict(shadow_thresholds),
+            "route": shadow["route"],
+            "moderation_label": shadow["moderation_label"],
+            "label_source": shadow.get("label_source"),
+            "review_signals": shadow.get("review_signals", []),
+            "notes": shadow["notes"],
+        }
+    return result
+
+
+def work_queue(store, score, thresholds, stop, wake, *, checkpoint, shadow_thresholds=None, classifier=None):
     while not stop.is_set():
         try:
             job = store.claim()
@@ -477,7 +587,9 @@ def work_queue(store, score, thresholds, stop, wake):
 
         try:
             started = perf_counter()
-            result = make_decision(score(job.text), thresholds, text=job.text)
+            result = inference_result(
+                score(job.text), job.text, thresholds, checkpoint, shadow_thresholds, classifier=classifier,
+            )
             result["inference_ms"] = round(1000 * (perf_counter() - started), 2)
         except Exception:
             LOGGER.exception("Chấm điểm thất bại cho tác vụ %s.", job.id)
@@ -489,7 +601,7 @@ def work_queue(store, score, thresholds, stop, wake):
 
 
 @dataclass
-class Step7Worker:
+class ContentModerationWorker:
     store: JobStore
     thread: Thread
     wake: Event
@@ -512,15 +624,30 @@ class Step7Worker:
 
 
 @contextmanager
-def run_worker(service_dir, store):
+def run_moderation_worker(service_dir, store):
     stop, wake = Event(), Event()
     try:
         thresholds = Thresholds(**loads((service_dir / "thresholds.json").read_text(encoding="utf-8")))
-        score = load_scorer(service_dir / "model")
-        thread = Thread(target=work_queue, args=(store, score, thresholds, stop, wake), daemon=True)
+        shadow_thresholds = None
+        shadow_config = os.getenv("STEP7_SHADOW_THRESHOLDS", "").strip()
+        if shadow_config:
+            try:
+                shadow_thresholds = Thresholds(**(asdict(thresholds) | loads(shadow_config)))
+            except (ValueError, TypeError):
+                LOGGER.warning("Cấu hình STEP7_SHADOW_THRESHOLDS không hợp lệ, dùng chính sách hiện tại.")
+        model_dir = service_dir / "model"
+        checkpoint = checkpoint_sha256(model_dir)
+        classifier = classification_head_for(model_dir, checkpoint)
+        score = load_scorer(model_dir)
+        thread = Thread(
+            target=work_queue,
+            args=(store, score, thresholds, stop, wake),
+            kwargs={"checkpoint": checkpoint, "shadow_thresholds": shadow_thresholds, "classifier": classifier},
+            daemon=True,
+        )
         thread.start()
         try:
-            yield Step7Worker(store, thread, wake)
+            yield ContentModerationWorker(store, thread, wake)
         finally:
             stop.set()
             wake.set()
@@ -535,7 +662,7 @@ def create_app(service_dir=None, database_path=None, *, acasocial_path=None, use
     from fastapi.responses import Response
     from pydantic import BaseModel, Field
 
-    service_dir = Path(service_dir) if service_dir is not None else SERVICE_DIR
+    service_dir = Path(service_dir) if service_dir is not None else MODERATION_DIR
     database_path = Path(database_path) if database_path is not None else service_dir / "moderation.sqlite3"
 
     class ModerationRequest(BaseModel):
@@ -550,7 +677,7 @@ def create_app(service_dir=None, database_path=None, *, acasocial_path=None, use
             store = PostgresJobStore(acasocial_path, postgres_port, import_sqlite)
         else:
             store = JobStore(database_path)
-        with run_worker(service_dir, store) as worker:
+        with run_moderation_worker(service_dir, store) as worker:
             app.state.store = store
             app.state.worker = worker
             yield
@@ -648,7 +775,8 @@ Mở http://127.0.0.1:8000/docs để thử API.
 Điểm vi phạm là 1 − P(CLEAN) theo softmax trên bốn nhãn. Các ngưỡng lấy từ báo cáo Bước 6.
 Văn bản dài được chấm theo các đoạn token có chồng lấn. Kết quả giữ phân phối điểm của đoạn có rủi ro cao nhất.
 Khi mô hình chọn CLEAN, quy tắc bổ sung đưa các cụm xúc phạm trực tiếp và bài gần như toàn nội dung lặp vào diện xem xét, với nhãn tương ứng OFFENSIVE và SPAM. Kết quả giữ điểm gốc, `model_label` và `label_source` để phân biệt nguồn của nhãn.
-`moderation_label` là nhãn hiển thị cho kiểm duyệt viên. Trường này có giá trị `null` khi mô hình dự đoán CLEAN mà bài vẫn cần xem xét. `label` tiếp tục phục vụ các tích hợp cũ và `model_label` lưu dự đoán gốc.
+`moderation_label` là nhãn hiển thị cho kiểm duyệt viên. Trường này có giá trị `null` khi bài cần xem xét mà mô hình dự đoán CLEAN hoặc hai nhãn đứng đầu quá sát nhau. `model_label` lưu dự đoán gốc.
+`review_signals` ghi nhận dấu hiệu đe dọa hoặc chia sẻ thông tin liên hệ riêng tư để chuyển người duyệt.
 review_high đưa bài vào hàng chờ ưu tiên. review đưa bài vào hàng chờ thông thường.
 low_risk là đề xuất rủi ro thấp. Kết quả duyệt cuối cùng được ghi qua endpoint review.
 
