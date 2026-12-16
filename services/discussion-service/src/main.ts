@@ -20,20 +20,27 @@ async function bootstrap() {
   const nats = app.get(NatsPublisher);
   adapter.get('/health', async (_request: unknown, response: unknown) => {
     const aiUrl = env.get<string>('AI_SERVICE_URL', 'http://localhost:8087');
-    const step7 = env.get<string>('STEP7_MODERATION_URL', '').trim();
-    const embeddedStep7 = env.get<string>('STEP7_ENABLED', '').trim().toLowerCase() === 'true';
-    const step7Check = step7
-      ? checkAi(step7, '/api/v1/health')
-      : embeddedStep7 ? checkAi(aiUrl, '/internal/ai/moderate/health', true) : Promise.resolve();
-    const [postgres, broker, ai, model] = await Promise.allSettled([
+    const externalModerationUrl = env.get<string>('STEP7_MODERATION_URL', '').trim();
+    const localModerationEnabled = env.get<string>('STEP7_ENABLED', '').trim().toLowerCase() === 'true';
+    const moderationCheck = externalModerationUrl
+      ? checkAi(externalModerationUrl, '/api/v1/health')
+      : localModerationEnabled
+        ? checkAi(aiUrl, '/internal/ai/moderate/health', true)
+        : Promise.resolve();
+    const [postgres, broker, ai, moderation] = await Promise.allSettled([
       db.query('SELECT 1'), nats.checkConnection(), checkAi(aiUrl, '/health', true),
-      step7Check,
+      moderationCheck,
     ]);
     const dependency = (result: PromiseSettledResult<unknown>) => result.status === 'fulfilled' ? 'ok' : 'unavailable';
-    const ready = [postgres, broker, ai, model].every((result) => result.status === 'fulfilled');
+    const ready = [postgres, broker, ai, moderation].every((result) => result.status === 'fulfilled');
     adapter.reply(response, {
       status: ready ? 'ok' : 'degraded',
-      dependencies: { postgres: dependency(postgres), nats: dependency(broker), ai: dependency(ai), step7: step7 || embeddedStep7 ? dependency(model) : 'not_configured' },
+      dependencies: {
+        postgres: dependency(postgres),
+        nats: dependency(broker),
+        ai: dependency(ai),
+        step7: externalModerationUrl || localModerationEnabled ? dependency(moderation) : 'not_configured',
+      },
     }, ready ? 200 : 503);
   });
   app.enableShutdownHooks();

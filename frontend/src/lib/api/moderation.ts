@@ -11,12 +11,18 @@ export const REPORT_REASONS = [
   { value: 'other', label: 'Lý do khác' },
 ];
 
+export const moderationReviewSignalLabels = {
+  direct_threat: "Dấu hiệu đe dọa trực tiếp",
+  private_contact: "Dấu hiệu chia sẻ thông tin liên hệ riêng tư",
+} as const;
+
 export interface Step7AnalysisResult {
   label: "CLEAN" | "OFFENSIVE" | "HATE" | "SPAM";
   moderation_label?: Step7AnalysisResult["label"] | null;
   route: "low_risk" | "review" | "review_high";
   violation_score: number;
   label_source?: "direct_insult_rule" | "repetition_rule" | null;
+  review_signals?: (keyof typeof moderationReviewSignalLabels)[];
 }
 
 export function getModerationLabel(result: Step7AnalysisResult): Step7AnalysisResult["label"] | null {

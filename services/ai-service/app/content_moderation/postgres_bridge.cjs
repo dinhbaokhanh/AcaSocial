@@ -14,11 +14,10 @@ async function main() {
     const service = path.join(root, 'services', 'discussion-service');
     const { parse } = require(path.join(service, 'node_modules', 'dotenv'));
     const common = parse(fs.readFileSync(path.join(root, '.env')));
-    const discussion = parse(fs.readFileSync(path.join(service, '.env')));
     host = '127.0.0.1';
-    database = discussion.DB_NAME;
-    user = common.DB_USERNAME;
-    password = common.DB_PASSWORD;
+    database = common.STEP7_DB_NAME || 'ai_db';
+    user = common.STEP7_DB_USERNAME || 'ai_user';
+    password = common.STEP7_DB_PASSWORD;
     postgresModule = path.join(service, 'node_modules', 'pg');
   }
 

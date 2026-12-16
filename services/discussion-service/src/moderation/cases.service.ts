@@ -32,7 +32,7 @@ import { ContentReport } from './entities/content-report.entity';
 import { ModerationReview } from './entities/moderation-review.entity';
 import { CaseListQueryDto, ReportDto } from './moderation.dto';
 import { enqueueDiscussionAnalysis } from './enqueue-analysis';
-import { analyzeWithStep7 } from './step7-client';
+import { requestExternalModerationAnalysis } from './external-moderation-client';
 import {
   AiAnalysisResult,
   inferenceResults,
@@ -317,13 +317,15 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async analyze(job: AIModerationJob): Promise<AiAnalysisResult> {
-    const { step7Enabled, step7Url, step7MaxChars, aiServiceUrl, aiTimeoutMs, policyVersion } = this.config;
-    const content = step7Enabled || step7Url
-      ? Array.from(job.content).slice(0, step7MaxChars).join('')
+  private async requestModerationAnalysis(job: AIModerationJob): Promise<AiAnalysisResult> {
+    const {
+      localModerationEnabled, externalModerationUrl, moderationMaxContentChars, aiServiceUrl, aiTimeoutMs, policyVersion,
+    } = this.config;
+    const content = localModerationEnabled || externalModerationUrl
+      ? Array.from(job.content).slice(0, moderationMaxContentChars).join('')
       : job.content;
-    if (step7Url) {
-      return analyzeWithStep7(step7Url, job.title, content, policyVersion);
+    if (externalModerationUrl) {
+      return requestExternalModerationAnalysis(externalModerationUrl, job.title, content, policyVersion);
     }
     const response = await fetch(`${aiServiceUrl}/internal/ai/moderate`, {
       method: 'POST',
@@ -426,7 +428,7 @@ export class CasesService implements OnModuleInit, OnModuleDestroy {
           await this.finish(this.db.manager, job, stale);
           return;
         }
-        const result = await this.analyze(job);
+        const result = await this.requestModerationAnalysis(job);
         if (
           !AI_RESULT_STATUSES.includes(result?.status) ||
           !isOneOf(valuesOf(AiRecommendation), result.recommendedAction) ||

@@ -1,0 +1,6 @@
+{
+  "checkpoint_sha256": "59c48b79e706e707bb8812f11960ad3ee91b828949931621f2b46e3126b0ef0a",
+  "classifier_sha256": "0378c4ed75df52593ed4b17b217566643157b9a877f1fbf4c86f9255cab99434",
+  "label_order": ["CLEAN", "OFFENSIVE", "HATE", "SPAM"],
+  "weight": 0.5
+}

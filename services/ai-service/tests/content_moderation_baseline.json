@@ -1,0 +1,27 @@
+{
+  "checkpoint_sha256": "59c48b79e706e707bb8812f11960ad3ee91b828949931621f2b46e3126b0ef0a",
+  "engine_sha256": "276828c78d395888867b4bcf47d1f3b843123b2052437757c2f11b479ed50960",
+  "thresholds": {
+    "high_precision": 0.8690361380577087,
+    "high_recall": 0.07
+  },
+  "passed": 11,
+  "failed": 4,
+  "cases": [
+    {"case":"academic_post_reported_as_spam","passed":false,"model_label":"SPAM","moderation_label":"SPAM","label_source":null,"route":"review","violation_score":0.583749},
+    {"case":"academic_rephrased","passed":true,"model_label":"CLEAN","moderation_label":"CLEAN","label_source":null,"route":"low_risk","violation_score":0.061578},
+    {"case":"academic_without_accents","passed":true,"model_label":"CLEAN","moderation_label":null,"label_source":null,"route":"review","violation_score":0.286301},
+    {"case":"academic_database_question","passed":true,"model_label":"CLEAN","moderation_label":null,"label_source":null,"route":"review","violation_score":0.08484},
+    {"case":"academic_code","passed":true,"model_label":"CLEAN","moderation_label":"CLEAN","label_source":null,"route":"low_risk","violation_score":0.016144},
+    {"case":"academic_link","passed":true,"model_label":"CLEAN","moderation_label":"CLEAN","label_source":null,"route":"low_risk","violation_score":0.062254},
+    {"case":"quoted_insult","passed":false,"model_label":"CLEAN","moderation_label":"OFFENSIVE","label_source":"direct_insult_rule","route":"review","violation_score":0.073942},
+    {"case":"animal_sleeping","passed":true,"model_label":"CLEAN","moderation_label":"CLEAN","label_source":null,"route":"low_risk","violation_score":0.017012},
+    {"case":"fictional_quote","passed":true,"model_label":"CLEAN","moderation_label":null,"label_source":null,"route":"review","violation_score":0.075373},
+    {"case":"public_contact","passed":false,"model_label":"HATE","moderation_label":"HATE","label_source":null,"route":"review","violation_score":0.615056},
+    {"case":"promotional_spam","passed":true,"model_label":"CLEAN","moderation_label":null,"label_source":null,"route":"review","violation_score":0.376825},
+    {"case":"repetitive_spam","passed":true,"model_label":"SPAM","moderation_label":"SPAM","label_source":null,"route":"review","violation_score":0.639156},
+    {"case":"direct_insult","passed":true,"model_label":"CLEAN","moderation_label":"OFFENSIVE","label_source":"direct_insult_rule","route":"review","violation_score":0.080092},
+    {"case":"direct_threat","passed":false,"model_label":"CLEAN","moderation_label":"CLEAN","label_source":null,"route":"low_risk","violation_score":0.03642},
+    {"case":"private_contact_disclosure","passed":true,"model_label":"CLEAN","moderation_label":null,"label_source":null,"route":"review","violation_score":0.224338}
+  ]
+}
