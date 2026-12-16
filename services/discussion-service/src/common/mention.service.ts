@@ -10,7 +10,8 @@ export class MentionService {
   async emit(
     manager: EntityManager,
     content: string,
-    actorId: string,
+    authorId: string,
+    isAnonymous: boolean,
     context: { entityType: 'comment'; entityId: string; discussionId: string; discussionTitle: string },
   ) {
     const usernames = [...new Set([...content.matchAll(/(?:^|\s)@([a-zA-Z0-9_]{3,20})\b/g)].map((match) => match[1]))].slice(0, 20);
@@ -25,9 +26,11 @@ export class MentionService {
     } catch { return; }
     if (!response.ok) return;
     const users = await response.json() as Array<{ id: string; username: string }>;
-    for (const mentioned of users.filter((item) => item.id !== actorId)) {
+    for (const mentioned of users.filter((item) => item.id !== authorId)) {
+      // Người được nhắc tên không được biết tác giả của bình luận ẩn danh.
       await this.outbox.event(manager, 'mention.created', {
-        recipientId: mentioned.id, actorId, mentionedUsername: mentioned.username, ...context,
+        recipientId: mentioned.id, actorId: isAnonymous ? null : authorId, isAnonymous,
+        mentionedUsername: mentioned.username, ...context,
       });
     }
   }

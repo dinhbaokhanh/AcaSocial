@@ -12,7 +12,7 @@ import {
 } from 'react';
 
 import { useAuth } from '@/lib/auth/context';
-import { apiGet, apiPatch, getAccessToken } from '@/lib/api/client';
+import { apiGet, apiPatch } from '@/lib/api/client';
 import { API_BASE_URL } from '@/lib/constants';
 import { consumeNotificationStream } from './stream';
 
@@ -240,7 +240,7 @@ function SessionNotificationProvider({ children, userId }: { children: ReactNode
         if (signal.aborted) return;
         const response = await fetch(
           process.env.NEXT_PUBLIC_NOTIFICATION_STREAM_URL ?? `${API_BASE_URL}/api/notifications/stream`,
-          { headers: { Authorization: `Bearer ${getAccessToken()}`, Accept: 'text/event-stream' }, signal },
+          { headers: { Accept: 'text/event-stream' }, credentials: 'include', signal },
         );
         if (!response.ok || !response.body) throw new Error(`Notification stream: ${response.status}`);
         // Catch notifications created between the initial request and stream subscription.

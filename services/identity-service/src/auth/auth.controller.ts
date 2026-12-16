@@ -2,19 +2,24 @@ import {
   Body,
   Controller,
   Post,
+  Req,
   Request,
+  Res,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request as ExpressRequest, Response } from 'express';
+import { ACCESS_COOKIE, REFRESH_COOKIE, clearAuthCookies, readCookie, setAuthCookies } from './auth-cookies';
 import { AuthService } from './auth.service';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResendOtpDto } from './dto/resend-otp.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -24,7 +29,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(private authService: AuthService, private config: ConfigService) {}
 
   @Post('register')
   @ApiOperation({ summary: 'Đăng ký tài khoản mới', description: 'Tạo tài khoản chưa kích hoạt và gửi OTP xác thực về email.' })
@@ -51,18 +56,29 @@ export class AuthController {
 
   @Post('login')
   @ApiOperation({ summary: 'Đăng nhập', description: 'Chấp nhận email hoặc username.' })
-  @ApiResponse({ status: 200, description: 'Trả về accessToken và refreshToken.' })
+  @ApiResponse({ status: 200, description: `Đặt accessToken và refreshToken vào cookie httpOnly (${ACCESS_COOKIE}, ${REFRESH_COOKIE}).` })
   @ApiResponse({ status: 401, description: 'Sai thông tin đăng nhập hoặc tài khoản chưa xác thực.' })
-  login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+    // Token chỉ nằm trong cookie httpOnly, không trả trong body để mã JS phía client không đọc được.
+    setAuthCookies(res, this.config, await this.authService.login(dto));
+    return { message: 'Logged in successfully' };
   }
 
   @Post('refresh')
-  @ApiOperation({ summary: 'Làm mới access token', description: 'Đổi refreshToken lấy cặp token mới. Token cũ bị thu hồi ngay.' })
-  @ApiResponse({ status: 200, description: 'Trả về cặp token mới.' })
+  @ApiOperation({ summary: 'Làm mới access token', description: `Đổi refresh token trong cookie ${REFRESH_COOKIE} lấy cặp token mới. Token cũ bị thu hồi ngay.` })
+  @ApiResponse({ status: 200, description: 'Cặp token mới được đặt lại vào cookie.' })
   @ApiResponse({ status: 401, description: 'Refresh token không hợp lệ hoặc đã hết hạn.' })
-  refresh(@Body() dto: RefreshTokenDto) {
-    return this.authService.refreshToken(dto);
+  async refresh(@Req() req: ExpressRequest, @Res({ passthrough: true }) res: Response) {
+    const refreshToken = readCookie(req, REFRESH_COOKIE);
+    try {
+      if (!refreshToken) throw new UnauthorizedException('Invalid or expired refresh token');
+      setAuthCookies(res, this.config, await this.authService.refreshToken(refreshToken));
+    } catch (error) {
+      // Xóa cookie hỏng để trình duyệt không tiếp tục gửi token đã mất hiệu lực.
+      if (error instanceof UnauthorizedException) clearAuthCookies(res, this.config);
+      throw error;
+    }
+    return { message: 'Session refreshed' };
   }
 
   @UseGuards(JwtAuthGuard)
@@ -71,8 +87,10 @@ export class AuthController {
   @ApiOperation({ summary: 'Đăng xuất', description: 'Blacklist JTI của access token hiện tại và thu hồi toàn bộ refresh token.' })
   @ApiResponse({ status: 200, description: 'Đăng xuất thành công.' })
   @ApiResponse({ status: 401, description: 'Token không hợp lệ.' })
-  logout(@Request() req) {
-    return this.authService.logout(req.user.id, req.user.jti, req.user.exp);
+  async logout(@Request() req, @Res({ passthrough: true }) res: Response) {
+    const result = await this.authService.logout(req.user.id, req.user.jti, req.user.exp);
+    clearAuthCookies(res, this.config);
+    return result;
   }
 
   @Post('forgot-password')

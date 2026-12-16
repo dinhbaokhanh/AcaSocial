@@ -30,6 +30,17 @@ class TaggerTests(unittest.TestCase):
         res = self.tagger.analyze("", "Mình chưa hiểu biểu đồ tuần tự vẽ thế nào")
         self.assertEqual(res.tags[0].score, 1.0)
 
+    def test_repeated_keyword_spam_gets_no_tag(self):
+        for title, content in [("", "csdl csdl csdl csdl"), ("csdl", "csdl csdl"),
+                               ("", "cơ sở dữ liệu cơ sở dữ liệu"), ("Deadlock", "deadlock deadlock")]:
+            res = self.tagger.analyze(title, content)
+            self.assertEqual((res.status, res.tags), ("low_confidence", []), content)
+
+    def test_short_question_with_keyword_still_tagged(self):
+        res = self.tagger.analyze("Hỏi về csdl", "Mình chưa hiểu khóa ngoại dùng để làm gì")
+        self.assertEqual(res.status, "ok")
+        self.assertTrue(res.tags)
+
 
 if __name__ == "__main__":
     unittest.main()

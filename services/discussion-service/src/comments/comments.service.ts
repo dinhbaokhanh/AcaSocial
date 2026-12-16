@@ -67,7 +67,7 @@ export class CommentsService {
           actorId: comment.isAnonymous ? null : authorId, isAnonymous: comment.isAnonymous,
           commentPreview: comment.content.replace(/\s+/g, ' ').slice(0, COMMENT_PREVIEW_LENGTH),
         });
-      await this.mentions.emit(m, comment.content, authorId, {
+      await this.mentions.emit(m, comment.content, authorId, comment.isAnonymous, {
         entityType: ContentKind.COMMENT, entityId: comment.id, discussionId, discussionTitle: post.title,
       });
       return comment;

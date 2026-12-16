@@ -9,7 +9,7 @@ Service xác thực và quản lý thông tin người dùng
 - **PostgreSQL** — lưu trữ thông tin người dùng và refresh token
 - **Redis** — lưu OTP (có TTL tự động) và blacklist access token khi đăng xuất
 - **TypeORM** — ORM để tương tác với PostgreSQL
-- **Passport + JWT** — xác thực người dùng qua Bearer token
+- **Passport + JWT** — xác thực người dùng qua Bearer token; trình duyệt nhận token trong cookie httpOnly (`sn_access_token`, `sn_refresh_token`), Gateway chuyển cookie access token thành header `Authorization`
 - **bcrypt** — hash password
 - **nodemailer** — gửi email OTP qua Gmail SMTP
 
@@ -103,7 +103,7 @@ Service chạy tại `http://localhost:8081`.
 | POST | /auth/forgot-password | Gửi OTP đặt lại mật khẩu về email |
 | POST | /auth/reset-password | Đặt lại mật khẩu bằng OTP |
 
-### Quản lý tài khoản (cần đăng nhập — Bearer token)
+### Quản lý tài khoản (cần đăng nhập — cookie hoặc Bearer token)
 
 | Method | Endpoint | Mô tả |
 |--------|----------|-------|

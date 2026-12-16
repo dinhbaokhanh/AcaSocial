@@ -23,7 +23,7 @@ func New(cfg *config.GatewayConfig) (*App, error) {
 		return nil, err
 	}
 
-	// SecurityHeaders -> RequestID -> StripInternalHeaders -> RequestValidation -> AuditLogger -> Recoverer -> RequestLogger -> CORS -> Router
+	// SecurityHeaders -> RequestID -> CookieAuth -> StripInternalHeaders -> RequestValidation -> AuditLogger -> Recoverer -> RequestLogger -> CORS -> Router
 	// SecurityHeadersMiddleware đứng ngoài cùng để inject header vào MỌI response,
 	// kể cả 4xx/5xx trả về từ các middleware bên trong (rate limit, auth, validation...).
 	// StripInternalHeaders phải ở tầng global để không route nào bị bypass.
@@ -35,6 +35,7 @@ func New(cfg *config.GatewayConfig) (*App, error) {
 		middleware.AuditLoggerMiddleware,
 		middleware.RequestValidationMiddleware,
 		middleware.StripInternalHeaders,
+		middleware.CookieAuthProvider(cfg.CORS.AllowedOrigins),
 		middleware.RequestIDMiddleware,
 		middleware.SecurityHeadersMiddleware,
 	)

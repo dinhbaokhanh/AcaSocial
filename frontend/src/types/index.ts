@@ -227,11 +227,6 @@ export interface RegisterRequest {
   dateOfBirth?: string;
 }
 
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
 export interface OtpRequest {
   email: string;
   otp: string;

@@ -8,7 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from app.config import TAG_KEYWORD_BONUS, TAG_MAX_RELATED, TAG_MIN_SIMILARITY, TAG_RELATED_MAX_GAP
+from app.config import (TAG_KEYWORD_BONUS, TAG_MAX_RELATED, TAG_MIN_CONTENT_WORDS, TAG_MIN_SIMILARITY,
+                        TAG_RELATED_MAX_GAP)
 from app.keywords import KeywordMatcher
 from app.text import accent_ratio, expand_teencode
 
@@ -51,7 +52,8 @@ class TagAnalysis:
 class PrototypeTagger:
     def __init__(self, encoder, prototypes: np.ndarray, slugs: list[str], tags: dict, prefix: str = "query: ",
                  min_similarity: float = TAG_MIN_SIMILARITY, related_max_gap: float = TAG_RELATED_MAX_GAP,
-                 max_related: int = TAG_MAX_RELATED, keyword_bonus: float = TAG_KEYWORD_BONUS):
+                 max_related: int = TAG_MAX_RELATED, keyword_bonus: float = TAG_KEYWORD_BONUS,
+                 min_content_words: int = TAG_MIN_CONTENT_WORDS):
         self.encoder = encoder
         self.prototypes = prototypes
         self.slugs = slugs
@@ -62,6 +64,7 @@ class PrototypeTagger:
         self.related_max_gap = related_max_gap
         self.max_related = max_related
         self.keyword_bonus = keyword_bonus
+        self.min_content_words = min_content_words
 
     @classmethod
     def load(cls, encoder, path: Path = PROTOTYPES_PATH):
@@ -75,10 +78,15 @@ class PrototypeTagger:
         return self.analyze(title, content).tags
 
     def analyze(self, title: str, content: str) -> TagAnalysis:
+        raw = f"{title}. {content}" if title else content
+        # Khớp keyword là trả tag luôn (nhánh không dấu bỏ qua ngưỡng cosine), nên bài chỉ lặp keyword
+        # phải bị chặn ở đây. Bài thật trong ai-lab/data còn ít nhất 6 từ ngoài keyword.
+        if self.keywords.content_words(raw) < self.min_content_words:
+            return TagAnalysis("low_confidence", [], [])
+
         sims = self.embed([post_doc(title, content)])[0] @ self.prototypes.T
         sim_of = {slug: float(s) for slug, s in zip(self.slugs, sims)}
 
-        raw = f"{title}. {content}" if title else content
         course_hits = self.keywords.course_scores(raw)
         for slug, tag in self.tags.items():
             if tag.get("parent") in course_hits and sim_of[slug] >= max(self.min_similarity, sim_of[NONE]):

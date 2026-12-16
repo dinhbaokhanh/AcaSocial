@@ -60,12 +60,6 @@ export const ROLE_LABELS: Record<string, string> = {
 };
 
 // -------------------------------------------------------------------------
-// Local storage / cookie keys
-// -------------------------------------------------------------------------
-export const TOKEN_KEY         = 'sn_access_token';
-export const REFRESH_TOKEN_KEY = 'sn_refresh_token';
-
-// -------------------------------------------------------------------------
 // Misc
 // -------------------------------------------------------------------------
 export const SITE_NAME        = 'AcaSocial';

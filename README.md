@@ -331,7 +331,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 NEXT_PUBLIC_NOTIFICATION_STREAM_URL=http://localhost:8080/api/notifications/stream
 ```
 
-SSE dùng `fetch` với Bearer header qua Gateway. Khi mất kết nối, frontend thử
+SSE dùng `fetch` kèm cookie xác thực httpOnly qua Gateway. Khi mất kết nối, frontend thử
 lại sau 3 giây và tải lại lịch sử; logout/đổi tài khoản hủy stream cũ.
 Tạo discussion thông báo cho tác giả; comment từ người khác thông báo cho tác
 giả bài viết. Comment của chính tác giả không tạo thông báo.

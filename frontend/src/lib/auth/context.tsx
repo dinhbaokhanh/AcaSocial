@@ -13,10 +13,8 @@ import { authApi } from '@/lib/api/auth'
 import { usersApi } from '@/lib/api/users'
 import {
   ApiRequestError,
-  setSessionTokens,
-  clearTokens,
-  getAccessToken,
-  getRefreshToken,
+  startSession,
+  clearSession,
   onSessionExpired,
 } from '@/lib/api/client'
 import type { User, LoginRequest, RegisterRequest } from '@/types'
@@ -50,18 +48,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false)
   }), [])
 
-  // On mount, restore session from localStorage
+  // On mount, restore session from the httpOnly auth cookies
   useEffect(() => {
     let active = true
     const current = operation.current
     const restoreSession = async () => {
       try {
-        if (!getAccessToken() && !getRefreshToken()) return
         const me = await usersApi.getMe()
         if (active && operation.current === current) setUser(me)
       } catch (error) {
         if (active && operation.current === current && error instanceof ApiRequestError && error.status === 401) {
-          clearTokens()
+          clearSession()
         }
       } finally {
         if (active && operation.current === current) setIsLoading(false)
@@ -75,9 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (data: LoginRequest) => {
     const current = ++operation.current
     try {
-      const tokens = await authApi.login(data)
+      await authApi.login(data)
       if (operation.current !== current) return
-      setSessionTokens(tokens)
+      startSession()
       const me = await usersApi.getMe()
       if (operation.current === current) setUser(me)
     } finally {
@@ -95,10 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout()
     } catch {
-      // Best-effort — clear tokens regardless
+      // Best-effort — clear the local session regardless
     } finally {
       if (operation.current === current) {
-        clearTokens()
+        clearSession()
         setUser(null)
         setIsLoading(false)
       }

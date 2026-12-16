@@ -26,7 +26,6 @@ import { RefreshToken } from '../users/refresh-token.entity';
 import { User } from '../users/user.entity';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
@@ -176,8 +175,8 @@ export class AuthService implements OnModuleInit {
    *   Token tồn tại + hết hạn        → 401 (expired)
    *   Token tồn tại + hợp lệ         → revoke cũ → cấp cặp mới
    */
-  async refreshToken(dto: RefreshTokenDto): Promise<{ accessToken: string; refreshToken: string }> {
-    const tokenHash = createHash('sha256').update(dto.refreshToken).digest('hex');
+  async refreshToken(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
 
     // Giành quyền dùng token bằng một câu UPDATE nguyên tử: hai request đồng thời
     // với cùng một token thì chỉ một request cập nhật được dòng này.

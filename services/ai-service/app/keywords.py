@@ -16,6 +16,9 @@ class KeywordMatcher:
                    sorted({(canonical(term), plain(term)) for term in [*t["keywords"], t["name"]]})]
             for slug, t in tags.items()
         }
+        # Cụm dài trước để "co so du lieu" không bị một keyword ngắn hơn bên trong cắt dở.
+        self._all_plain = sorted({pln for pats in self.patterns.values() for _, pln in pats},
+                                 key=lambda p: -len(p.pattern))
 
     def scores(self, text: str, accented: bool) -> dict[str, int]:
         """Số keyword khớp của mỗi tag (chỉ trả về tag có ít nhất 1 khớp)."""
@@ -29,3 +32,10 @@ class KeywordMatcher:
         return {slug: 1 for slug, tag in self.tags.items()
                 if tag.get("level") == "course" and len(plain(tag["name"]).split()) >= 2
                 and _pattern(plain(tag["name"])).search(normalized)}
+
+    def content_words(self, text: str) -> int:
+        """Số từ khác nhau còn lại sau khi bỏ mọi keyword: "csdl csdl csdl" còn 0 từ."""
+        text = plain(text)
+        for pattern in self._all_plain:
+            text = pattern.sub(" ", text)
+        return len(set(re.findall(r"\w+", text)))

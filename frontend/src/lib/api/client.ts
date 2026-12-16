@@ -1,5 +1,5 @@
-import { API_BASE_URL, REFRESH_TOKEN_KEY, TOKEN_KEY } from '@/lib/constants';
-import type { ApiError, AuthTokens } from '@/types';
+import { API_BASE_URL } from '@/lib/constants';
+import type { ApiError } from '@/types';
 
 const ERROR_MESSAGES: Record<string, string> = {
   'Content changed; reload before editing': 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trước khi sửa.',
@@ -58,11 +58,19 @@ export class ApiRequestError extends Error {
 }
 
 // --------------------------------------------------------------------------
-// Token management (in-memory + localStorage mirror for client components)
+// Session management — token nằm trong cookie httpOnly do identity-service đặt,
+// JavaScript không đọc được nên chỉ theo dõi phiên bản phiên để bỏ kết quả refresh cũ.
 // --------------------------------------------------------------------------
-let _accessToken: string | null = null;
 let sessionVersion = 0;
 const sessionExpiredListeners = new Set<() => void>();
+
+// Xóa token do bản cũ lưu trong localStorage.
+if (typeof window !== 'undefined') {
+  try {
+    localStorage.removeItem('sn_access_token');
+    localStorage.removeItem('sn_refresh_token');
+  } catch { /* Storage may be unavailable. */ }
+}
 
 export function getSessionVersion(): number {
   return sessionVersion;
@@ -74,86 +82,40 @@ export function onSessionExpired(listener: () => void): () => void {
 }
 
 export function expireSession() {
-  clearTokens();
+  clearSession();
   sessionExpiredListeners.forEach((listener) => listener());
 }
 
-function setAccessToken(token: string | null): void {
-  _accessToken = token;
-  if (typeof window !== 'undefined') {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  }
-}
-
-export function getAccessToken(): string | null {
-  if (_accessToken) return _accessToken;
-  if (typeof window !== 'undefined') {
-    _accessToken = localStorage.getItem(TOKEN_KEY);
-  }
-  return _accessToken;
-}
-
-function setRefreshToken(token: string | null): void {
-  if (typeof window !== 'undefined') {
-    if (token) localStorage.setItem(REFRESH_TOKEN_KEY, token);
-    else localStorage.removeItem(REFRESH_TOKEN_KEY);
-  }
-}
-
-export function getRefreshToken(): string | null {
-  if (typeof window !== 'undefined') {
-    return localStorage.getItem(REFRESH_TOKEN_KEY);
-  }
-  return null;
-}
-
-export function clearTokens(): void {
+export function clearSession(): void {
   sessionVersion++;
-  setAccessToken(null);
-  setRefreshToken(null);
 }
 
-export function setSessionTokens(tokens: AuthTokens): void {
+export function startSession(): void {
   sessionVersion++;
-  setAccessToken(tokens.accessToken);
-  setRefreshToken(tokens.refreshToken);
 }
 
 // --------------------------------------------------------------------------
 // Refresh token flow — called automatically on 401
 // --------------------------------------------------------------------------
-let refresh: { version: number; promise: Promise<string | null> } | undefined;
+let refresh: { version: number; promise: Promise<boolean> } | undefined;
 
-async function requestRefresh(version: number): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    expireSession();
-    return null;
-  }
-
+async function requestRefresh(version: number): Promise<boolean> {
   const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
+    credentials: 'include',
     signal: AbortSignal.timeout(10000),
   });
 
-  if (version !== sessionVersion || getRefreshToken() !== refreshToken) return null;
+  if (version !== sessionVersion) return false;
   if (res.status === 401 || res.status === 403) {
     expireSession();
-    return null;
+    return false;
   }
   if (!res.ok) throw await responseError(res);
-
-  const data = (await res.json()) as AuthTokens;
-  if (version !== sessionVersion || getRefreshToken() !== refreshToken) return null;
-  setAccessToken(data.accessToken);
-  setRefreshToken(data.refreshToken);
-  return data.accessToken;
+  return true;
 }
 
-function refreshAccessToken(version: number): Promise<string | null> {
+function refreshSession(version: number): Promise<boolean> {
   if (refresh?.version === version) return refresh.promise;
   const promise = requestRefresh(version).finally(() => {
     if (refresh?.promise === promise) refresh = undefined;
@@ -176,28 +138,31 @@ async function responseError(response: Response): Promise<ApiRequestError> {
 // --------------------------------------------------------------------------
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { auth?: boolean; session?: boolean } = {},
+  options: RequestInit & {
+    /** @deprecated Không còn tác dụng: client không đọc được cookie httpOnly để biết có đang đăng nhập,
+     * nên mọi request có `session` đều tự refresh khi gặp 401. */
+    auth?: boolean;
+    session?: boolean;
+  } = {},
 ): Promise<T> {
-  const { auth = false, session = true, ...fetchOptions } = options;
+  const { session = true, ...fetchOptions } = options;
+  delete fetchOptions.auth;
   const version = sessionVersion;
-  const token = session ? getAccessToken() : null;
 
   const headers = new Headers(fetchOptions.headers as HeadersInit);
   if (!headers.has('Content-Type') && !(fetchOptions.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  const send = () => fetch(`${API_BASE_URL}${path}`, { ...fetchOptions, headers });
+  // Luôn gửi kèm cookie: login cũng cần `include` để trình duyệt lưu Set-Cookie từ gateway khác origin.
+  const send = () => fetch(`${API_BASE_URL}${path}`, { ...fetchOptions, headers, credentials: 'include' });
   let response = await send();
 
-  if (response.status === 401 && session && version === sessionVersion && (token || (auth && getRefreshToken()))) {
+  if (response.status === 401 && session && version === sessionVersion) {
     fetchOptions.signal?.throwIfAborted();
-    const currentToken = getAccessToken();
-    const newToken = currentToken && currentToken !== token ? currentToken : await refreshAccessToken(version);
-    if (!newToken || version !== sessionVersion) {
+    const refreshed = await refreshSession(version);
+    if (!refreshed || version !== sessionVersion) {
       throw new ApiRequestError(401, { statusCode: 401, message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' });
     }
-    headers.set('Authorization', `Bearer ${newToken}`);
     response = await send();
   }
 

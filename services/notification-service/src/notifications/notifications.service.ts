@@ -43,12 +43,13 @@ export class NotificationsService {
     if (await this.notifications.manager.existsBy(InboxEvent, { eventId: event.eventId })) return []
 
     const data: Record<string, unknown> = { ...event.data }
+    if (data.isAnonymous === true && (event.eventType === 'comment.created' || event.eventType === 'mention.created')) {
+      data.actorId = null
+      delete data.actorName
+      delete data.senderId
+    }
     if (event.eventType === 'comment.created') {
-      if (data.isAnonymous === true) {
-        data.actorId = null
-        delete data.actorName
-        delete data.senderId
-      } else if (data.isAnonymous === false && typeof data.actorId === 'string') {
+      if (data.isAnonymous === false && typeof data.actorId === 'string') {
         // Resolve on the consumer so identity latency never delays posting a comment.
         const base = this.config.getOrThrow<string>('IDENTITY_SERVICE_URL')
         const response = await fetch(`${base}/internal/users/${encodeURIComponent(data.actorId)}/display`, {

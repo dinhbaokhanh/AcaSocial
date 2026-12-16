@@ -1,6 +1,5 @@
 import { apiFetch, apiPost } from './client';
 import type {
-  AuthTokens,
   LoginRequest,
   RegisterRequest,
   ForgotPasswordRequest,
@@ -13,7 +12,7 @@ const postPublic = <T>(path: string, body: unknown) =>
 
 export const authApi = {
   login: (data: LoginRequest) =>
-    postPublic<AuthTokens>('/api/auth/login', data),
+    postPublic<{ message: string }>('/api/auth/login', data),
 
   register: (data: RegisterRequest) =>
     postPublic<{ message: string }>('/api/auth/register', data),
@@ -33,6 +32,4 @@ export const authApi = {
   logout: () =>
     apiPost<{ message: string }>('/api/auth/logout', {}, true),
 
-  refresh: (refreshToken: string) =>
-    postPublic<AuthTokens>('/api/auth/refresh', { refreshToken }),
 };

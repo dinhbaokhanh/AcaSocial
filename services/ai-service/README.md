@@ -36,6 +36,10 @@ gõ linh tinh (gõ phím ngẫu nhiên, âm tiết ngẫu nhiên, từ xáo tr�
   Không khớp từ khóa và dưới ngưỡng thì không gợi ý (156/158 bài có gợi ý khi không ngưỡng, còn 147/158).
 - Từ khóa phải đủ đặc trưng: từ 2 chữ cái (`QA`) khớp nhầm cả chuỗi gõ phím ngẫu nhiên, từ chung như `SQL`,
   `kiểm thử` kéo bài về sai tag con, nên đã bỏ khỏi tag con tương ứng.
+- Nhánh từ khóa không qua ngưỡng cosine, nên bài chỉ lặp từ khóa ("csdl csdl csdl") từng được gợi ý tag. Giờ bỏ
+  mọi từ khóa khỏi bài, còn dưới `TAG_MIN_CONTENT_WORDS` (3) từ khác nhau thì trả `low_confidence`. Mọi bài
+  có khớp từ khóa trong `ai-lab/data` (247 bài) còn ít nhất 6 từ, nên không mất gợi ý nào; câu quá ngắn như
+  "CSDL là gì" (2 từ) cũng không được gợi ý. `TAG_MIN_CONTENT_WORDS=0` để tắt.
 - Không dùng ngưỡng theo độ dài bài: cosine của văn bản linh tinh không tăng theo độ dài (0.85–0.89 từ 2 đến 225 từ).
   Yếu tố quyết định là bài có dấu hay không.
 - Tag phụ (`related`): tối đa `TAG_MAX_RELATED` (2) tag cách tag chính ≤ `TAG_RELATED_MAX_GAP` (0.005), cũng phải qua
