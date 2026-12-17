@@ -153,14 +153,6 @@ export default function ProfilePage() {
                   </svg>
                   Tham gia {joinDate}
                 </span>
-                {/* Privacy badge */}
-                <span className={styles.privacyBadge}>
-                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
-                    <rect x="1.5" y="5" width="8" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.2"/>
-                    <path d="M3.5 5V3.5a2 2 0 014 0V5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                  </svg>
-                  {user.privacy === 'public' ? 'Công khai' : 'Riêng tư'}
-                </span>
               </div>
             </div>
           </div>

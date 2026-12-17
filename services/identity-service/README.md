@@ -114,7 +114,6 @@ Service chạy tại `http://localhost:8081`.
 | POST | /users/me/change-email/request | Yêu cầu đổi email (gửi OTP về email mới) |
 | POST | /users/me/change-email/resend | Gửi lại OTP đổi email |
 | POST | /users/me/change-email/confirm | Xác nhận đổi email bằng OTP |
-| PATCH | /users/me/privacy | Cập nhật chế độ hiển thị hồ sơ |
 | DELETE | /users/me | Xóa tài khoản |
 
 ---
@@ -171,6 +170,6 @@ Ví dụ: một `teacher` tạo nhóm sẽ có `role = 'owner'` trong `group_mem
 ### Lược đồ theo ERD
 
 - Bảng `"User"`, `"RefreshToken"`, `"UserRoleAudit"`: tên bảng PascalCase (luôn đặt trong ngoặc kép khi viết SQL, `User` là từ khóa của PostgreSQL), cột snake_case, ràng buộc đặt tên `PK_/FK_/UQ_/IDX_<Bảng>_<cột>`, thời gian `timestamptz`.
-- `role` và `privacy` là `varchar(25)`; tập giá trị khai báo một lần ở `src/domain/user.constants.ts` (DTO dùng `@IsIn(valuesOf(...))`), không dùng ENUM của PostgreSQL.
+- `role` là `varchar(25)`; tập giá trị khai báo một lần ở `src/domain/user.constants.ts` (DTO dùng `@IsIn(valuesOf(...))`), không dùng ENUM của PostgreSQL.
 - `UserRoleAudit.user_id`/`changed_by` là tham chiếu logic, không có khóa ngoại, để nhật ký còn nguyên khi tài khoản bị xóa.
 - Lược đồ do migration quản lý (`src/database/`), tự chạy khi khởi động; `synchronize` tắt (chỉ bật khi đặt `DB_SYNCHRONIZE=true` lúc thử nghiệm cục bộ). Migration `IdentityErd1792500000000` chép dữ liệu từ các bảng cũ do synchronize tạo (`users`, `refresh_tokens`, `user_role_audits`) rồi xóa chúng; không có `down()`, cần sao lưu DB trước khi chạy trên dữ liệu thật.

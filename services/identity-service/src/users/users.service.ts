@@ -25,7 +25,6 @@ import {
   RequestChangeEmailDto,
 } from './dto/change-email.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
-import { UpdatePrivacyDto } from './dto/update-privacy.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserProfileDto } from './dto/user-profile.dto';
 
@@ -60,7 +59,6 @@ export class UsersService {
       email: user.email,
       dateOfBirth: user.dateOfBirth ?? null,
       avatarUrl: user.avatarUrl ?? null,
-      privacy: user.privacy,
       role: user.role,
       isVerified: user.isVerified,
       createdAt: user.createdAt,
@@ -218,15 +216,6 @@ export class UsersService {
     await this.userRepo.save(user);
 
     return { message: 'Email updated successfully' };
-  }
-
-  async updatePrivacy(
-    user: User,
-    dto: UpdatePrivacyDto,
-  ): Promise<{ message: string }> {
-    user.privacy = dto.privacy;
-    await this.userRepo.save(user);
-    return { message: 'Privacy settings updated' };
   }
 
   /**

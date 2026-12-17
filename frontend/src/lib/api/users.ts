@@ -4,7 +4,6 @@ import type {
   UpdateProfilePayload,
   UpdateAvatarPayload,
   ChangePasswordPayload,
-  UpdatePrivacyPayload,
   RequestChangeEmailPayload,
   ConfirmChangeEmailPayload,
 } from '@/types'
@@ -20,9 +19,6 @@ export const usersApi = {
 
   changePassword: (data: ChangePasswordPayload) =>
     apiPatch<{ message: string }>('/api/users/me/change-password', data),
-
-  updatePrivacy: (data: UpdatePrivacyPayload) =>
-    apiPatch<User>('/api/users/me/privacy', data),
 
   requestChangeEmail: (data: RequestChangeEmailPayload) =>
     apiPost<{ message: string }>(

@@ -22,12 +22,6 @@ export const ASSIGNABLE_ROLES = [
 ] as const;
 export type AssignableRoles = (typeof ASSIGNABLE_ROLES)[number];
 
-export const Privacy = {
-  PUBLIC: 'public',
-  PRIVATE: 'private',
-} as const;
-export type Privacy = ValueOf<typeof Privacy>;
-
 export const USER_LIMITS = {
   USERNAME_MAX: 255,
   FULL_NAME_MAX: 255,

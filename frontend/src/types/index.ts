@@ -8,7 +8,6 @@
 // --------------------------------------------------------------------------
 
 export type Role = "student" | "teacher" | "moderator" | "admin";
-export type Privacy = "public" | "private";
 export type PostStatus = "open" | "closed";
 export type VoteType = "upvote" | "downvote";
 export type TargetType = "discussion" | "comment";
@@ -30,7 +29,6 @@ export interface User {
   fullName: string;
   email: string;
   avatarUrl: string | null;
-  privacy: Privacy;
   isVerified: boolean;
   role: Role;
   dateOfBirth: string | null;
@@ -335,10 +333,6 @@ export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
-}
-
-export interface UpdatePrivacyPayload {
-  privacy: Privacy;
 }
 
 export interface RequestChangeEmailPayload {

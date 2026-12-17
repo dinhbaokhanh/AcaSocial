@@ -19,7 +19,6 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { ConfirmChangeEmailDto, RequestChangeEmailDto } from './dto/change-email.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { UpdateAvatarDto } from './dto/update-avatar.dto';
-import { UpdatePrivacyDto } from './dto/update-privacy.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersService } from './users.service';
 
@@ -73,13 +72,6 @@ export class UsersController {
   @ApiResponse({ status: 400, description: 'OTP sai hoặc đã hết hạn.' })
   confirmChangeEmail(@Request() req, @Body() dto: ConfirmChangeEmailDto) {
     return this.usersService.confirmChangeEmail(req.user, dto);
-  }
-
-  @Patch('privacy')
-  @ApiOperation({ summary: 'Cập nhật chế độ riêng tư', description: '"public" cho phép mọi người xem hồ sơ, "private" chỉ bản thân.' })
-  @ApiResponse({ status: 200, description: 'Cài đặt riêng tư đã được cập nhật.' })
-  updatePrivacy(@Request() req, @Body() dto: UpdatePrivacyDto) {
-    return this.usersService.updatePrivacy(req.user, dto);
   }
 
   @Delete()

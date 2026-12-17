@@ -9,10 +9,10 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { RefreshToken } from './refresh-token.entity';
-import { Privacy, Role, USER_LIMITS } from '../domain/user.constants';
+import { Role, USER_LIMITS } from '../domain/user.constants';
 
 // Giữ đường import cũ cho các module đang dùng.
-export { Privacy, Role } from '../domain/user.constants';
+export { Role } from '../domain/user.constants';
 
 /** ERD Identity 1 — User: thông tin đăng nhập, hồ sơ, vai trò và trạng thái tài khoản. */
 @Entity('User')
@@ -49,13 +49,6 @@ export class User {
     nullable: true,
   })
   avatarUrl: string | null;
-
-  @Column({
-    type: 'varchar',
-    length: USER_LIMITS.ROLE_MAX,
-    default: Privacy.PUBLIC,
-  })
-  privacy: Privacy;
 
   @Column({ name: 'is_verified', type: 'boolean', default: false })
   isVerified: boolean;

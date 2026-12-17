@@ -1,4 +1,4 @@
-import { Privacy, Role } from '../user.entity';
+import { Role } from '../user.entity';
 
 /**
  * UserProfileDto định nghĩa chính xác những gì được trả về cho client.
@@ -11,7 +11,6 @@ export class UserProfileDto {
   email: string;
   dateOfBirth: Date | null;
   avatarUrl: string | null;
-  privacy: Privacy;
   role: Role;
   isVerified: boolean;
   createdAt: Date;

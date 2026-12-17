@@ -58,7 +58,7 @@
   line-height: 1.4;
 }
 
-/* Details row: email, join date, privacy */
+/* Details row: email, join date */
 .detailsRow {
   display: flex;
   flex-wrap: wrap;
@@ -73,18 +73,6 @@
   gap: 4px;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-}
-
-.privacyBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-outline-variant);
-  border-radius: var(--radius-full);
-  padding: 2px 8px;
-  background-color: var(--color-surface-container-low);
 }
 
 /* Divider between profile info and stats */

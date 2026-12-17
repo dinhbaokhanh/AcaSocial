@@ -242,19 +242,6 @@
       ]
     },
     {
-      "endpoint": "/api/users/me/privacy",
-      "method": "PATCH",
-      "auth_required": true,
-      "backend": [
-        {
-          "host": [
-            "${IDENTITY_SERVICE_URL}"
-          ],
-          "url_pattern": "/users/me/privacy"
-        }
-      ]
-    },
-    {
       "endpoint": "/api/users/me/change-email/request",
       "method": "POST",
       "auth_required": true,

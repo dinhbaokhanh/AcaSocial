@@ -6,12 +6,10 @@ import { usersApi } from '@/lib/api/users'
 import { mediaApi } from '@/lib/api/media'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
-import { Select } from '@/components/ui/Select'
 import { Avatar } from '@/components/ui/Avatar'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { ApiRequestError, expireSession } from '@/lib/api/client'
 import { useRouter } from 'next/navigation'
-import type { Privacy } from '@/types'
 import styles from './settings.module.css'
 import { useToast } from '@/lib/toast/context'
 
@@ -43,18 +41,12 @@ export default function ProfileSettingsPage() {
   const [passwordSaving, setPasswordSaving] = useState(false)
   const [passwordError, setPasswordError] = useState('')
 
-  // Privacy state
-  const [privacy, setPrivacy] = useState<Privacy>('public')
-  const [privacySaving, setPrivacySaving] = useState(false)
-  const [privacyError, setPrivacyError] = useState('')
-
   useEffect(() => {
     if (!user) return
 
     startTransition(() => {
       setFullName(user.fullName || '')
       setDateOfBirth(user.dateOfBirth ? user.dateOfBirth.substring(0, 10) : '')
-      setPrivacy(user.privacy || 'public')
     })
   }, [user])
 
@@ -156,33 +148,12 @@ export default function ProfileSettingsPage() {
     }
   }
 
-  // 4. Handle privacy submit
-  const handlePrivacySubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setPrivacySaving(true)
-    setPrivacyError('')
-
-    try {
-      await usersApi.updatePrivacy({ privacy })
-      await refreshUser()
-      toast.success('Đã cập nhật quyền riêng tư', 'Cài đặt hiển thị hồ sơ đã được lưu.')
-    } catch (err) {
-      setPrivacyError(
-        err instanceof ApiRequestError
-          ? err.message
-          : 'Không thể cập nhật quyền riêng tư.'
-      )
-    } finally {
-      setPrivacySaving(false)
-    }
-  }
-
   return (
     <div className={styles.container}>
       <header className={styles.header}>
         <h1 className={styles.title}>Cài đặt tài khoản</h1>
         <p className={styles.subtitle}>
-          Cập nhật thông tin cá nhân, ảnh đại diện, mật khẩu và quyền riêng tư.
+          Cập nhật thông tin cá nhân, ảnh đại diện và mật khẩu.
         </p>
       </header>
 
@@ -335,42 +306,6 @@ export default function ProfileSettingsPage() {
           <div className={styles.formActions}>
             <Button type="submit" variant="outline" loading={passwordSaving}>
               Đổi mật khẩu
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      {/* 4. Privacy Settings */}
-      <section className={styles.sectionCard}>
-        <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Quyền riêng tư</h2>
-          <p className={styles.sectionDesc}>
-            Chọn phạm vi hiển thị hồ sơ của bạn.
-          </p>
-        </div>
-
-        {privacyError && (
-          <div className={styles.errorAlert}>{privacyError}</div>
-        )}
-
-        <form
-          onSubmit={handlePrivacySubmit}
-          style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
-        >
-          <Select
-            id="privacy-select"
-            label="Hiển thị hồ sơ"
-            value={privacy}
-            onChange={(e) => setPrivacy(e.target.value as Privacy)}
-            options={[
-              { value: 'public', label: 'Công khai — mọi người có thể xem' },
-              { value: 'private', label: 'Riêng tư — chỉ bạn có thể xem' },
-            ]}
-          />
-
-          <div className={styles.formActions}>
-            <Button type="submit" variant="secondary" loading={privacySaving}>
-              Lưu quyền riêng tư
             </Button>
           </div>
         </form>
