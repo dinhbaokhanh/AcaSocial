@@ -1,5 +1,3 @@
-"""Run labeled regression cases against the local moderation checkpoint."""
-
 import argparse
 import hashlib
 import json

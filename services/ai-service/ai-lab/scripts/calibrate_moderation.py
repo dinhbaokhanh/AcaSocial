@@ -1,5 +1,3 @@
-"""Compare Step 7 review thresholds using separate validation and test samples."""
-
 import argparse
 import csv
 import json
@@ -69,7 +67,6 @@ def read_samples(path):
 
 
 def score_samples(records, score, thresholds):
-    # At this threshold only a policy override or a score of 1 can require review.
     maximum = replace(thresholds, high_precision=None, high_recall=1.0)
     scored = []
     for text, label in records:
@@ -122,7 +119,6 @@ def choose_threshold(validation, baseline):
         ):
             transitions[sample.violation_score][sample.label] += 1
 
-    # Raising a threshold can only remove reviews. Stop before losing a known violation.
     selected = baseline
     for score, labels in sorted(transitions.items()):
         if set(labels) != {"CLEAN"}:

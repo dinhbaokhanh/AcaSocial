@@ -79,8 +79,6 @@ class PrototypeTagger:
 
     def analyze(self, title: str, content: str) -> TagAnalysis:
         raw = f"{title}. {content}" if title else content
-        # Khớp keyword là trả tag luôn (nhánh không dấu bỏ qua ngưỡng cosine), nên bài chỉ lặp keyword
-        # phải bị chặn ở đây. Bài thật trong ai-lab/data còn ít nhất 6 từ ngoài keyword.
         if self.keywords.content_words(raw) < self.min_content_words:
             return TagAnalysis("low_confidence", [], [])
 
@@ -96,7 +94,7 @@ class PrototypeTagger:
         keyword_hits = {} if accented else self.keywords.scores(raw, accented=False)
         keyword_hits = {**course_hits, **keyword_hits}
         boosted = set(self.keywords.scores(raw, accented=True)) if accented and self.keyword_bonus else set()
-        boosted -= {self.tags[s]["parent"] for s in boosted}  # ưu tiên topic con hơn môn
+        boosted -= {self.tags[s]["parent"] for s in boosted}  # ưu tiên topic hơn môn
         rank_of = {s: v + (self.keyword_bonus if s in boosted else 0.0) for s, v in sim_of.items()}
         make = lambda s: TagSuggestion(s, round(sim_of[s], 4),
                                        "keyword" if s in keyword_hits or s in boosted else "embedding")

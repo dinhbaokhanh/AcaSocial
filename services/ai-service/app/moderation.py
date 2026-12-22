@@ -1,4 +1,3 @@
-"""Moderation adapters for the configured provider."""
 import asyncio
 import json
 import os

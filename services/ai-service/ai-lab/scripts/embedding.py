@@ -62,7 +62,7 @@ def tune(dev_gold, tags, candidates, decode_fn):
 def main():
     model_name = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_MODEL
     model = SentenceTransformer(model_name)
-    prefix = "query: " if "e5" in model_name else ""  # họ e5 cần tiền tố "query: "
+    prefix = "query: " if "e5" in model_name else ""
     short = model_name.split("/")[-1]
 
     tags = load_taxonomy()
@@ -76,7 +76,6 @@ def main():
 
     train_labels = [r["tags"] or [NONE] for r in train]
 
-    # Prototype: mô tả tag + bài train mang tag đó.
     protos = []
     for i, s in enumerate(slugs):
         members = [emb["train"][j] for j, labels in enumerate(train_labels) if s in labels]
@@ -84,7 +83,6 @@ def main():
         protos.append(v / np.linalg.norm(v))
     protos = np.array(protos)
 
-    # LogReg trên embedding.
     mlb = MultiLabelBinarizer(classes=slugs)
     x = np.vstack([emb["train"], tag_emb])
     y = mlb.fit_transform(train_labels + [[s] for s in slugs])

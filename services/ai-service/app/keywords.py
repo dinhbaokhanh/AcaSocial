@@ -16,7 +16,6 @@ class KeywordMatcher:
                    sorted({(canonical(term), plain(term)) for term in [*t["keywords"], t["name"]]})]
             for slug, t in tags.items()
         }
-        # Cụm dài trước để "co so du lieu" không bị một keyword ngắn hơn bên trong cắt dở.
         self._all_plain = sorted({pln for pats in self.patterns.values() for _, pln in pats},
                                  key=lambda p: -len(p.pattern))
 
@@ -34,7 +33,6 @@ class KeywordMatcher:
                 and _pattern(plain(tag["name"])).search(normalized)}
 
     def content_words(self, text: str) -> int:
-        """Số từ khác nhau còn lại sau khi bỏ mọi keyword: "csdl csdl csdl" còn 0 từ."""
         text = plain(text)
         for pattern in self._all_plain:
             text = pattern.sub(" ", text)

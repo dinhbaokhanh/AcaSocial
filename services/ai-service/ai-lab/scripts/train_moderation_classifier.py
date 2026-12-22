@@ -1,5 +1,3 @@
-"""Train the Step 7 classification head using labeled Vietnamese text."""
-
 import argparse
 import csv
 import io

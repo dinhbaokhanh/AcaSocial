@@ -41,7 +41,6 @@ DIRECT_INSULT_PATTERN = re.compile(
     r"|ai[\W_]+(?:khong|ko)[\W_]+(?:cho|xem)[\W_]+(?:thi[\W_]+)?la[\W_]+con[\W_]+cho(?=\s*(?:[.!?,;:]|$))"
     r")\b"
 )
-# Preserve accents here so that an animal described as sleeping (ngủ) stays distinct.
 TARGETED_DOG_INSULT_PATTERN = re.compile(
     r"\b(?:mày|may|bạn|ban|"
     r"(?:tk|thg|thằng|thang|đứa|dua)[\W_]+(?:đấy|day|đó|do|này|nay|kia|ấy|ay))"
@@ -118,7 +117,6 @@ def contains_repetitive_filler(text: str) -> bool:
     if len(compact) < 56 or any(char.isdecimal() for char in compact):
         return False
 
-    # Match repeated phrases of up to eight words, including adjacent copies without spaces.
     for start in range(min(len(words), 8)):
         for end in range(start + 2, min(start + 8, len(words)) + 1):
             phrase = "".join(words[start:end])
@@ -229,7 +227,6 @@ def make_decision(probabilities, thresholds, *, text: str = ""):
 
 
 def token_windows(offsets, budget):
-    """Yield overlapping token ranges without splitting a character at either end."""
     start = 0
     overlap = min(64, budget // 4)
     while True:

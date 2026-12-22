@@ -1,5 +1,3 @@
-"""Text features and a trained local classifier for moderation labels."""
-
 from hashlib import file_digest
 from json import loads
 
