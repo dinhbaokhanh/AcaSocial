@@ -118,9 +118,6 @@ Trên Windows, thay lệnh cuối bằng `.\scripts\setup.ps1`. Script tạo cá
 
 Khi chạy bằng Docker Compose, mật khẩu cơ sở dữ liệu, Redis và token nội bộ của các dịch vụ được lấy từ `.env` ở thư mục gốc.
 
-> [!IMPORTANT]
-> Khi cài mới, đổi `STEP7_DB_NAME=ai_db` trong `.env` ở thư mục gốc thành tên khác, ví dụ `STEP7_DB_NAME=step7_db`. Script khởi tạo hiện tạo sẵn `ai_db` với chủ sở hữu không phải `ai_user`, khiến `ai-db-init` báo lỗi và backend không khởi động đủ.
-
 ### 2. Chạy backend
 
 ```bash
@@ -201,5 +198,3 @@ AcaSocial/
 - **Trần Thành Trung** ([@Ch1ckengang](https://github.com/Ch1ckengang))
 
 Giảng viên hướng dẫn: **TS. Đỗ Thị Bích Ngọc**. Nhóm xin cảm ơn cô đã đồng hành và góp ý trong suốt quá trình thực hiện đồ án.
-
-Nhóm có sử dụng công cụ AI (Claude và Codex) khi phát triển; phạm vi sử dụng được khai báo trong phụ lục của báo cáo.
